@@ -17,7 +17,7 @@ No accounts, Career Memory, manuscript uploads, deep analysis, form filling, aut
 
 ## Current status
 
-The repository currently contains documentation only. The first implementation milestone is a public, minimum-conforming Open Agentic Web skeleton and repeatable peer-network demo. See [roadmap](docs/ROADMAP.md) and [compliance checklist](docs/OPEN_AGENTIC_WEB_COMPLIANCE.md).
+`main` currently contains the documentation and architecture baseline. Application implementation is under review in open PRs #7, #8, and #9; these branches are not yet merged or deployed. Their source code and local tests do not establish end-to-end Open Agentic Web conformance. See the [roadmap](docs/ROADMAP.md), [compliance checklist](docs/OPEN_AGENTIC_WEB_COMPLIANCE.md), and [latest gap analysis](docs/OPEN_AGENTIC_WEB_GAP_ANALYSIS.md) for the verified status and remaining blockers.
 
 ## Normative challenge specification
 
