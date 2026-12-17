@@ -5,6 +5,7 @@
 - Challenge rules: https://cognizant-agenticweb.devpost.com/rules
 - Normative specification snapshot: [MVP Profile 0.2, commit fd872b9221aeb8ff762b75a5badbf84b23c133cc](https://github.com/cognizant-ai-labs/agentic-web/blob/fd872b9221aeb8ff762b75a5badbf84b23c133cc/docs/worldwide_agentic_web_mvp_spec.md)
 - Reference runtime: https://github.com/cognizant-ai-lab/nsdeploy
+- Challenge overview: https://cognizant-agenticweb.devpost.com/
 
 The submission period began 2026-11-11 20:00 Pacific Time. The latest commit to the spec file before that time was fd872b9 (2026-11-10 15:50:31 UTC), MVP Profile 0.2 dated 2026-11-06. The current official main-branch document later became Profile 0.3; do not use it as the normative snapshot unless rules are amended.
 
@@ -23,6 +24,7 @@ Status values: Not started, In progress, Verified, Blocked, Not applicable. Docu
 | No third-party trademarks/copyrighted material in video without permission | Rules §4 Submission Requirements | Review all visual/audio assets; use fictional publisher names and original/cleared assets | Not started |
 | English submission materials or required translations | Rules §4 Language Requirements | Review text, video translation/subtitles, and test instructions | Not started |
 | Free, unrestricted testing access through judging end (2027-01-18 17:00 Pacific) | Rules §4 Testing | Test no paywall/login gate; keep hosting and inference quota available | Not started |
+| Project is original work and entrant owns all rights; third-party SDK/API/data use is authorized | Rules §4 Project Requirements and Submission Ownership; Rules §7 | Audit source, dependencies, data, assets, and licenses; preserve third-party notices | Not started |
 | If project pre-existed submission period, explain significant updates | Rules §4 New & Existing | Compare pre-period artifacts and commit history; explain material changes if applicable | Not started |
 
 ## Profile 0.2 interoperability checks
@@ -61,8 +63,8 @@ Status values: Not started, In progress, Verified, Blocked, Not applicable. Docu
 
 ## Important distinctions
 
-- Formal rules require a public website; they do not explicitly require the GitHub source repository itself to be public or require a LICENSE.
-- The GitHub repository was created on 2026-12-17, after the submission period began. That establishes the repository's creation date, not the history of any external prototype or pre-existing assets. If material project work existed elsewhere before 2026-11-11, document the significant updates made during the submission period.
+- Formal rules require a public website; they do not explicitly require the GitHub source repository itself to be public or name a required license. However, the official Devpost overview says "Everything you build is open source." Treat a clearly licensed public repository as a strong event expectation, not a separate formal-rule pass/fail item.
+- The GitHub repository was created on 2026-12-17, after the submission period began. That establishes the repository's creation date, not the history of any external prototype or pre-existing assets. If material project work existed elsewhere before 2026-11-11, document significant updates made during the submission period.
 - Cross-origin site-action transport is not required by Profile 0.2; it is an extension.
 - BYOK is optional. The pinned profile's Section 6 still expects a published default router/model.
 - guidelines.json is a WaveHunter extension, not a standard artifact.

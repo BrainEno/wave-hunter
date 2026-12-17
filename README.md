@@ -29,4 +29,4 @@ The challenge rules require the specification published at the start of the subm
 
 ## License
 
-No license has been selected. Public visibility does not itself grant reuse rights. Do not add a LICENSE without maintainer approval.
+The official Devpost overview describes the challenge as an open-source initiative and says that what participants build is open source. The formal rules do not separately state that a GitHub repository must be public or name a required license. This repository is public but currently has no LICENSE. The maintainer must choose a license before we publish reusable project code or community tools; do not add one without approval.
