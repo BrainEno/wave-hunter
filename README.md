@@ -62,6 +62,7 @@ The initial release will **not** claim reliable acceptance probabilities without
 | `docs/VISION.md` | Product vision and principles |
 | `docs/PRODUCT_REQUIREMENTS.md` | Initial product requirements and boundaries |
 | `docs/ARCHITECTURE.md` | Proposed system architecture |
+| `docs/TYPESCRIPT_STANDARDS.md` | Mandatory strict TypeScript rules |
 | `docs/AGENT_COORDINATION.md` | Multi-agent task ownership and conflict prevention |
 | `docs/ARENA_AGENT_BOOTSTRAP_PROMPT.md` | Reusable launch prompt for Arena.ai agents |
 | `docs/REPOSITORY_SETTINGS.md` | Recommended GitHub branch protection and security settings |
