@@ -1,0 +1,7 @@
+dist
+coverage
+node_modules
+.vite
+pnpm-lock.yaml
+*.md
+!README.md
