@@ -3,6 +3,8 @@
 // Spawns the worker (same-origin as the page, so it is trusted host glue) and
 // brokers requests to it. The worker is where untrusted tool code actually runs.
 
+import { fetchText } from "./remote.js";
+
 export class ToolSandbox {
   constructor({ workerUrl, trace }) {
     this.workerUrl = workerUrl;
@@ -21,9 +23,7 @@ export class ToolSandbox {
     if (!url) throw new Error("coded tool requested but no bundle URL is configured");
     const cacheKey = integrity ? `${url}#${integrity}` : url;
     if (this.bundles.has(cacheKey)) return this.bundles.get(cacheKey);
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`failed to fetch coded-tool bundle ${url}: ${resp.status}`);
-    const code = await resp.text();
+    const code = await fetchText(url);
     assertNoExternalImports(code, url);
     if (integrity) await verifyIntegrity(code, integrity, url);
     this.bundles.set(cacheKey, code);

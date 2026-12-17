@@ -1,4 +1,5 @@
 import { ActionRegistry, cloneData, validateData } from "./actions.js";
+import { fetchManifest } from "./remote.js";
 import { registerFormActions, watchHostForms } from "./form-actions.js";
 import { loadDiscoveredActions } from "./discovered-actions.js";
 
@@ -172,9 +173,7 @@ async function discoverRemoteActions(registry, scope, url) {
 
 export async function serveActionBridge() {
   const base = new URL("./", location.href).href.replace(/\/$/, "");
-  const response = await fetch(`${base}/agent-manifest.json`);
-  if (!response.ok) throw new Error("Cannot load action manifest.");
-  const manifest = await response.json();
+  const { manifest } = await fetchManifest(base);
   const registry = new ActionRegistry();
   const scope = { base, network: manifest.networks[0].name };
   await loadActionModule(registry, scope, manifest, { bridge: true });

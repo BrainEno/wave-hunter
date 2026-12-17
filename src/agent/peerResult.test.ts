@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { evaluatePeerGuidelines, validatePeerGuidelinesArtifact } from './peerResult';
+import { markPeerEvidenceUnverified } from './peerSecurity';
 
 function readFixture(): unknown {
   return JSON.parse(
@@ -19,6 +20,21 @@ describe('fictional peer artifact boundary', () => {
       expect(evaluated.value.opportunityId).toBe('lantern-grove-fiction-demo');
       expect(evaluated.value.rules.some((rule) => rule.officialSourceUrl !== null)).toBe(true);
       expect(evaluated.value.rules.some((rule) => rule.verificationTime !== null)).toBe(true);
+    }
+  });
+
+  it('downgrades remote evidence before eligibility decisions', () => {
+    const parsed = validatePeerGuidelinesArtifact(readFixture());
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const result = evaluatePeerGuidelines(
+      { ...parsed.value, evidence: markPeerEvidenceUnverified(parsed.value.evidence) },
+      '2026-12-17T12:00:00.000Z',
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.decision).toBe('needs-manual-verification');
+      expect(result.value.rules.every((rule) => rule.supportingEvidence.length === 0)).toBe(true);
     }
   });
 

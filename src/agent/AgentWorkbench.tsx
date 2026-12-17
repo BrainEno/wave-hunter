@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type { OpportunityCatalog } from '../domain/opportunity';
 import { validatePeerGuidelinesArtifact, evaluatePeerGuidelines } from './peerResult';
-import type { NsdeployRuntime, RuntimeRunResult } from './runtimeContract';
+import type { ConsentInfo, NsdeployRuntime, RuntimeRunResult } from './runtimeContract';
 import { isRuntimeTraceRecord } from './runtimeContract';
 import { registerWaveHunterActions } from './runtimeActions';
+import { createPeerConsentGate, fetchPeerJson, markPeerEvidenceUnverified } from './peerSecurity';
 
 interface AgentWorkbenchProps {
   readonly catalog: OpportunityCatalog;
@@ -79,6 +80,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
   const [peerRun, setPeerRun] = useState<PeerState>({ kind: 'idle', message: '' });
   const [peerUrl, setPeerUrl] = useState('');
   const [peerConsentShown, setPeerConsentShown] = useState(false);
+  const peerConsentGate = useRef<ReturnType<typeof createPeerConsentGate> | undefined>(undefined);
   const [actionReceipt, setActionReceipt] = useState('');
 
   useEffect(() => {
@@ -92,6 +94,13 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
           /* @vite-ignore */ runtimeModuleUrl
         );
         const runtime = await runtimeModule.boot(host);
+        const interactiveConsent = runtime.engine.onConsent;
+        runtime.engine.onConsent = async (info: ConsentInfo) => {
+          const gate = peerConsentGate.current;
+          if (gate === undefined || info.kind !== 'network' || gate.decide(info) !== 'allow')
+            return 'decline';
+          return interactiveConsent ? await interactiveConsent(info) : 'decline';
+        };
         registerWaveHunterActions(runtime, catalog);
         host.querySelector('.ns-inputbar')?.setAttribute('hidden', '');
         if (!cancelled) {
@@ -169,6 +178,9 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       return;
     }
     setPeerRun({ kind: 'running', message: 'Starting the consent-gated peer delegation…' });
+    const consentGate = createPeerConsentGate(parsed.origin);
+    peerConsentGate.current = consentGate;
+    consentGate.approveOnce();
     const initialTraceLength = runtime.trace.events.length;
     try {
       runtime.engine.resetHistory();
@@ -195,19 +207,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       const artifactUrl = new URL('guidelines.json', new URL('./', parsed));
       if (artifactUrl.origin !== parsed.origin)
         throw new Error('Peer artifact origin changed unexpectedly.');
-      const response = await fetch(artifactUrl, {
-        method: 'GET',
-        mode: 'cors',
-        credentials: 'omit',
-        cache: 'no-store',
-        redirect: 'error',
-        headers: { Accept: 'application/json' },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!response.ok) throw new Error(`Peer artifact fetch failed with HTTP ${response.status}.`);
-      if (new URL(response.url).origin !== parsed.origin)
-        throw new Error('Peer artifact resolved to a different origin; refusing to use it.');
-      const artifact: unknown = await response.json();
+      const artifact: unknown = await fetchPeerJson(artifactUrl);
       const peerPayload = validatePeerGuidelinesArtifact(artifact);
       if (!peerPayload.ok) {
         setPeerRun({
@@ -216,7 +216,13 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         });
         return;
       }
-      const eligibility = evaluatePeerGuidelines(peerPayload.value, new Date().toISOString());
+      const eligibility = evaluatePeerGuidelines(
+        {
+          ...peerPayload.value,
+          evidence: markPeerEvidenceUnverified(peerPayload.value.evidence),
+        },
+        new Date().toISOString(),
+      );
       if (!eligibility.ok) {
         setPeerRun({
           kind: 'error',
@@ -236,6 +242,9 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
             ? `${error.message} The peer call or artifact validation failed closed.`
             : 'The peer call or artifact validation failed closed.',
       });
+    } finally {
+      consentGate.revoke();
+      if (peerConsentGate.current === consentGate) peerConsentGate.current = undefined;
     }
   }
 

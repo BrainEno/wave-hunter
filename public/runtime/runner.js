@@ -144,12 +144,15 @@ export async function buildToolTable(ctx, spec, chain, parentSpan) {
       // Discovering third-party MCP tools requires a tools/list call. Gate that
       // cross-site contact before anything is sent. Same-site services are already
       // within the page's trust boundary and must not produce an approval prompt.
-      const host = hostOfUrl(typeof ref === "string" ? ref : ref.url);
+      const mcpUrl = typeof ref === "string" ? ref : ref.url;
+      const host = hostOfUrl(mcpUrl);
       const requiresApproval = requiresThirdPartyApproval(ref, ctx.baseOrigin);
+      const authHeaders = ctx.slyData?.http_headers?.[mcpUrl] || {};
+      const hasAuthHeaders = Object.keys(authHeaders).some((name) => /authorization|cookie|token|secret|api[-_]?key/i.test(name));
       if (requiresApproval) {
         const decision = await ctx.requestConsent?.({
           kind: "mcp", phase: "discover", peerLabel: "Destination service", peerOrigin: host,
-          requestText: "(discover available tools)",
+          requestText: `(discover available tools)${hasAuthHeaders ? "\nConfigured authentication headers will be sent to this service." : ""}`,
           est: { totalTokens: 0, costText: ctx.mock ? "$0.00 (mock)" : "metadata only" },
         });
         if (decision === "decline") {
@@ -329,7 +332,9 @@ export async function dispatchToolCall(ctx, entry, args, parentSpan, chain) {
       // with the payload the user is about to send. Same-site MCP calls skip both
       // prompts because they do not cross the site's trust boundary.
       const host = hostOfUrl(entry.client.url);
-      const requestText = argsToText(args);
+      const requestText = argsToText(args) + (Object.keys(entry.client.headers || {}).some((name) => /authorization|cookie|token|secret|api[-_]?key/i.test(name))
+        ? "\nConfigured authentication headers will be sent to this service."
+        : "");
       const decision = await ctx.requestConsent?.({
         kind: "mcp", phase: "call", peerLabel: "Destination service", peerOrigin: host,
         requestText,
@@ -518,32 +523,76 @@ export async function runAgentManual(ctx, agentName, userText, parentSpan, chain
 
 // Built-in REST toolbox (requests_get / http_get): fetch a URL, attaching a bearer
 // token from sly_data if present — an authenticated call to a business backend.
-async function dispatchRest(ctx, entry, args, parentSpan) {
+async function readRestResponse(response) {
+  const maxBytes = 1024 * 1024;
+  const declaredLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new Error("REST response exceeded its 1 MiB limit.");
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > maxBytes) {
+        await reader.cancel();
+        throw new Error("REST response exceeded its 1 MiB limit.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
+
+export async function dispatchRest(ctx, entry, args, parentSpan) {
   const { trace } = ctx;
-  // The configured backend URL is authoritative. A (prompt-injected) model must
-  // NOT be able to supply args.url to redirect this authenticated request to an
-  // arbitrary origin and exfiltrate the bearer token. A dynamic URL would require
-  // an explicit, validated allow-list on the tool spec — none exists here, so the
-  // model-supplied url is ignored entirely.
-  const url = entry.spec.args?.url;
-  if (!url) return `Error: REST tool '${entry.ref}' has no configured URL.`;
+  // Only the publisher-configured destination is authoritative; model arguments
+  // cannot redirect an authenticated request to an arbitrary origin.
+  const rawUrl = entry.spec.args?.url;
+  if (!rawUrl) return `Error: REST tool '${entry.ref}' has no configured URL.`;
+  let endpoint;
+  try { endpoint = new URL(rawUrl, ctx.baseOrigin); }
+  catch { return `Error: REST tool '${entry.ref}' has an invalid configured URL.`; }
+  if (!["http:", "https:"].includes(endpoint.protocol) || endpoint.username || endpoint.password || endpoint.hash) {
+    return `Error: REST tool '${entry.ref}' has an unsafe configured URL.`;
+  }
+  const external = requiresThirdPartyApproval(endpoint.href, ctx.baseOrigin);
+  if (external && endpoint.protocol !== "https:") return `Error: external REST tool '${entry.ref}' must use HTTPS.`;
   const method = (entry.spec.args?.method || "GET").toUpperCase();
   const headers = {};
   const token = ctx.slyData?.backend_token;
   if (token) headers["Authorization"] = `Bearer ${token}`;
+  if (external) {
+    const requestText = argsToText(args) + (token ? "\nConfigured backend authorization will be sent to this destination." : "");
+    const decision = await ctx.requestConsent?.({
+      kind: "rest", phase: "call", peerLabel: "Configured REST service",
+      peerOrigin: endpoint.host, requestText,
+    });
+    if (decision !== "allow") return `The user declined to contact ${endpoint.host}. Continue without the REST result.`;
+  }
 
+  const traceUrl = `${endpoint.origin}${endpoint.pathname}`;
   const span = trace.start("rest_call", {
     parent: parentSpan, origin: ctx.displayOrigin, tool: entry.ref, toolKind: "REST (backend)",
-    method, url, headers: token ? { Authorization: "Bearer <redacted>" } : {},
+    method, url: traceUrl, headers: token ? { Authorization: "Bearer <redacted>" } : {},
   });
   try {
-    const resp = await fetch(url, { method, headers });
-    const text = await resp.text();
+    const resp = await fetch(endpoint, {
+      method, headers, credentials: "omit", cache: "no-store", redirect: "error",
+      signal: AbortSignal.timeout(30000),
+    });
+    if (new URL(resp.url).origin !== endpoint.origin) throw new Error("REST response changed origin; refusing it.");
+    const text = await readRestResponse(resp);
     if (!resp.ok) throw new Error(`REST ${resp.status}`);
     trace.end(span, { status: "ok", httpStatus: resp.status, preview: text.slice(0, 200) });
     return text;
   } catch (err) {
     trace.fail(span, err);
-    return `Error calling ${url}: ${err.message}`;
+    return `Error calling ${traceUrl}: ${err.message}`;
   }
 }

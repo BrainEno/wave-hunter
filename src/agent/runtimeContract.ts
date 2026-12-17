@@ -20,6 +20,7 @@ export interface RuntimeRunResult {
 }
 
 export interface RuntimeEngine {
+  onConsent?: (info: ConsentInfo) => Promise<ConsentDecision> | ConsentDecision;
   readonly top: {
     readonly base: string;
     readonly network: RuntimeNetwork;

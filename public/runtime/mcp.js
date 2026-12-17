@@ -8,6 +8,32 @@
 // headers can be supplied via sly_data.http_headers[serverUrl].
 
 const PROTOCOL_VERSION = "2025-06-18";
+const MAX_MCP_RESPONSE_BYTES = 1024 * 1024;
+
+async function boundedResponseText(resp) {
+  const declaredLength = Number(resp.headers?.get?.("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_MCP_RESPONSE_BYTES) throw new Error("MCP response exceeded its 1 MiB limit.");
+  const reader = resp.body?.getReader();
+  if (!reader) return "";
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_MCP_RESPONSE_BYTES) {
+        await reader.cancel();
+        throw new Error("MCP response exceeded its 1 MiB limit.");
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder().decode(bytes);
+}
 
 export class McpClient {
   constructor({ url, trace, headers, onProgress } = {}) {
@@ -35,13 +61,26 @@ export class McpClient {
       };
       if (this.sessionId) headers["Mcp-Session-Id"] = this.sessionId;
 
-      const resp = await fetch(this.url, { method: "POST", headers, body: JSON.stringify(body) });
+      const resp = await fetch(this.url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(30000),
+      });
+      if (new URL(resp.url).origin !== new URL(this.url).origin) throw new Error("MCP response changed origin; refusing it.");
       const sid = resp.headers.get("Mcp-Session-Id");
       if (sid) this.sessionId = sid;
-      if (notification) { this.trace?.end(span, { status: "ok", notification: true }); return null; }
+      if (notification) {
+        await boundedResponseText(resp);
+        this.trace?.end(span, { status: "ok", notification: true });
+        return null;
+      }
 
       if (!resp.ok) {
-        const text = await resp.text();
+        const text = await boundedResponseText(resp);
         throw new Error(`MCP HTTP ${resp.status}: ${text.slice(0, 200)}`);
       }
       const json = await readJsonRpcResponse(resp, body.id, (notice) => {
@@ -100,13 +139,14 @@ export class McpClient {
 export async function readJsonRpcResponse(resp, expectId, onNotification) {
   const contentType = resp.headers?.get?.("content-type") || "";
   if (!/text\/event-stream/i.test(contentType) || !resp.body?.getReader) {
-    const text = await resp.text();
+    const text = await boundedResponseText(resp);
     return parseMaybeSse(text, expectId, onNotification);
   }
 
   const reader = resp.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let totalBytes = 0;
   let fallback = null;
 
   const accept = (payload) => {
@@ -124,6 +164,11 @@ export async function readJsonRpcResponse(resp, expectId, onNotification) {
 
   while (true) {
     const { value, done } = await reader.read();
+    totalBytes += value?.byteLength || 0;
+    if (totalBytes > MAX_MCP_RESPONSE_BYTES) {
+      await reader.cancel();
+      throw new Error("MCP response exceeded its 1 MiB limit.");
+    }
     buffer += decoder.decode(value || new Uint8Array(), { stream: !done }).replace(/\r\n/g, "\n");
     let boundary;
     while ((boundary = buffer.indexOf("\n\n")) >= 0) {

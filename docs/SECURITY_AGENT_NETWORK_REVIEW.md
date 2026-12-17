@@ -1,0 +1,27 @@
+# Agent Network Security Review
+
+**Review basis:** `origin/main` at `9632130eade12063e6b97aa7d4a5ba14b06d5678` (includes PR #10), with code-path review of the deployed `public/runtime` modules, WaveHunter's `AgentWorkbench`, peer artifact validation, eligibility evaluation, action registry, BYOK routing, CI, and existing tests.
+
+## Ranked findings and changes
+
+| Severity | Finding | Change in this branch | Remaining boundary |
+| --- | --- | --- | --- |
+| High | A peer manifest could point at redirected or cross-origin network resources; peer target checks alone did not constrain those fetches. | External peers must use HTTPS; `public/runtime/remote.js` uses `redirect: 'error'`, omits credentials, verifies final origin, times out, and caps manifest/network bodies at 256 KiB/1 MiB. Runtime compilation rejects cross-origin HOCON and coded-tool bundles. | No signed peer identity or publisher key binding; HTTPS/origin proves endpoint control, not the truth of its claims. |
+| High | Missing consent UI defaulted to allow, and “Always allow” cached approval by origin. | Runtime consent now defaults to deny and accepts only a fresh explicit `allow`; “Always allow” UI/cache removed. WaveHunter's peer flow grants one use for the reviewed origin and only for a `network` operation, then revokes it in `finally`. | Other host applications embedding this vendored runtime must supply their own clear approval UI; otherwise calls now fail closed. |
+| High | Peer-provided evidence could claim `verified` and be counted by deterministic eligibility. | Remote evidence is rewritten as `disputed` before evaluation; a regression test confirms it yields `needs-manual-verification` with no supporting-evidence trace. | Peer-provided opportunity fields remain untrusted assertions. No cryptographic provenance or source-page verification is implemented. |
+| High | Peer data fetches and secondary service calls did not share a redirect, credential, and payload-boundary policy. | WaveHunter artifacts require JSON MIME, reject redirects, omit credentials, enforce a 10-second timeout and a streaming 64 KiB limit. Runtime manifest/network/bundle fetches reject redirects, omit credentials, verify origin, and cap bodies at 256 KiB/1 MiB. External REST and MCP requests require per-request consent; both reject redirects, omit ambient credentials, and use timeouts. REST and MCP responses are capped at 1 MiB. Consent text also warns when configured authentication headers or backend authorization will be sent. | Runtime LLM requests still send the caller's intended prompt and fetched peer content to the configured caller router. This work does not attest router retention or provider behavior. |
+| High | BYOK/router isolation had code-level intent but no browser network test. | Existing runtime behavior continues to select the caller router for peer execution; peer/artifact transports omit credentials. Browser tests inspect that neither cookies nor Authorization headers reach the peer fixtures. | The browser test does not configure a real BYOK key or live router. It does **not** prove real-provider credential isolation or absence of secrets in provider logs. |
+
+## Protocol and trust boundaries
+
+The exercised path is: user reviews a peer URL → one-use consent gate → runtime remote-network resolution → manifest and network fetch → peer model execution on the caller's router → separate `guidelines.json` fetch → strict artifact validation → disputed evidence passed to deterministic eligibility → local action-registry receipt.
+
+Identity is currently an HTTPS origin plus the requested network name. Manifest metadata, peer text, and artifact fields are untrusted data, not identity proof. Capability consent in this demo is deliberately narrow (one network call for a fixed synthetic prompt); this is not a general capability-token or signed-agent protocol. Local site actions continue to require the runtime's existing validated proposal and user-confirmation path.
+
+The browser test starts the application and two HTTP fixture origins on distinct ports. It uses real Chromium with same-origin policy enabled, real CORS responses, UI review/cancel/consent controls, the deployed runtime consent API and ActionRegistry, a redirect to the second origin, oversized data, and a fresh-consent retry. It checks provenance and a local action receipt. The two fixture origins are for browser security testing only; production peers are HTTPS-only.
+
+## Verification status and residual risks
+
+Unit coverage checks default-deny consent, HTTPS peer policy, redirect/final-origin rejection, payload limits, evidence downgrading, and receipts. The Playwright test is mandatory in CI and must run without skips. A local `playwright install chromium` attempt failed because the browser-download hosts are blocked in this sandbox; therefore the browser test has **not** passed locally. CI installs Chromium and its system dependencies with Playwright before running it. Do not treat the planned CI job as evidence until its PR check completes.
+
+Not covered by this change: DNS rebinding/private-network restrictions, signed agent identity, a generic capability registry, full runtime consent UI automation in the host application, live BYOK/router request capture, action server-side commit semantics, MCP endpoint credential handling, or production deployment/CSP. Browser action receipts represent handler responses, not independently verified business outcomes. This review does not claim production readiness.

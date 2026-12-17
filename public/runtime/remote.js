@@ -3,19 +3,57 @@
 // locally. This is the "fetch-and-run-locally" cross-origin composition model:
 // there is no agent server — the caller's browser runs the peer's published files.
 
+const MAX_MANIFEST_BYTES = 256 * 1024;
+const MAX_NETWORK_BYTES = 1024 * 1024;
+
+async function fetchSameOriginText(url, maxBytes) {
+  const requested = new URL(url);
+  const resp = await fetch(requested, {
+    credentials: "omit",
+    cache: "no-store",
+    redirect: "error",
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!resp.ok) throw new Error(`fetch ${resp.status} for ${url}`);
+  if (new URL(resp.url).origin !== requested.origin) throw new Error(`cross-origin response for ${url}`);
+  const declaredLength = Number(resp.headers.get("content-length"));
+  if (Number.isFinite(declaredLength) && declaredLength > maxBytes) throw new Error(`response too large for ${url}`);
+  const reader = resp.body?.getReader();
+  if (!reader) throw new Error(`empty response for ${url}`);
+  const chunks = [];
+  let length = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > maxBytes) {
+        await reader.cancel();
+        throw new Error(`response too large for ${url}`);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
 export async function fetchManifest(originUrl) {
   const base = originUrl.replace(/\/$/, "");
   const url = `${base}/agent-manifest.json`;
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`manifest fetch ${resp.status} for ${url}`);
-  const manifest = await resp.json();
+  const text = await fetchSameOriginText(url, MAX_MANIFEST_BYTES);
+  let manifest;
+  try { manifest = JSON.parse(text); }
+  catch { throw new Error(`invalid JSON manifest for ${url}`); }
   return { manifest, base, url };
 }
 
 export async function fetchText(url) {
-  const resp = await fetch(url);
-  if (!resp.ok) throw new Error(`fetch ${resp.status} for ${url}`);
-  return resp.text();
+  return fetchSameOriginText(url, MAX_NETWORK_BYTES);
 }
 
 // Resolve a relative path against an origin base.

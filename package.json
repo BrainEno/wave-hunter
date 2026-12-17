@@ -18,7 +18,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "validate:all": "pnpm typecheck && pnpm lint && pnpm test && pnpm build"
+    "test:browser": "playwright test",
+    "validate:all": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:browser"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -26,6 +27,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",
+    "@playwright/test": "1.66.0",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",

@@ -105,7 +105,6 @@ export class Engine {
     this.top = null; // {network, base, bundleUrl, manifest, llm}
     this.agentRunner = null; // set by enableLangChain(); neuro-san-web owns the loop
     this.history = []; // top-level conversation turns ([{role,content}]) across runs
-    this.consent = new Map(); // peerOrigin -> "always" (remembered approvals)
     this.consentTail = Promise.resolve(); // serialize modal decisions for parallel tools
     this.onConsent = null; // UI hook: async (info) => "allow"|"always"|"decline"
     this.onLinkRequired = null; // UI hook: async ({reference,...}) => peer URL|null
@@ -124,15 +123,13 @@ export class Engine {
     this.actionSubmissions.clear();
   }
 
-  // Ask the user to approve contacting another hosted network. Remembers
-  // "always" per origin; defaults to allow when no UI hook is attached (headless).
+  // Ask for fresh user approval on every external operation. Missing UI hooks,
+  // empty responses, and legacy "always" decisions all fail closed.
   async requestConsent(info) {
     const decide = async () => {
-      if (this.consent.get(info.peerOrigin) === "always") return "allow";
-      if (typeof this.onConsent !== "function") return "allow";
+      if (typeof this.onConsent !== "function") return "decline";
       const decision = await this.onConsent(info);
-      if (decision === "always") { this.consent.set(info.peerOrigin, "always"); return "allow"; }
-      return decision || "allow";
+      return decision === "allow" ? "allow" : "decline";
     };
     const pending = this.consentTail.then(decide, decide);
     this.consentTail = pending.then(() => undefined, () => undefined);
@@ -190,7 +187,9 @@ export class Engine {
   }
 
   async _compile(base, manifest, entry, { isTop = false } = {}) {
+    const peerOrigin = new URL(base).origin;
     const hoconUrl = resolveUrl(base, entry.hocon);
+    if (new URL(hoconUrl).origin !== peerOrigin) throw new Error("Policy: network definition must be hosted on its publishing origin.");
     const text = await fetchText(hoconUrl);
     const config = parseHocon(text);
     const publishedLinks = await this._loadPublishedLinks(base, entry.name || entry.hocon);
@@ -204,6 +203,7 @@ export class Engine {
       throw new Error(`Network '${network.name}' (${hostOf(base)}) failed validation: ${validation.errors.join("; ")}`);
     }
     const bundleUrl = manifest.coded_tools?.bundle ? resolveUrl(base, manifest.coded_tools.bundle) : null;
+    if (bundleUrl && new URL(bundleUrl).origin !== peerOrigin) throw new Error("Policy: coded tool bundle must be hosted on its publishing origin.");
     const integrity = manifest.coded_tools?.integrity || null; // optional SRI digest
     // LLM routing boundary. The top site chooses the active router. Peer manifests
     // contribute network definitions only and can never redirect execution or keys.
@@ -231,6 +231,13 @@ export class Engine {
   // user still approves each remote call, so a peer cannot silently expand access.
   _assertAllowedPeer(target, sourceManifest) {
     const manifest = sourceManifest || this.top?.manifest;
+    let parsedTarget;
+    try { parsedTarget = new URL(target); }
+    catch { throw new Error("Policy: invalid peer URL; refusing to contact it."); }
+    const callerOrigin = this.top?.base ? new URL(this.top.base).origin : new URL(this.originUrl).origin;
+    if (parsedTarget.protocol !== "https:" && parsedTarget.origin !== callerOrigin) {
+      throw new Error(`Policy: external peer ${hostOf(target)} must use HTTPS.`);
+    }
     if (!manifestAllowsPeer(target, manifest, this.runtimeAllowedPeers)) {
       const source = manifest?.networks?.[0]?.name || "calling network";
       throw new Error(`Policy: ${hostOf(target)} is not in ${source}'s allowed_peers; refusing to contact it.`);
@@ -239,9 +246,8 @@ export class Engine {
 
   async _loadPublishedLinks(base, networkName) {
     try {
-      const resp = await fetch(resolveUrl(base, "/links.json"), { cache: "no-store" });
-      if (!resp.ok) return {};
-      const doc = await resp.json();
+      const text = await fetchText(resolveUrl(base, "/links.json"));
+      const doc = JSON.parse(text);
       return doc?.networks?.[networkName] || {};
     } catch {
       return {};

@@ -46,6 +46,12 @@ jobs:
       - name: Production build
         run: pnpm build
 
+      - name: Install Chromium and system dependencies
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Cross-origin Chromium security tests
+        run: pnpm test:browser
+
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
