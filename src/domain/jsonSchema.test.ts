@@ -32,7 +32,7 @@ describe('validateJsonSchema (structural)', () => {
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.errors[0]?.message).toContain('"enum" is not allowed');
+      expect(result.errors[0]?.message).toContain('not a JSON Schema type');
     }
   });
 

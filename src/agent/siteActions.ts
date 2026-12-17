@@ -68,6 +68,7 @@ const ALL_GENRES: readonly (Genre | 'all')[] = ['all', ...GENRES];
 const ALL_STATUSES: readonly (OpportunityStatus | 'all')[] = ['all', ...OPPORTUNITY_STATUSES];
 const ALL_TYPES: readonly (OpportunityType | 'all')[] = ['all', ...OPPORTUNITY_TYPES];
 const ALL_DEADLINES: readonly ('all' | 'known' | 'unknown')[] = ['all', 'known', 'unknown'];
+const SEARCH_KEYS = new Set(['search', 'genre', 'status', 'type', 'deadline']);
 
 function selectEnum<T extends string>(
   raw: unknown,
@@ -99,6 +100,9 @@ function validateSearchInput(input: unknown): ValidationResult<SearchOpportuniti
   if (!isRecord(input)) {
     return failure<SearchOpportunitiesInput>([{ path: 'input', message: 'Expected an object.' }]);
   }
+  for (const key of Object.keys(input)) {
+    if (!SEARCH_KEYS.has(key)) errors.push({ path: key, message: `Unknown input field: ${key}.` });
+  }
   const searchRaw = input['search'];
   let search: string | undefined;
   if (typeof searchRaw !== 'string') {
@@ -120,6 +124,9 @@ function validateGetInput(input: unknown): ValidationResult<GetOpportunityInput>
   const errors: ValidationError[] = [];
   if (!isRecord(input)) {
     return failure<GetOpportunityInput>([{ path: 'input', message: 'Expected an object.' }]);
+  }
+  for (const key of Object.keys(input)) {
+    if (key !== 'id') errors.push({ path: key, message: `Unknown input field: ${key}.` });
   }
   const idRaw = input['id'];
   let id: string | undefined;
@@ -154,6 +161,7 @@ export const searchOpportunitiesAction: SiteActionDefinition<unknown, Opportunit
   inputSchema: {
     type: 'object',
     required: ['search'],
+    additionalProperties: false,
     properties: {
       search: { type: 'string' },
       genre: { type: 'string', enum: ALL_GENRES },
@@ -179,6 +187,7 @@ export const getOpportunityAction: SiteActionDefinition<unknown, Opportunity | n
   inputSchema: {
     type: 'object',
     required: ['id'],
+    additionalProperties: false,
     properties: {
       id: { type: 'string' },
     },

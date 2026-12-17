@@ -9,7 +9,7 @@
 
 The submission period began 2026-11-11 20:00 Pacific Time. The latest commit to the spec file before that time was fd872b9 (2026-11-10 15:50:31 UTC), MVP Profile 0.2 dated 2026-11-06. The current official main-branch document later became Profile 0.3; do not use it as the normative snapshot unless rules are amended.
 
-Status values: Not started, In progress, Verified, Blocked, Not applicable. Documentation alone is not proof of conformance.
+Status values: Not started, In progress, Verified, Blocked, Not applicable. Documentation alone is not proof of conformance. Local contract tests and JSON Schema checks are not evidence of browser interoperability or Profile 0.2 conformance.
 
 ## Formal challenge requirements
 
@@ -41,6 +41,16 @@ Status values: Not started, In progress, Verified, Blocked, Not applicable. Docu
 | Invalid network, cycle, over-budget request, and denied origin stop with visible errors | §§3.1, 5–6 | Run four negative cases; verify no success result is emitted | Not started |
 | Third-party origin/purpose shown before contact; new redirect origin triggers new consent | §§3.2, 5 | Deny and allow peer requests; test cross-origin redirect | Not started |
 | Cross-origin public artifacts permit browser fetch and carry no caller credentials | §§3.3–3.4 | Inspect CORS headers and browser request credentials | Not started |
+
+## Local validation boundary
+
+| Verification layer | What this repository can check | What it cannot prove |
+| --- | --- | --- |
+| Local JSON/TypeScript tests | Required field shapes, supported local manifest/network subset, references supplied to the validator, tool parameter schemas, URL syntax, and deterministic application behavior | That the published artifacts are accepted or executed by nsDeploy or any other official runtime |
+| Static hosting checks | Not currently run by the unit-test suite | HTTPS deployment, CORS response headers, cross-origin fetch behavior, redirects, or absence of request credentials |
+| Real browser/runtime checks | Not run by local Vitest or Ajv | Consent prompts, peer execution in the caller tab, BYOK key isolation, private-context filtering, runtime budgets, and visible failure behavior |
+
+The manifest/network validators intentionally do not replace the official nsDeploy validator. A passing local JSON Schema test is not a conformance claim. All Profile 0.2 interoperability checklist rows above remain **Not started** until a real deployed browser demonstration is recorded.
 
 ## WaveHunter-specific acceptance tests
 

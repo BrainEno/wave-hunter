@@ -83,6 +83,13 @@ export interface SourceEvidence {
   /** Field names this evidence supports. */
   readonly claimFields: readonly string[];
   readonly verificationMethod: string;
+  /**
+   * Short verbatim excerpt from the source supporting the claimed fields.
+   * Required for the eligibility engine to treat the evidence as sufficient
+   * for a pass/fail conclusion; evidence without an excerpt yields `unknown`.
+   * See docs/DATA_MODEL.md ("Evidence record").
+   */
+  readonly excerpt?: string;
 }
 
 /** A fully-typed opportunity record. */
@@ -156,4 +163,25 @@ export const GENRES: readonly Genre[] = [
   'flash',
   'speculative',
   'literary',
+];
+
+export const SOURCE_TYPES: readonly SourceType[] = [
+  'official_guidelines',
+  'official_faq',
+  'official_submission_page',
+  'secondary_reference',
+];
+
+export const SIMULTANEOUS_SUBMISSION_POLICIES: readonly SimultaneousSubmissionPolicy[] = [
+  'allowed',
+  'disallowed',
+  'conditional',
+  'unknown',
+];
+
+export const AI_POLICY_STATUSES: readonly AiPolicy['status'][] = [
+  'allowed',
+  'disallowed',
+  'conditional',
+  'unknown',
 ];

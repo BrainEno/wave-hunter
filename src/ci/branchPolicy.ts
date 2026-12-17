@@ -5,24 +5,21 @@
  *   agent/<agent-id>/<issue-number>-<short-kebab-slug>
  *
  * The Arena orchestration environment fixes this session's branch name as
- *   arena/<session-id>
+ *   arena/<8-hex-id>-wave-hunter
  * and does not allow renaming it. Rather than weakening the standard policy
  * (which stays enforced for every other branch) or disabling the PR Policy
- * workflow, the workflow accepts the Arena automation pattern as a narrowly
- * scoped, documented exception. This module centralizes both patterns so the
- * workflow and the test suite stay in agreement.
+ * workflow, the workflow accepts only this exact repository-specific pattern
+ * as a narrowly scoped, documented exception.
  */
 
 /** Standard branch pattern: agent/<agent-id>/<issue-number>-<short-kebab-slug>. */
 export const STANDARD_BRANCH_PATTERN = /^agent\/[a-z0-9._-]+\/[0-9]+-[a-z0-9-]+$/;
 
 /**
- * Arena automation branch pattern: arena/<session-id>.
- *
- * Documented exception for the orchestration environment, which fixes and
- * forbids renaming session branches. It does not relax the standard pattern.
+ * Arena automation branch pattern for this repository: exactly eight
+ * lowercase hex characters and the fixed `-wave-hunter` suffix.
  */
-export const ARENA_BRANCH_PATTERN = /^arena\/[a-z0-9._-]+$/;
+export const ARENA_BRANCH_PATTERN = /^arena\/[a-f0-9]{8}-wave-hunter$/;
 
 /** Outcome of a branch-name policy check. */
 export interface BranchPolicyResult {
@@ -47,12 +44,12 @@ export function validateBranchName(branchName: string): BranchPolicyResult {
     return {
       ok: true,
       reason:
-        'Branch matches the documented Arena automation pattern (arena/<session-id>), accepted as a scoped exception.',
+        'Branch matches the exact Arena automation pattern (arena/<8-hex-id>-wave-hunter), accepted as a scoped exception.',
     };
   }
   return {
     ok: false,
     reason:
-      'Branch must follow: agent/<agent-id>/<issue-number>-<short-kebab-slug> (or the Arena automation arena/<session-id> exception).',
+      'Branch must follow: agent/<agent-id>/<issue-number>-<short-kebab-slug> (or the exact Arena automation arena/<8-hex-id>-wave-hunter exception).',
   };
 }

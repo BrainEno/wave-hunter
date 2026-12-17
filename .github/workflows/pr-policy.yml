@@ -25,14 +25,12 @@ jobs:
             }
 
             // Standard branch policy: agent/<agent-id>/<issue-number>-<short-kebab-slug>.
-            // The Arena orchestration environment fixes session branch names as
-            // arena/<session-id> and forbids renaming them; accept that pattern
-            // as a narrowly scoped, documented exception. The standard pattern
-            // stays enforced for every other branch (the workflow is not disabled).
+            // Arena fixes this repository's branch as arena/<8-hex-id>-wave-hunter.
+            // Keep this compatibility exception exact; standard policy remains enabled.
             const standardBranchPattern = /^agent\/[a-z0-9._-]+\/[0-9]+-[a-z0-9-]+$/;
-            const arenaBranchPattern = /^arena\/[a-z0-9._-]+$/;
+            const arenaBranchPattern = /^arena\/[a-f0-9]{8}-wave-hunter$/;
             if (!standardBranchPattern.test(pr.head.ref) && !arenaBranchPattern.test(pr.head.ref)) {
-              errors.push("Branch must follow: agent/<agent-id>/<issue-number>-<short-kebab-slug> (or the Arena automation arena/<session-id> exception).");
+              errors.push("Branch must follow agent/<agent-id>/<issue-number>-<short-kebab-slug>, or the exact Arena form arena/<8-hex-id>-wave-hunter.");
             }
 
             const required = [
