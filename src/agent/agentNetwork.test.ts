@@ -38,17 +38,44 @@ describe('published agent manifest', () => {
     delete clone['networks'];
     expect(validateAgentManifest(clone).ok).toBe(false);
   });
+
+  it('rejects malformed optional structures and unsupported protocol identifiers', () => {
+    const manifest = readJson('agent-manifest.json');
+    const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    clone['deployment'] = { mode: 'static', browser_mock: 'false' };
+    const result = validateAgentManifest(clone);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors.some((error) => error.path === 'deployment.browser_mock')).toBe(true);
+
+    const badProtocol = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    const linking = badProtocol['linking'];
+    expect(typeof linking).toBe('object');
+    if (typeof linking === 'object' && linking !== null)
+      Reflect.set(linking, 'protocol', 'unknown/v9');
+    expect(validateAgentManifest(badProtocol).ok).toBe(false);
+  });
+
+  it('rejects an unsafe network reference', () => {
+    const manifest = readJson('agent-manifest.json');
+    const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    const networks = clone['networks'];
+    if (Array.isArray(networks) && typeof networks[0] === 'object' && networks[0] !== null)
+      Reflect.set(networks[0], 'hocon', '../outside.json');
+    const result = validateAgentManifest(clone);
+    expect(result.ok).toBe(false);
+  });
 });
 
 describe('published agent network definition', () => {
   it('validates the static public wave_hunter.network.json against its front agent', () => {
     const network = readJson('wave_hunter.network.json');
     const result = validateAgentNetworkDefinition(network, 'wave_hunter_assistant');
-    expect(result.ok).toBe(true);
+    expect(result.ok, result.ok ? '' : JSON.stringify(result.errors)).toBe(true);
     if (!result.ok) return;
     expect(result.value.llm_config.model_name).toBe('alibaba/qwen3.8-flash');
     expect(result.value.tools.some((t) => t.name === 'wave_hunter_assistant')).toBe(true);
-    expect(result.value.tools.some((t) => t.toolbox === 'website_search_opportunities')).toBe(true);
+    expect(result.value.tools.some((t) => t.toolbox === 'search_opportunities')).toBe(true);
   });
 
   it('rejects a network whose front agent is missing from the tools list', () => {
@@ -65,6 +92,30 @@ describe('published agent network definition', () => {
     const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
     clone['max_steps'] = 0;
     expect(validateAgentNetworkDefinition(clone, 'wave_hunter_assistant').ok).toBe(false);
+  });
+
+  it('rejects unresolved local tool references', () => {
+    const network = readJson('wave_hunter.network.json');
+    const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
+    const tools = clone['tools'];
+    if (Array.isArray(tools)) tools.push({ name: 'helper', tools: ['missing_agent'] });
+    const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors.some((error) => error.message.includes('Tool reference'))).toBe(true);
+  });
+
+  it('rejects an unregistered toolbox binding', () => {
+    const raw = {
+      metadata: { description: 'test' },
+      llm_config: { model_name: 'test' },
+      max_steps: 1,
+      tools: [{ name: 'front', toolbox: 'not_registered' }],
+    };
+    const result = validateAgentNetworkDefinition(raw, 'front');
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors.some((error) => error.message.includes('Toolbox reference'))).toBe(true);
   });
 });
 
@@ -129,7 +180,7 @@ describe('agent network definition — tool reference and parameter enforcement'
     const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
     const tools = clone['tools'] as Record<string, unknown>[];
     const assistant = tools.find((t) => t['name'] === 'wave_hunter_assistant');
-    assistant!['tools'] = ['website_search_opportunities', 'does_not_exist'];
+    assistant!['tools'] = ['search_opportunities', 'does_not_exist'];
     const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
     expect(result.ok).toBe(false);
     if (!result.ok) {
@@ -141,7 +192,7 @@ describe('agent network definition — tool reference and parameter enforcement'
     const network = readJson('wave_hunter.network.json');
     const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
     const tools = clone['tools'] as Record<string, unknown>[];
-    const searchTool = tools.find((t) => t['name'] === 'website_search_opportunities');
+    const searchTool = tools.find((t) => t['name'] === 'search_opportunities');
     searchTool!['toolbox'] = 'nonexistent_tool';
     const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
     expect(result.ok).toBe(false);
@@ -170,7 +221,7 @@ describe('agent network definition — tool reference and parameter enforcement'
     const network = readJson('wave_hunter.network.json');
     const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
     const tools = clone['tools'] as Record<string, unknown>[];
-    tools.push({ name: 'website_search_opportunities', toolbox: 'website_search_opportunities' });
+    tools.push({ name: 'search_opportunities', toolbox: 'search_opportunities' });
     const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
     expect(result.ok).toBe(false);
     if (!result.ok) {

@@ -162,6 +162,62 @@ describe('validateOpportunity', () => {
     }
   });
 
+  it('rejects non-http URL schemes and malformed hostless URLs', () => {
+    for (const officialSubmissionUrl of ['javascript:alert(1)', 'file:///tmp/x', 'https://']) {
+      const result = validateOpportunity(rawOpportunity({ officialSubmissionUrl }));
+      expect(result.ok).toBe(false);
+      if (!result.ok)
+        expect(result.errors.some((error) => error.path === 'officialSubmissionUrl')).toBe(true);
+    }
+  });
+
+  it('rejects impossible ISO timestamps and invalid IANA zones', () => {
+    const impossibleDate = validateOpportunity(
+      rawOpportunity({ lastVerifiedAt: '2026-02-30T10:00:00Z' }),
+    );
+    expect(impossibleDate.ok).toBe(false);
+    const invalidZone = validateOpportunity(
+      rawOpportunity({
+        deadline: { kind: 'known', at: '2026-03-31T23:59:00Z', timezone: 'Mars/Olympus' },
+      }),
+    );
+    expect(invalidZone.ok).toBe(false);
+    if (!invalidZone.ok)
+      expect(invalidZone.errors.some((error) => error.path === 'deadline.timezone')).toBe(true);
+  });
+
+  it('distinguishes explicit null from an absent optional value', () => {
+    const raw = rawOpportunity();
+    const evidence = raw['evidence'];
+    expect(Array.isArray(evidence)).toBe(true);
+    if (Array.isArray(evidence)) {
+      const first = evidence[0];
+      expect(typeof first).toBe('object');
+      if (typeof first === 'object' && first !== null) first['publishedOrUpdatedAt'] = null;
+    }
+    const result = validateOpportunity(raw);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors.some((error) => error.path === 'evidence[0].publishedOrUpdatedAt')).toBe(
+        true,
+      );
+  });
+
+  it('rejects a verified record with no source evidence', () => {
+    const result = validateOpportunity(rawOpportunity({ evidence: [] }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.some((error) => error.path === 'evidence')).toBe(true);
+  });
+
+  it('does not silently drop malformed evidence entries', () => {
+    const result = validateOpportunity(
+      rawOpportunity({ evidence: [{ sourceId: 'missing-fields' }] }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors.some((error) => error.path.startsWith('evidence[0]'))).toBe(true);
+  });
+
   it('rejects an invalid previouslyPublished tri-state value', () => {
     const result = validateOpportunity(
       rawOpportunity({ previouslyPublished: { kind: 'known', value: 'yes' } }),
@@ -190,6 +246,15 @@ describe('validateOpportunities', () => {
     if (!result.ok) {
       expect(result.errors.some((e) => e.path.includes('title'))).toBe(true);
     }
+  });
+
+  it('rejects duplicate opportunity identifiers instead of silently dropping one', () => {
+    const result = validateOpportunities([rawOpportunity(), rawOpportunity()]);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(
+        result.errors.some((error) => error.message.includes('Duplicate opportunity id')),
+      ).toBe(true);
   });
 });
 
@@ -306,9 +371,7 @@ describe('validateOpportunity — enum and contradiction enforcement', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(
-        result.errors.some(
-          (e) => e.path === 'verificationStatus' && e.message.includes('evidence'),
-        ),
+        result.errors.some((e) => e.path === 'evidence' && e.message.includes('evidence')),
       ).toBe(true);
     }
   });

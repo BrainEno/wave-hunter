@@ -37,3 +37,5 @@ In **Settings → General → Pull Requests**:
 ## Operational note
 
 A workflow check does not itself prevent merging. The required status check becomes a merge gate only after the default-branch ruleset requires it. Until an administrator applies these settings, the policy is documented and tested on PRs but is not a hard repository-level merge restriction.
+
+Arena provisions immutable work branches using `arena/<8-hex-id>-wave-hunter`; those names cannot be changed from the active session. `.github/workflows/pr-policy.yml` accepts only that exact repository-specific automation shape as a narrow compatibility exception. All other branches must use `agent/<agent-id>/<issue-number>-<short-kebab-slug>`; the general policy remains enabled.

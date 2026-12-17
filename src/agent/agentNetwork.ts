@@ -21,7 +21,13 @@
  */
 
 import type { ValidationResult } from '../domain/validation';
-import { failure, success, isRecord, type ValidationError } from '../domain/validation';
+import {
+  failure,
+  success,
+  isRecord,
+  parseHttpUrl,
+  type ValidationError,
+} from '../domain/validation';
 import { validateJsonSchema, type JsonSchema } from '../domain/jsonSchema';
 
 /** Protocol identifiers this site publishes. */
@@ -136,6 +142,32 @@ export interface AgentNetworkDefinition {
   readonly llm_config: { readonly model_name: string };
   readonly max_steps: number;
   readonly tools: readonly NetworkTool[];
+  readonly cruse?: { readonly version: number };
+  readonly commondefs?: Readonly<Record<string, unknown>>;
+}
+
+function isValidNetworkReference(value: string): boolean {
+  if (parseHttpUrl(value) !== undefined) return true;
+  if (
+    /^[a-z][a-z\d+.-]*:/i.test(value) ||
+    value.startsWith('/') ||
+    value.startsWith('//') ||
+    value.includes('\\')
+  )
+    return false;
+  const path = value.startsWith('./') ? value.slice(2) : value;
+  return path.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..');
+}
+
+function rejectUnknownKeys(
+  record: Record<string, unknown>,
+  allowed: readonly string[],
+  path: string,
+  errors: ValidationError[],
+): void {
+  for (const key of Object.keys(record))
+    if (!allowed.includes(key))
+      errors.push({ path: `${path}.${key}`, message: `Unsupported field: ${key}.` });
 }
 
 function describe(value: unknown): string {
@@ -206,7 +238,7 @@ function validateProtocol(
     });
     return undefined;
   }
-  if (!(allowed as readonly string[]).includes(value)) {
+  if (!allowed.some((candidate) => candidate === value)) {
     errors.push({
       path,
       message: `Unsupported or malformed protocol "${value}". Expected one of [${allowed.join(', ')}].`,
@@ -255,6 +287,19 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
       { path: 'manifest', message: `Expected an object but received ${describe(input)}.` },
     ]);
   }
+  const allowedManifestFields = new Set([
+    'brand',
+    'networks',
+    'llm_router',
+    'deployment',
+    'actions',
+    'peer_policy',
+    'agent_mcp',
+    'linking',
+  ]);
+  for (const key of Object.keys(input))
+    if (!allowedManifestFields.has(key))
+      errors.push({ path: key, message: `Unsupported manifest field: ${key}.` });
   const brand = readNonEmptyStringField(input, 'brand', 'brand', errors);
   const networksRaw = input['networks'];
   if (!Array.isArray(networksRaw) || networksRaw.length === 0) {
@@ -271,6 +316,12 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
         errors.push({ path, message: `Expected an object but received ${describe(net)}.` });
         continue;
       }
+      rejectUnknownKeys(
+        net,
+        ['name', 'front_man', 'hocon', 'description', 'tags', 'sample_queries'],
+        path,
+        errors,
+      );
       const name = readNonEmptyStringField(net, 'name', `${path}.name`, errors);
       const frontMan = readNonEmptyStringField(net, 'front_man', `${path}.front_man`, errors);
       const hocon = readNonEmptyStringField(net, 'hocon', `${path}.hocon`, errors);
@@ -281,7 +332,18 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
           seenNames.add(name);
         }
       }
-      const description = typeof net['description'] === 'string' ? net['description'] : undefined;
+      const descriptionRaw = net['description'];
+      const description = typeof descriptionRaw === 'string' ? descriptionRaw : undefined;
+      if (descriptionRaw !== undefined && typeof descriptionRaw !== 'string')
+        errors.push({
+          path: `${path}.description`,
+          message: `Expected a string but received ${describe(descriptionRaw)}.`,
+        });
+      if (hocon !== undefined && !isValidNetworkReference(hocon))
+        errors.push({
+          path: `${path}.hocon`,
+          message: 'Expected a relative artifact path or absolute http(s) URL.',
+        });
       const tags = readStringArrayField(net, 'tags', `${path}.tags`, errors);
       const sampleQueries = readStringArrayField(
         net,
@@ -308,17 +370,21 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
     'llm_router',
     errors,
     (block, path, errs) => {
+      rejectUnknownKeys(block, ['base_url', 'mock', 'byok_router'], path, errs);
       const baseUrl = block['base_url'];
-      if (baseUrl !== undefined && (typeof baseUrl !== 'string' || baseUrl.trim().length === 0)) {
+      if (
+        baseUrl !== undefined &&
+        (typeof baseUrl !== 'string' || parseHttpUrl(baseUrl) === undefined)
+      ) {
         errs.push({
           path: `${path}.base_url`,
-          message: `Expected a non-empty string but received ${describe(baseUrl)}.`,
+          message: `Expected a valid http(s) URL but received ${describe(baseUrl)}.`,
         });
       }
       const byokRouter = block['byok_router'];
       if (
         byokRouter !== undefined &&
-        (typeof byokRouter !== 'string' || byokRouter.trim().length === 0)
+        (typeof byokRouter !== 'string' || parseHttpUrl(byokRouter) === undefined)
       ) {
         errs.push({
           path: `${path}.byok_router`,
@@ -345,11 +411,33 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
     'peer_policy',
     errors,
     (block, path, errs) => {
+      rejectUnknownKeys(block, ['mode', 'deny_origins', 'note'], path, errs);
       const mode = readNonEmptyStringField(block, 'mode', `${path}.mode`, errs);
-      const denyOrigins =
-        readStringArrayField(block, 'deny_origins', `${path}.deny_origins`, errs) ?? [];
-      const note = typeof block['note'] === 'string' ? block['note'] : undefined;
-      if (mode === undefined) {
+      const denyOrigins = readStringArrayField(block, 'deny_origins', `${path}.deny_origins`, errs);
+      if (denyOrigins === undefined)
+        errs.push({
+          path: `${path}.deny_origins`,
+          message: 'Required field must be an array of origins.',
+        });
+      else
+        denyOrigins.forEach((origin, index) => {
+          const parsed = parseHttpUrl(origin);
+          if (parsed === undefined || parsed.origin !== origin)
+            errs.push({
+              path: `${path}.deny_origins[${index}]`,
+              message: 'Expected an http(s) origin without a path.',
+            });
+        });
+      const noteRaw = block['note'];
+      const note = typeof noteRaw === 'string' ? noteRaw : undefined;
+      if (noteRaw !== undefined && typeof noteRaw !== 'string')
+        errs.push({
+          path: `${path}.note`,
+          message: `Expected a string but received ${describe(noteRaw)}.`,
+        });
+      if (mode !== 'closed' && mode !== 'open')
+        errs.push({ path: `${path}.mode`, message: 'Expected one of [closed, open].' });
+      if (mode === undefined || denyOrigins === undefined) {
         return undefined;
       }
       return { mode, deny_origins: denyOrigins, ...(note !== undefined ? { note } : {}) };
@@ -362,6 +450,12 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
     'agent_mcp',
     errors,
     (block, path, errs) => {
+      rejectUnknownKeys(
+        block,
+        ['protocol', 'network', 'front_man', 'available', 'reason'],
+        path,
+        errs,
+      );
       const protocol = validateProtocol(
         block['protocol'],
         `${path}.protocol`,
@@ -377,7 +471,13 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
           message: `Expected a boolean but received ${describe(available)}.`,
         });
       }
-      const reason = typeof block['reason'] === 'string' ? block['reason'] : undefined;
+      const reasonRaw = block['reason'];
+      const reason = typeof reasonRaw === 'string' ? reasonRaw : undefined;
+      if (reasonRaw !== undefined && typeof reasonRaw !== 'string')
+        errs.push({
+          path: `${path}.reason`,
+          message: `Expected a string but received ${describe(reasonRaw)}.`,
+        });
       if (
         protocol === undefined ||
         network === undefined ||
@@ -397,6 +497,7 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
   );
 
   const linking = parseOptionalBlock(input, 'linking', 'linking', errors, (block, path, errs) => {
+    rejectUnknownKeys(block, ['protocol', 'exports', 'imports', 'link_updates'], path, errs);
     const protocol = validateProtocol(
       block['protocol'],
       `${path}.protocol`,
@@ -405,6 +506,10 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
     );
     const exportsRaw = block['exports'];
     const importsRaw = block['imports'];
+    if (exportsRaw === undefined)
+      errs.push({ path: `${path}.exports`, message: 'Required field must be an array.' });
+    if (importsRaw === undefined)
+      errs.push({ path: `${path}.imports`, message: 'Required field must be an array.' });
     if (exportsRaw !== undefined && !Array.isArray(exportsRaw)) {
       errs.push({
         path: `${path}.exports`,
@@ -429,6 +534,7 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
           });
           continue;
         }
+        rejectUnknownKeys(entry, ['network', 'front_man', 'aliases', 'url'], entryPath, errs);
         const network = readNonEmptyStringField(entry, 'network', `${entryPath}.network`, errs);
         const frontMan = readNonEmptyStringField(
           entry,
@@ -455,6 +561,7 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
           });
           continue;
         }
+        rejectUnknownKeys(entry, ['network', 'aliases'], entryPath, errs);
         const network = readNonEmptyStringField(entry, 'network', `${entryPath}.network`, errs);
         const aliases = readStringArrayField(entry, 'aliases', `${entryPath}.aliases`, errs);
         if (network !== undefined) {
@@ -471,6 +578,7 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
           message: `Expected an object but received ${describe(linkUpdates)}.`,
         });
       } else {
+        rejectUnknownKeys(linkUpdates, ['mode'], `${path}.link_updates`, errs);
         const mode = readNonEmptyStringField(
           linkUpdates,
           'mode',
@@ -499,25 +607,64 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
     'deployment',
     errors,
     (block, path, errs) => {
+      rejectUnknownKeys(
+        block,
+        [
+          'mode',
+          'self_contained_runtime',
+          'browser_mock',
+          'direct_byok',
+          'direct_mcp_requires_cors',
+          'public_mcp_facade',
+        ],
+        path,
+        errs,
+      );
       const out: AgentManifestDeployment = {
         ...(typeof block['mode'] === 'string' ? { mode: block['mode'] } : {}),
-        ...(block['self_contained_runtime'] === true ? { self_contained_runtime: true } : {}),
-        ...(block['browser_mock'] === true ? { browser_mock: true } : {}),
-        ...(block['direct_byok'] === true ? { direct_byok: true } : {}),
-        ...(block['direct_mcp_requires_cors'] === true ? { direct_mcp_requires_cors: true } : {}),
-        ...(block['public_mcp_facade'] === true ? { public_mcp_facade: true } : {}),
+        ...(typeof block['self_contained_runtime'] === 'boolean'
+          ? { self_contained_runtime: block['self_contained_runtime'] }
+          : {}),
+        ...(typeof block['browser_mock'] === 'boolean'
+          ? { browser_mock: block['browser_mock'] }
+          : {}),
+        ...(typeof block['direct_byok'] === 'boolean' ? { direct_byok: block['direct_byok'] } : {}),
+        ...(typeof block['direct_mcp_requires_cors'] === 'boolean'
+          ? { direct_mcp_requires_cors: block['direct_mcp_requires_cors'] }
+          : {}),
+        ...(typeof block['public_mcp_facade'] === 'boolean'
+          ? { public_mcp_facade: block['public_mcp_facade'] }
+          : {}),
       };
-      if (block['mode'] !== undefined && typeof block['mode'] !== 'string') {
+      if (
+        block['mode'] !== undefined &&
+        (typeof block['mode'] !== 'string' || block['mode'].trim() === '')
+      ) {
         errs.push({
           path: `${path}.mode`,
-          message: `Expected a string but received ${describe(block['mode'])}.`,
+          message: `Expected a non-empty string but received ${describe(block['mode'])}.`,
         });
+      }
+      for (const key of [
+        'self_contained_runtime',
+        'browser_mock',
+        'direct_byok',
+        'direct_mcp_requires_cors',
+        'public_mcp_facade',
+      ]) {
+        const value = block[key];
+        if (value !== undefined && typeof value !== 'boolean')
+          errs.push({
+            path: `${path}.${key}`,
+            message: `Expected a boolean but received ${describe(value)}.`,
+          });
       }
       return out;
     },
   );
 
   const actions = parseOptionalBlock(input, 'actions', 'actions', errors, (block, path, errs) => {
+    rejectUnknownKeys(block, ['version', 'module', 'bridge', 'agentTools'], path, errs);
     const version = block['version'];
     if (typeof version !== 'number' || !Number.isFinite(version)) {
       errs.push({
@@ -527,13 +674,60 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
       return undefined;
     }
     const agentTools = readStringArrayField(block, 'agentTools', `${path}.agentTools`, errs);
+    const modulePath = block['module'];
+    const bridgePath = block['bridge'];
+    for (const [key, value] of [
+      ['module', modulePath],
+      ['bridge', bridgePath],
+    ] as const) {
+      if (value !== undefined && (typeof value !== 'string' || !isValidNetworkReference(value)))
+        errs.push({
+          path: `${path}.${key}`,
+          message: 'Expected a safe relative artifact path or absolute http(s) URL.',
+        });
+    }
+    if (agentTools !== undefined && new Set(agentTools).size !== agentTools.length)
+      errs.push({ path: `${path}.agentTools`, message: 'Action names must be unique.' });
     return {
       version,
-      ...(typeof block['module'] === 'string' ? { module: block['module'] } : {}),
-      ...(typeof block['bridge'] === 'string' ? { bridge: block['bridge'] } : {}),
+      ...(typeof modulePath === 'string' ? { module: modulePath } : {}),
+      ...(typeof bridgePath === 'string' ? { bridge: bridgePath } : {}),
       ...(agentTools !== undefined ? { agentTools } : {}),
     };
   });
+
+  if (agentMcp !== undefined) {
+    const linkedNetwork = parsedNetworks.find((network) => network.name === agentMcp.network);
+    if (linkedNetwork === undefined)
+      errors.push({
+        path: 'agent_mcp.network',
+        message: `Unknown network reference: ${agentMcp.network}.`,
+      });
+    else if (linkedNetwork.front_man !== agentMcp.front_man)
+      errors.push({
+        path: 'agent_mcp.front_man',
+        message: 'Does not match the referenced network front_man.',
+      });
+  }
+  if (linking !== undefined)
+    linking.exports.forEach((entry, index) => {
+      const exportedNetwork = parsedNetworks.find((network) => network.name === entry.network);
+      if (exportedNetwork === undefined)
+        errors.push({
+          path: `linking.exports[${index}].network`,
+          message: `Unknown network reference: ${entry.network}.`,
+        });
+      else if (exportedNetwork.front_man !== entry.front_man)
+        errors.push({
+          path: `linking.exports[${index}].front_man`,
+          message: 'Does not match the referenced network front_man.',
+        });
+      if (!isValidNetworkReference(entry.url))
+        errors.push({
+          path: `linking.exports[${index}].url`,
+          message: 'Expected a safe relative network reference or absolute http(s) URL.',
+        });
+    });
 
   if (errors.length > 0 || brand === undefined || parsedNetworks.length === 0) {
     return failure<AgentManifest>(errors);
@@ -569,6 +763,12 @@ export function validateAgentNetworkDefinition(
       { path: 'network', message: `Expected an object but received ${describe(input)}.` },
     ]);
   }
+  rejectUnknownKeys(
+    input,
+    ['metadata', 'llm_config', 'max_steps', 'tools', 'cruse', 'commondefs'],
+    'network',
+    errors,
+  );
   const metadata = input['metadata'];
   const llmConfig = input['llm_config'];
   const maxSteps = input['max_steps'];
@@ -578,6 +778,7 @@ export function validateAgentNetworkDefinition(
   if (!isRecord(metadata)) {
     errors.push({ path: 'metadata.description', message: 'Expected a non-empty description.' });
   } else {
+    rejectUnknownKeys(metadata, ['description', 'sample_queries'], 'metadata', errors);
     metadataDescription = readNonEmptyStringField(
       metadata,
       'description',
@@ -596,6 +797,7 @@ export function validateAgentNetworkDefinition(
   if (!isRecord(llmConfig)) {
     errors.push({ path: 'llm_config.model_name', message: 'Expected a model_name string.' });
   } else {
+    rejectUnknownKeys(llmConfig, ['model_name'], 'llm_config', errors);
     modelName = readNonEmptyStringField(llmConfig, 'model_name', 'llm_config.model_name', errors);
   }
 
@@ -621,6 +823,12 @@ export function validateAgentNetworkDefinition(
         errors.push({ path, message: `Expected an object but received ${describe(tool)}.` });
         continue;
       }
+      rejectUnknownKeys(
+        tool,
+        ['name', 'function', 'instructions', 'tools', 'toolbox'],
+        path,
+        errors,
+      );
       const name = readNonEmptyStringField(tool, 'name', `${path}.name`, errors);
       if (name === undefined) {
         continue;
@@ -641,7 +849,19 @@ export function validateAgentNetworkDefinition(
             message: `Expected an object but received ${describe(fn)}.`,
           });
         } else {
-          const description = typeof fn['description'] === 'string' ? fn['description'] : undefined;
+          rejectUnknownKeys(fn, ['description', 'parameters'], `${path}.function`, errors);
+          const descriptionRaw = fn['description'];
+          const description = typeof descriptionRaw === 'string' ? descriptionRaw : undefined;
+          if (descriptionRaw !== undefined && typeof descriptionRaw !== 'string')
+            errors.push({
+              path: `${path}.function.description`,
+              message: `Expected a string but received ${describe(descriptionRaw)}.`,
+            });
+          if (fn['parameters'] === undefined)
+            errors.push({
+              path: `${path}.function.parameters`,
+              message: 'Function nodes must declare a parameter JSON Schema.',
+            });
           if (fn['parameters'] !== undefined) {
             const paramsResult = validateJsonSchema(fn['parameters']);
             if (paramsResult.ok) {
@@ -669,8 +889,13 @@ export function validateAgentNetworkDefinition(
           message: `Expected a non-empty string but received ${describe(tool['toolbox'])}.`,
         });
       }
-      const instructions =
-        typeof tool['instructions'] === 'string' ? tool['instructions'] : undefined;
+      const instructionsRaw = tool['instructions'];
+      const instructions = typeof instructionsRaw === 'string' ? instructionsRaw : undefined;
+      if (instructionsRaw !== undefined && typeof instructionsRaw !== 'string')
+        errors.push({
+          path: `${path}.instructions`,
+          message: `Expected a string but received ${describe(instructionsRaw)}.`,
+        });
 
       parsedTools.push({
         name,
@@ -714,6 +939,51 @@ export function validateAgentNetworkDefinition(
     });
   }
 
+  const cruseRaw = input['cruse'];
+  let cruse: AgentNetworkDefinition['cruse'];
+  if (cruseRaw !== undefined) {
+    if (!isRecord(cruseRaw))
+      errors.push({
+        path: 'cruse',
+        message: `Expected an object but received ${describe(cruseRaw)}.`,
+      });
+    else {
+      rejectUnknownKeys(cruseRaw, ['version'], 'cruse', errors);
+      const version = cruseRaw['version'];
+      if (typeof version !== 'number' || !Number.isInteger(version) || version < 1)
+        errors.push({ path: 'cruse.version', message: 'Expected a positive integer.' });
+      else cruse = { version };
+    }
+  }
+  const commondefsRaw = input['commondefs'];
+  let commondefs: AgentNetworkDefinition['commondefs'];
+  if (commondefsRaw !== undefined) {
+    if (!isRecord(commondefsRaw))
+      errors.push({
+        path: 'commondefs',
+        message: `Expected an object but received ${describe(commondefsRaw)}.`,
+      });
+    else {
+      rejectUnknownKeys(commondefsRaw, ['replacement_strings'], 'commondefs', errors);
+      const replacements = commondefsRaw['replacement_strings'];
+      if (replacements !== undefined) {
+        if (!isRecord(replacements))
+          errors.push({
+            path: 'commondefs.replacement_strings',
+            message: 'Expected an object of string values.',
+          });
+        else
+          for (const [key, value] of Object.entries(replacements))
+            if (typeof value !== 'string')
+              errors.push({
+                path: `commondefs.replacement_strings.${key}`,
+                message: 'Expected a string.',
+              });
+      }
+      commondefs = commondefsRaw;
+    }
+  }
+
   if (
     errors.length > 0 ||
     metadataDescription === undefined ||
@@ -730,5 +1000,7 @@ export function validateAgentNetworkDefinition(
     llm_config: { model_name: modelName },
     max_steps: maxStepsValue,
     tools: parsedTools,
+    ...(cruse !== undefined ? { cruse } : {}),
+    ...(commondefs !== undefined ? { commondefs } : {}),
   });
 }

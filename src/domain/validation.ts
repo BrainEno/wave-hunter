@@ -99,7 +99,11 @@ function readOptionalString(
   sink: ErrorSink,
 ): string | undefined {
   const value = record[key];
-  if (value === undefined || value === null) {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (value === null) {
+    fail(key, 'Expected a string or absent but received null.', sink);
     return undefined;
   }
   if (typeof value !== 'string') {
@@ -180,27 +184,64 @@ function readNonEmptyString(
  * Format validators: URLs, ISO instants, IANA timezones              *
  * ------------------------------------------------------------------ */
 
-const ALLOWED_URL_PROTOCOLS = ['http:', 'https:'] as const;
+const ALLOWED_URL_PROTOCOLS: readonly string[] = ['http:', 'https:'];
 
 /**
  * Validate a URL is an absolute http(s) URL. Returns the URL string on
  * success, or `undefined` after recording a precise error.
  */
-function readHttpUrl(value: string | undefined, path: string, sink: ErrorSink): string | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
+export function parseHttpUrl(value: string): URL | undefined {
   let parsed: URL;
   try {
     parsed = new URL(value);
   } catch {
-    fail(path, `Expected a valid absolute URL but received ${JSON.stringify(value)}.`, sink);
     return undefined;
   }
-  if (!(ALLOWED_URL_PROTOCOLS as readonly string[]).includes(parsed.protocol)) {
+  if (!ALLOWED_URL_PROTOCOLS.includes(parsed.protocol) || parsed.hostname.length === 0)
+    return undefined;
+  return parsed;
+}
+
+export function isIsoInstant(value: string): boolean {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(
+      value,
+    );
+  if (match === null || !Number.isFinite(Date.parse(value))) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = match[6] === undefined ? 0 : Number(match[6]);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthLengths = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const daysInMonth = monthLengths[month - 1];
+  const offsetHour = match[10] === undefined ? 0 : Number(match[10]);
+  const offsetMinute = match[11] === undefined ? 0 : Number(match[11]);
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    daysInMonth !== undefined &&
+    day >= 1 &&
+    day <= daysInMonth &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    offsetHour <= 23 &&
+    offsetMinute <= 59
+  );
+}
+
+function readHttpUrl(value: string | undefined, path: string, sink: ErrorSink): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  const parsed = parseHttpUrl(value);
+  if (parsed === undefined) {
     fail(
       path,
-      `Expected an http or https URL but received a URL with protocol "${parsed.protocol}".`,
+      `Expected a valid absolute http(s) URL but received ${JSON.stringify(value)}.`,
       sink,
     );
     return undefined;
@@ -209,11 +250,10 @@ function readHttpUrl(value: string | undefined, path: string, sink: ErrorSink): 
 }
 
 /** A strict ISO 8601 instant/date-time check (not Date.parse's loose parsing). */
-const ISO_8601_PATTERN =
-  /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const ISO_8601_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 
 function parseIsoInstant(value: string, path: string, sink: ErrorSink): boolean {
-  if (!ISO_8601_PATTERN.test(value)) {
+  if (!ISO_8601_PATTERN.test(value) || !isIsoInstant(value)) {
     fail(path, `Expected a valid ISO 8601 instant but received ${JSON.stringify(value)}.`, sink);
     return false;
   }
@@ -416,28 +456,38 @@ function parseSourceEvidence(
     fail(path, `Expected an object but received ${describe(record)}.`, sink);
     return undefined;
   }
-  const sourceId = readNonEmptyString(record, 'sourceId', sink);
-  const sourceUrl = readNonEmptyString(record, 'sourceUrl', sink);
+  const localErrors: ErrorSink = [];
+  const sourceId = readNonEmptyString(record, 'sourceId', localErrors);
+  const sourceUrl = readNonEmptyString(record, 'sourceUrl', localErrors);
   const sourceType = readEnum(
     record,
     'sourceType',
-    [
-      'official_guidelines',
-      'official_faq',
-      'official_submission_page',
-      'secondary_reference',
-    ] as const,
-    sink,
+    ['official_guidelines', 'official_faq', 'official_submission_page', 'secondary_reference'],
+    localErrors,
   );
-  const retrievedAt = readString(record, 'retrievedAt', sink);
-  const publishedOrUpdatedAt = readOptionalString(record, 'publishedOrUpdatedAt', sink);
-  const claimFields = readStringArray(record, 'claimFields', sink);
-  const verificationMethod = readString(record, 'verificationMethod', sink);
+  const retrievedAt = readString(record, 'retrievedAt', localErrors);
+  const publishedOrUpdatedAt = readOptionalString(record, 'publishedOrUpdatedAt', localErrors);
+  const claimFields = readStringArray(record, 'claimFields', localErrors);
+  const verificationMethod = readNonEmptyString(record, 'verificationMethod', localErrors);
+  const excerpt = readOptionalString(record, 'excerpt', localErrors);
 
-  // Every evidence record carries a URL that must be a valid http(s) URL.
-  const validatedSourceUrl = readHttpUrl(sourceUrl, `${path}.sourceUrl`, sink);
+  const validatedSourceUrl = readHttpUrl(sourceUrl, 'sourceUrl', localErrors);
+  if (excerpt !== undefined && excerpt.trim().length === 0)
+    localErrors.push({ path: 'excerpt', message: 'Expected a non-empty excerpt when provided.' });
+  if (retrievedAt !== undefined && !isIsoInstant(retrievedAt))
+    localErrors.push({
+      path: 'retrievedAt',
+      message: 'Expected a valid ISO 8601 instant with timezone.',
+    });
+  if (publishedOrUpdatedAt !== undefined && !isIsoInstant(publishedOrUpdatedAt))
+    localErrors.push({
+      path: 'publishedOrUpdatedAt',
+      message: 'Expected a valid ISO 8601 instant with timezone.',
+    });
+  localErrors.forEach((error) => fail(`${path}.${error.path}`, error.message, sink));
 
   if (
+    localErrors.length > 0 ||
     sourceId === undefined ||
     validatedSourceUrl === undefined ||
     sourceType === undefined ||
@@ -465,6 +515,7 @@ function parseSourceEvidence(
     claimFields,
     verificationMethod,
     ...(publishedOrUpdatedAt !== undefined ? { publishedOrUpdatedAt } : {}),
+    ...(excerpt !== undefined ? { excerpt } : {}),
   };
 }
 
@@ -591,7 +642,7 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
   // Cross-field contradiction: a record marked "verified" must carry evidence.
   if (verificationStatus === 'verified' && evidence.length === 0) {
     fail(
-      'verificationStatus',
+      'evidence',
       'A record marked "verified" must carry at least one source evidence record.',
       errors,
     );
@@ -677,10 +728,16 @@ export function validateCatalog(input: unknown): ValidationResult<ValidatedCatal
     return failure<ValidatedCatalog>(errors);
   }
   const opportunities: Opportunity[] = [];
+  const seenIds = new Set<string>();
   for (let i = 0; i < rawOpportunities.length; i += 1) {
     const result = validateOpportunity(rawOpportunities[i]);
     if (result.ok) {
-      opportunities.push(result.value);
+      if (seenIds.has(result.value.id))
+        fail(`opportunities[${i}].id`, `Duplicate opportunity id: ${result.value.id}.`, errors);
+      else {
+        seenIds.add(result.value.id);
+        opportunities.push(result.value);
+      }
     } else {
       for (const error of result.errors) {
         fail(`opportunities[${i}].${error.path}`, error.message, errors);
@@ -714,10 +771,16 @@ export function validateOpportunities(input: unknown): ValidationResult<Opportun
     ]);
   }
   const out: Opportunity[] = [];
+  const seenIds = new Set<string>();
   for (let i = 0; i < input.length; i += 1) {
     const result = validateOpportunity(input[i]);
     if (result.ok) {
-      out.push(result.value);
+      if (seenIds.has(result.value.id))
+        fail(`[${i}].id`, `Duplicate opportunity id: ${result.value.id}.`, errors);
+      else {
+        seenIds.add(result.value.id);
+        out.push(result.value);
+      }
     } else {
       for (const error of result.errors) {
         fail(`[${i}].${error.path}`, error.message, errors);

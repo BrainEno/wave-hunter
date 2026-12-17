@@ -7,10 +7,14 @@ describe('branch policy', () => {
     expect(result.ok).toBe(true);
   });
 
-  it('accepts the Arena automation arena/<session-id> branch as a scoped exception', () => {
-    const result = validateBranchName('arena/209c52b5-wave-hunter');
-    expect(result.ok).toBe(true);
-    expect(result.reason).toContain('Arena automation');
+  it('accepts only this repository’s exact Arena automation branch form', () => {
+    for (const branch of ['arena/169c7e73-wave-hunter', 'arena/209c52b5-wave-hunter']) {
+      const result = validateBranchName(branch);
+      expect(result.ok).toBe(true);
+      expect(result.reason).toContain('Arena automation');
+    }
+    expect(validateBranchName('arena/other').ok).toBe(false);
+    expect(validateBranchName('arena/12345678-other').ok).toBe(false);
   });
 
   it('still enforces the standard pattern for non-conforming, non-arena branches', () => {

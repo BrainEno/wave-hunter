@@ -29,7 +29,7 @@ function makeOpportunity(overrides: Record<string, unknown> = {}): Opportunity {
     rightsSummary: 'Demo rights.',
     officialSubmissionUrl: 'https://example.invalid/submit',
     lastVerifiedAt: '2026-12-01T00:00:00Z',
-    verificationStatus: 'verified',
+    verificationStatus: 'needs_review',
     submissionRequirementsSummary: 'A fiction contest for unpublished work.',
     evidence: [
       {
@@ -137,6 +137,12 @@ describe('parseCatalogQuery', () => {
     if (!result.ok) {
       expect(result.errors.some((e) => e.path === 'deadline')).toBe(true);
     }
+  });
+
+  it('rejects an unknown opportunity type filter', () => {
+    const result = parseCatalogQuery(new URLSearchParams({ type: 'zine' }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors.some((error) => error.path === 'type')).toBe(true);
   });
 });
 
