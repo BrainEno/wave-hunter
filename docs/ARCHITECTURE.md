@@ -22,6 +22,10 @@ WaveHunter should separate the opportunity data layer, agent-facing interface, m
 - Agent requests are untrusted and must be validated, scoped, rate-limited, and audited.
 - Third-party submission portals remain outside WaveHunter's control.
 
+## Initial implementation stack
+
+The initial application is TypeScript-first. Use a modern browser-oriented TypeScript stack with strict compiler checks. The exact framework and package manager should be selected in an implementation ADR after checking the current Open Agentic Web runtime and starter tooling. Avoid introducing multiple frameworks or unnecessary backend services.
+
 ## Initial deployment shape
 
 Start with one deployable service and a relational database. Keep interfaces modular so that background jobs, queues, caching, or separate services can be introduced when measured workload requires them. Do not require Redis or Kafka for the MVP.
