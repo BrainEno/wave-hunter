@@ -39,7 +39,8 @@ A loaded peer inherits the caller's active router and model policy. Its manifest
 
 ## Consent, private context, and errors
 
-- Identify third-party origin and purpose and obtain approval before contact.
+- Identify third-party origin and purpose and obtain approval before runtime-initiated contact.
+- Remember approval per origin for the current session, as allowed by Profile 0.2; do not prompt for every request to an already approved origin.
 - Treat a redirect to a different origin as a new destination.
 - Private-context fields do not cross network boundaries by default; only explicitly allowed fields may cross.
 - Ordinary delegated request text is not automatically filtered as private context. Never put manuscript text in peer request text.

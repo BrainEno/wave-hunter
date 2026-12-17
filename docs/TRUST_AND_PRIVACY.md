@@ -10,7 +10,13 @@ The challenge MVP does not accept manuscript uploads and does not need manuscrip
 - Send only the minimum user-approved metadata required for a check.
 - Do not collect excerpts, synopses, themes, style descriptions, or other creative content.
 
-Profile 0.2 denies private-context fields across network boundaries by default, but ordinary delegated request text is not automatically filtered as private context. Therefore, never place manuscript text in peer request text in the first place.
+Profile 0.2 denies private-context fields across network boundaries by default, but ordinary delegated request text is not automatically treated as private context. Therefore, never place manuscript text in peer request text in the first place.
+
+## Consent without unnecessary friction
+
+Consent applies to runtime-initiated contact with third-party origins: loading a peer manifest/network, fetching external guidelines.json, or discovering/calling a third-party MCP service. The UI should identify the destination and purpose. Follow Profile 0.2's origin-scoped, session-scoped remembered approval; do not ask again for every request to an already approved origin in the same session.
+
+Reading evidence already bundled in WaveHunter's static JSON is a local read and does not require a third-party network prompt. A user explicitly clicking an official source link is user-directed navigation. Do not add redundant prompts around these cases.
 
 ## Router credentials
 
@@ -22,7 +28,7 @@ Profile 0.2 denies private-context fields across network boundaries by default, 
 
 ## Third-party origins and MCP
 
-Obtain approval before contacting a peer origin or discovering/calling a third-party MCP service. Show destination origin and purpose. Treat redirects to new origins as new consent decisions. Do not fetch third-party sources silently in the background.
+Treat redirects to new origins as new consent decisions. Do not fetch third-party sources silently in the background.
 
 CORS is not authentication. Validate MCP arguments and enforce server-side limits. MCP service credentials are distinct from LLM BYOK credentials.
 
