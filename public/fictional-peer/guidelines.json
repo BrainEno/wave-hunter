@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "publication": {
+    "name": "Lantern Grove Literary Journal",
+    "fictional": true
+  },
+  "opportunity": {
+    "id": "lantern-grove-fiction-demo",
+    "publisher": "Lantern Grove Literary Journal (fictional demo)",
+    "title": "Lantern Grove Fiction Window (synthetic test fixture)",
+    "opportunityType": "magazine",
+    "status": "open",
+    "genres": ["fiction"],
+    "languages": ["en"],
+    "deadline": { "kind": "known", "at": "2027-12-31T23:59:59Z", "timezone": "UTC" },
+    "wordCount": { "kind": "known", "min": 500, "max": 5000 },
+    "fee": { "kind": "known", "amount": 0, "currency": "USD" },
+    "simultaneousSubmissions": "allowed",
+    "previouslyPublished": { "kind": "known", "value": false },
+    "aiPolicy": { "status": "unknown" },
+    "rightsSummary": "Synthetic fixture: rights terms are intentionally unknown.",
+    "officialSubmissionUrl": "https://lantern-grove.invalid/submit",
+    "lastVerifiedAt": "2026-12-17T00:00:00.000Z",
+    "verificationStatus": "verified",
+    "submissionRequirementsSummary": "Synthetic interoperability fixture only. Fiction, English, 500–5,000 words, no fee; other terms remain unknown.",
+    "evidence": [
+      {
+        "sourceId": "lantern-grove-fixture-1",
+        "sourceUrl": "https://lantern-grove.invalid/guidelines",
+        "sourceType": "official_guidelines",
+        "retrievedAt": "2026-12-17T00:00:00.000Z",
+        "claimFields": [
+          "genres",
+          "languages",
+          "status",
+          "deadline",
+          "wordCount",
+          "fee",
+          "simultaneousSubmissions",
+          "previouslyPublished",
+          "aiPolicy",
+          "rightsSummary"
+        ],
+        "verificationMethod": "Synthetic fixture authored for browser interoperability tests; not a real publisher source.",
+        "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Fiction submissions in English: 500–5,000 words, no fee, deadline 2027-12-31 UTC. Simultaneous submissions are allowed. This fictional publication does not exist; AI policy and rights are unspecified."
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "field": "genres",
+      "value": ["fiction"],
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Fiction submissions in English: 500–5,000 words, no fee, deadline 2027-12-31 UTC.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "languages",
+      "value": ["en"],
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Fiction submissions in English: 500–5,000 words, no fee, deadline 2027-12-31 UTC.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "status",
+      "value": "open",
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. The fictional submission window is open.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "deadline",
+      "value": { "kind": "known", "at": "2027-12-31T23:59:59Z", "timezone": "UTC" },
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Fictional deadline: 2027-12-31 UTC.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "wordCount",
+      "value": { "kind": "known", "min": 500, "max": 5000 },
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Fiction submissions: 500–5,000 words.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "fee",
+      "value": { "kind": "known", "amount": 0, "currency": "USD" },
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. There is no submission fee.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "simultaneousSubmissions",
+      "value": "allowed",
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Simultaneous submissions are allowed.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "previouslyPublished",
+      "value": { "kind": "known", "value": false },
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Previously published work is not accepted.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "aiPolicy",
+      "value": { "status": "unknown" },
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. No AI-use policy is specified.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "rights",
+      "value": "Synthetic fixture: rights terms are intentionally unknown.",
+      "sourceUrl": "https://lantern-grove.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Rights terms are not specified.",
+      "verifiedAt": "2026-12-17T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    }
+  ]
+}

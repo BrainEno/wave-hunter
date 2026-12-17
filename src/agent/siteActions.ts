@@ -39,7 +39,19 @@ export interface GetOpportunityInput {
   readonly id: string;
 }
 
-/** A bounded summary of an opportunity for agent-facing search results. */
+/** Provenance returned with an agent-facing catalog result. */
+export interface OpportunityEvidenceSummary {
+  readonly sourceId: string;
+  readonly sourceUrl: string;
+  readonly sourceType: Opportunity['evidence'][number]['sourceType'];
+  readonly excerpt: string | null;
+  readonly retrievedAt: string;
+  readonly verifiedAt: string;
+  readonly freshnessDays: number;
+  readonly verificationMethod: string;
+}
+
+/** A bounded summary with explicit evidence and freshness metadata. */
 export interface OpportunitySummary {
   readonly id: string;
   readonly title: string;
@@ -47,7 +59,15 @@ export interface OpportunitySummary {
   readonly status: OpportunityStatus;
   readonly genres: readonly Genre[];
   readonly deadline: Opportunity['deadline'];
+  readonly freshnessDays: number;
+  readonly evidence: readonly OpportunityEvidenceSummary[];
 }
+
+/** Full validated opportunity record with record-level freshness. */
+export type OpportunityDetail = Omit<Opportunity, 'evidence'> & {
+  readonly freshnessDays: number;
+  readonly evidence: readonly OpportunityEvidenceSummary[];
+};
 
 /** Handler signature: validate input, operate on the catalog, return result. */
 export type SiteActionHandler<TInput, TOutput> = (
@@ -141,7 +161,28 @@ function validateGetInput(input: unknown): ValidationResult<GetOpportunityInput>
   return success({ id });
 }
 
+function freshnessDays(verifiedAt: string, now = Date.now()): number {
+  return Math.floor((now - Date.parse(verifiedAt)) / 86_400_000);
+}
+
+function toEvidenceSummaries(
+  opportunity: Opportunity,
+  ageDays: number,
+): OpportunityEvidenceSummary[] {
+  return opportunity.evidence.map((evidence) => ({
+    sourceId: evidence.sourceId,
+    sourceUrl: evidence.sourceUrl,
+    sourceType: evidence.sourceType,
+    excerpt: evidence.excerpt ?? null,
+    retrievedAt: evidence.retrievedAt,
+    verifiedAt: opportunity.lastVerifiedAt,
+    freshnessDays: ageDays,
+    verificationMethod: evidence.verificationMethod,
+  }));
+}
+
 function toSummary(opportunity: Opportunity): OpportunitySummary {
+  const ageDays = freshnessDays(opportunity.lastVerifiedAt);
   return {
     id: opportunity.id,
     title: opportunity.title,
@@ -149,6 +190,17 @@ function toSummary(opportunity: Opportunity): OpportunitySummary {
     status: opportunity.status,
     genres: opportunity.genres,
     deadline: opportunity.deadline,
+    freshnessDays: ageDays,
+    evidence: toEvidenceSummaries(opportunity, ageDays),
+  };
+}
+
+function toDetail(opportunity: Opportunity): OpportunityDetail {
+  const ageDays = freshnessDays(opportunity.lastVerifiedAt);
+  return {
+    ...opportunity,
+    freshnessDays: ageDays,
+    evidence: toEvidenceSummaries(opportunity, ageDays),
   };
 }
 
@@ -180,7 +232,7 @@ export const searchOpportunitiesAction: SiteActionDefinition<unknown, Opportunit
 };
 
 /** The `get_opportunity` action: fetch a single full opportunity by id. */
-export const getOpportunityAction: SiteActionDefinition<unknown, Opportunity | null> = {
+export const getOpportunityAction: SiteActionDefinition<unknown, OpportunityDetail | null> = {
   name: 'get_opportunity',
   description: 'Return the full detail record for a single opportunity by its id.',
   effect: 'read',
@@ -195,10 +247,10 @@ export const getOpportunityAction: SiteActionDefinition<unknown, Opportunity | n
   handler: (rawInput, catalog) => {
     const parsed = validateGetInput(rawInput);
     if (!parsed.ok) {
-      return failure<Opportunity | null>(parsed.errors);
+      return failure<OpportunityDetail | null>(parsed.errors);
     }
     const found = findOpportunityById(catalog, parsed.value.id);
-    return success(found ?? null);
+    return success(found === undefined ? null : toDetail(found));
   },
 };
 

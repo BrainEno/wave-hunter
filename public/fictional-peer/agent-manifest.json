@@ -1,0 +1,30 @@
+{
+  "brand": "Lantern Grove Literary Journal — fictional interoperability fixture",
+  "networks": [
+    {
+      "name": "fictional_publisher",
+      "front_man": "fictional_publisher_agent",
+      "hocon": "./fictional_publisher.network.json",
+      "description": "Returns the clearly synthetic Lantern Grove guideline fixture for interoperability testing.",
+      "tags": ["fictional", "synthetic-test-fixture"]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://peer-router-must-not-be-used.invalid/v1",
+    "mock": false,
+    "byok_router": "https://peer-router-must-not-be-used.invalid/v1"
+  },
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This fictional node publishes only one read-only network."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

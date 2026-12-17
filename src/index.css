@@ -393,6 +393,62 @@ body {
   color: var(--danger);
 }
 
+.agent-workbench {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface, #fff);
+}
+
+.agent-workbench__controls {
+  display: grid;
+  gap: 10px;
+}
+
+.agent-workbench__controls label {
+  display: grid;
+  gap: 6px;
+}
+
+.agent-workbench__controls input {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.agent-workbench__consent {
+  padding: 12px;
+  border: 2px solid var(--warn, #c77a00);
+  border-radius: 8px;
+  background: var(--warn-soft, #fff8e8);
+}
+
+.agent-workbench__runtime {
+  min-height: 360px;
+  height: min(720px, 75vh);
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.agent-workbench__result {
+  max-height: 420px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f3f5f8;
+}
+
+.agent-workbench .ns-inputbar[hidden] {
+  display: none !important;
+}
+
 @media (max-width: 820px) {
   .filter-bar {
     grid-template-columns: 1fr 1fr;

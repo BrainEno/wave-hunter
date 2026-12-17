@@ -122,6 +122,10 @@ export interface AgentManifest {
 }
 
 /** A single tool node in a Neuro SAN agent network definition. */
+export interface NetworkLinkSlot {
+  readonly callers: readonly string[];
+}
+
 export interface NetworkTool {
   readonly name: string;
   readonly function?: {
@@ -142,6 +146,8 @@ export interface AgentNetworkDefinition {
   readonly llm_config: { readonly model_name: string };
   readonly max_steps: number;
   readonly tools: readonly NetworkTool[];
+  readonly link_slots?: Readonly<Record<string, NetworkLinkSlot>>;
+  readonly link_labels?: Readonly<Record<string, string>>;
   readonly cruse?: { readonly version: number };
   readonly commondefs?: Readonly<Record<string, unknown>>;
 }
@@ -765,7 +771,16 @@ export function validateAgentNetworkDefinition(
   }
   rejectUnknownKeys(
     input,
-    ['metadata', 'llm_config', 'max_steps', 'tools', 'cruse', 'commondefs'],
+    [
+      'metadata',
+      'llm_config',
+      'max_steps',
+      'tools',
+      'link_slots',
+      'link_labels',
+      'cruse',
+      'commondefs',
+    ],
     'network',
     errors,
   );
@@ -906,7 +921,11 @@ export function validateAgentNetworkDefinition(
       });
     }
 
-    // Cross-validate tool references: every referenced name must exist.
+    // Cross-validate tool references: every referenced name must be a tool node
+    // or an explicitly declared link slot.
+    const declaredLinkSlots = isRecord(input['link_slots'])
+      ? new Set(Object.keys(input['link_slots']))
+      : new Set<string>();
     for (let i = 0; i < parsedTools.length; i += 1) {
       const tool = parsedTools[i];
       if (tool === undefined) {
@@ -915,7 +934,7 @@ export function validateAgentNetworkDefinition(
       const path = `tools[${i}]`;
       if (tool.tools !== undefined) {
         for (const ref of tool.tools) {
-          if (!seenNames.has(ref)) {
+          if (!seenNames.has(ref) && !declaredLinkSlots.has(ref)) {
             errors.push({
               path: `${path}.tools`,
               message: `Tool reference "${ref}" does not name an existing tool.`,
@@ -937,6 +956,84 @@ export function validateAgentNetworkDefinition(
       path: 'tools',
       message: `Front agent "${expectedFrontMan}" is missing from the tools list.`,
     });
+  }
+
+  let linkSlots: AgentNetworkDefinition['link_slots'];
+  const linkSlotsRaw = input['link_slots'];
+  if (linkSlotsRaw !== undefined) {
+    if (!isRecord(linkSlotsRaw)) {
+      errors.push({
+        path: 'link_slots',
+        message: `Expected an object but received ${describe(linkSlotsRaw)}.`,
+      });
+    } else {
+      const parsedSlots: Record<string, { callers: readonly string[] }> = {};
+      for (const [slotName, rawSlot] of Object.entries(linkSlotsRaw)) {
+        if (slotName.trim() === '') {
+          errors.push({ path: 'link_slots', message: 'Link slot names must be non-empty.' });
+          continue;
+        }
+        if (!isRecord(rawSlot)) {
+          errors.push({ path: `link_slots.${slotName}`, message: 'Expected a link slot object.' });
+          continue;
+        }
+        rejectUnknownKeys(rawSlot, ['callers'], `link_slots.${slotName}`, errors);
+        const callers = readStringArrayField(
+          rawSlot,
+          'callers',
+          `link_slots.${slotName}.callers`,
+          errors,
+        );
+        if (callers === undefined || callers.length === 0)
+          errors.push({
+            path: `link_slots.${slotName}.callers`,
+            message: 'Expected at least one caller name.',
+          });
+        else parsedSlots[slotName] = { callers };
+      }
+      linkSlots = parsedSlots;
+    }
+  }
+  let linkLabels: AgentNetworkDefinition['link_labels'];
+  const linkLabelsRaw = input['link_labels'];
+  if (linkLabelsRaw !== undefined) {
+    if (!isRecord(linkLabelsRaw)) {
+      errors.push({
+        path: 'link_labels',
+        message: `Expected an object but received ${describe(linkLabelsRaw)}.`,
+      });
+    } else {
+      const parsedLabels: Record<string, string> = {};
+      for (const [linkName, rawLabel] of Object.entries(linkLabelsRaw)) {
+        if (typeof rawLabel !== 'string' || rawLabel.trim() === '')
+          errors.push({ path: `link_labels.${linkName}`, message: 'Expected a non-empty label.' });
+        else parsedLabels[linkName] = rawLabel;
+      }
+      linkLabels = parsedLabels;
+    }
+  }
+
+  if (linkSlots !== undefined) {
+    for (const [slotName, slot] of Object.entries(linkSlots)) {
+      slot.callers.forEach((caller) => {
+        if (!seenNames.has(caller))
+          errors.push({
+            path: `link_slots.${slotName}.callers`,
+            message: `Unknown caller tool: ${caller}.`,
+          });
+        const callerTool = parsedTools.find((tool) => tool.name === caller);
+        if (callerTool !== undefined && !(callerTool.tools ?? []).includes(slotName))
+          errors.push({
+            path: `link_slots.${slotName}.callers`,
+            message: `Caller ${caller} does not reference link slot ${slotName}.`,
+          });
+      });
+      if (!parsedTools.some((tool) => tool.tools?.includes(slotName)))
+        errors.push({
+          path: `link_slots.${slotName}`,
+          message: 'A declared link slot must be referenced by a network tool.',
+        });
+    }
   }
 
   const cruseRaw = input['cruse'];
@@ -1000,6 +1097,8 @@ export function validateAgentNetworkDefinition(
     llm_config: { model_name: modelName },
     max_steps: maxStepsValue,
     tools: parsedTools,
+    ...(linkSlots !== undefined ? { link_slots: linkSlots } : {}),
+    ...(linkLabels !== undefined ? { link_labels: linkLabels } : {}),
     ...(cruse !== undefined ? { cruse } : {}),
     ...(commondefs !== undefined ? { commondefs } : {}),
   });

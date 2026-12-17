@@ -92,6 +92,10 @@ describe('search_opportunities action', () => {
     if (result.ok) {
       expect(result.value).toHaveLength(1);
       expect(result.value[0]?.id).toBe('demo-a');
+      expect(result.value[0]?.evidence[0]?.sourceUrl).toBe('https://example.invalid/guidelines');
+      expect(result.value[0]?.evidence[0]?.excerpt).toBeNull();
+      expect(typeof result.value[0]?.evidence[0]?.verifiedAt).toBe('string');
+      expect(typeof result.value[0]?.evidence[0]?.freshnessDays).toBe('number');
     }
   });
 
@@ -169,6 +173,10 @@ describe('get_opportunity action', () => {
     if (result.ok) {
       expect(result.value?.id).toBe('demo-a');
       expect(result.value?.title).toBe('Demo Fiction Open');
+      expect(result.value?.evidence[0]?.sourceUrl).toBe('https://example.invalid/guidelines');
+      expect(result.value?.evidence[0]?.excerpt).toBeNull();
+      expect(result.value?.evidence[0]?.verifiedAt).toBe('2026-12-01T00:00:00Z');
+      expect(typeof result.value?.evidence[0]?.freshnessDays).toBe('number');
     }
   });
 

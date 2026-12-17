@@ -15,6 +15,7 @@ import { DemoBanner } from './components/Badges';
 import { FilterBar } from './components/FilterBar';
 import { OpportunityCard } from './components/OpportunityCard';
 import { OpportunityDetail } from './components/OpportunityDetail';
+import { AgentWorkbench } from './agent/AgentWorkbench';
 
 type CatalogState =
   | { readonly kind: 'loading' }
@@ -103,6 +104,7 @@ export function App(): React.ReactElement {
       </header>
 
       {catalogState.kind === 'ready' && <DemoBanner note={catalogState.catalog.provenance.note} />}
+      {catalogState.kind === 'ready' && <AgentWorkbench catalog={catalogState.catalog} />}
 
       {queryError !== null && (
         <div className="app__error" role="alert">

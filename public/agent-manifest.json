@@ -5,13 +5,11 @@
       "name": "wave_hunter",
       "front_man": "wave_hunter_assistant",
       "hocon": "./wave_hunter.network.json",
-      "description": "Discover and inspect literary submission opportunities (fiction and poetry). Search and filter a source-grounded catalog, then open an opportunity's full detail with official-source evidence.",
+      "description": "Evidence-grounded literary opportunity discovery with consent-based peer composition.",
       "tags": ["literary-opportunity-discovery", "agentified-website"],
       "sample_queries": [
-        "Which fiction opportunities are open right now?",
-        "Find poetry magazines with no submission fee.",
-        "Show me opportunities with an unknown deadline.",
-        "What is the AI-use policy for the Northlight Annual Short Fiction Contest?"
+        "Find synthetic fiction opportunities with no fee.",
+        "Check the fictional Lantern Grove guidelines against a 2,000-word fiction sample."
       ]
     }
   ],
@@ -20,17 +18,21 @@
     "mock": false,
     "byok_router": "https://api.otari.ai/api/v1"
   },
+  "actions": {
+    "version": 1,
+    "agentTools": ["search_opportunities", "get_opportunity"]
+  },
   "peer_policy": {
-    "mode": "closed",
-    "deny_origins": [],
-    "note": "This first slice publishes a read-only discovery network. It contacts no peer origins and exposes only local site actions."
+    "mode": "open",
+    "deny_origins": ["https://denied-peer.invalid"],
+    "note": "Third-party networks are contacted only after the nsDeploy consent UI approves the exact destination. The fictional peer is an interoperability fixture, not a real publisher."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
     "network": "wave_hunter",
     "front_man": "wave_hunter_assistant",
     "available": false,
-    "reason": "This is a static bundle; a public MCP facade requires an application host."
+    "reason": "This static browser bundle does not publish an MCP facade."
   },
   "linking": {
     "protocol": "nsdeploy-link/v1",
@@ -43,20 +45,14 @@
       }
     ],
     "imports": [],
-    "link_updates": {
-      "mode": "browser-local"
-    }
+    "link_updates": { "mode": "browser-local" }
   },
   "deployment": {
     "mode": "static",
-    "self_contained_runtime": false,
+    "self_contained_runtime": true,
     "browser_mock": false,
-    "direct_byok": false,
+    "direct_byok": true,
     "direct_mcp_requires_cors": true,
     "public_mcp_facade": false
-  },
-  "actions": {
-    "version": 1,
-    "agentTools": ["search_opportunities", "get_opportunity"]
   }
 }
