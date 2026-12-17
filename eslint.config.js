@@ -7,7 +7,11 @@ import globals from 'globals';
 
 export default tseslint.config(
   {
-    ignores: ['dist', 'coverage', 'node_modules', '.vite'],
+    // The nsDeploy browser runtime (runtime/) is upstream third-party code
+    // imported as-is (ADR-0004) and is deliberately kept out of WaveHunter's
+    // strict TypeScript/lint surface; it carries its own license/attribution.
+    // scripts/ are build utilities, not app source.
+    ignores: ['dist', 'coverage', 'node_modules', '.vite', 'runtime', 'scripts'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

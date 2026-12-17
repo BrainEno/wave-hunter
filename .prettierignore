@@ -6,3 +6,7 @@ pnpm-lock.yaml
 .github/
 *.md
 !README.md
+# Upstream third-party runtime imported as-is (ADR-0004) and build utilities:
+# keep out of formatter scope to avoid touching upstream code.
+runtime
+scripts

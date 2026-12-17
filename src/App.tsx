@@ -15,6 +15,7 @@ import { DemoBanner } from './components/Badges';
 import { FilterBar } from './components/FilterBar';
 import { OpportunityCard } from './components/OpportunityCard';
 import { OpportunityDetail } from './components/OpportunityDetail';
+import { AgentChat } from './components/AgentChat';
 
 type CatalogState =
   | { readonly kind: 'loading' }
@@ -153,6 +154,8 @@ export function App(): React.ReactElement {
           </div>
         </main>
       )}
+
+      <AgentChat />
     </div>
   );
 }

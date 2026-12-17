@@ -1,0 +1,38 @@
+{
+  "brand": "Clearwater Press - fictional demonstration peer",
+  "networks": [
+    {
+      "name": "clearwater_press",
+      "front_man": "clearwater_press_assistant",
+      "hocon": "./clearwater_press.network.json",
+      "description": "Clearwater Press poetry submission agent (fictional demonstration peer for WaveHunter's Open Agentic Web demo). Clearwater Press is not a real publisher; its rules are invented demonstration data.",
+      "tags": ["fictional-peer", "demo", "poetry-submissions"],
+      "sample_queries": ["What are Clearwater Press's poetry submission rules?"]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": true,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "Fictional demonstration peer. Its router metadata is informational only; when composed by WaveHunter it runs in the caller's browser with the caller's router."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "clearwater_press",
+    "front_man": "clearwater_press_assistant",
+    "available": false,
+    "reason": "This is a static demo peer; no MCP server is hosted."
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": false,
+    "browser_mock": true,
+    "direct_byok": false,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  }
+}

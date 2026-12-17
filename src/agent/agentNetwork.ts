@@ -131,6 +131,14 @@ export interface NetworkTool {
   readonly instructions?: string;
   readonly tools?: readonly string[];
   readonly toolbox?: string;
+  /** REST toolbox arguments (`url`, optional `method`) dispatched by the runtime. */
+  readonly args?: AgentNetworkToolArgs;
+}
+
+/** Tool `args` for toolbox (REST-backed) tools, dispatched by the runtime. */
+export interface AgentNetworkToolArgs {
+  readonly url: string;
+  readonly method?: string;
 }
 
 /** The resolved Neuro SAN agent network definition (JSON). */
@@ -372,14 +380,21 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
     (block, path, errs) => {
       rejectUnknownKeys(block, ['base_url', 'mock', 'byok_router'], path, errs);
       const baseUrl = block['base_url'];
-      if (
-        baseUrl !== undefined &&
-        (typeof baseUrl !== 'string' || parseHttpUrl(baseUrl) === undefined)
-      ) {
-        errs.push({
-          path: `${path}.base_url`,
-          message: `Expected a valid http(s) URL but received ${describe(baseUrl)}.`,
-        });
+      if (baseUrl !== undefined) {
+        if (typeof baseUrl !== 'string') {
+          errs.push({
+            path: `${path}.base_url`,
+            message: `Expected a string but received ${describe(baseUrl)}.`,
+          });
+        } else if (
+          baseUrl !== 'browser://mock' &&
+          parseHttpUrl(baseUrl) === undefined
+        ) {
+          errs.push({
+            path: `${path}.base_url`,
+            message: `Expected a valid http(s) URL or "browser://mock" but received ${describe(baseUrl)}.`,
+          });
+        }
       }
       const byokRouter = block['byok_router'];
       if (
@@ -825,7 +840,7 @@ export function validateAgentNetworkDefinition(
       }
       rejectUnknownKeys(
         tool,
-        ['name', 'function', 'instructions', 'tools', 'toolbox'],
+        ['name', 'function', 'instructions', 'tools', 'toolbox', 'args'],
         path,
         errors,
       );
@@ -889,6 +904,39 @@ export function validateAgentNetworkDefinition(
           message: `Expected a non-empty string but received ${describe(tool['toolbox'])}.`,
         });
       }
+      let toolArgs: AgentNetworkToolArgs | undefined;
+      const argsRaw = tool['args'];
+      if (argsRaw !== undefined) {
+        if (!isRecord(argsRaw)) {
+          errors.push({
+            path: `${path}.args`,
+            message: `Expected an object but received ${describe(argsRaw)}.`,
+          });
+        } else {
+          const argsUrl = argsRaw['url'];
+          const argsMethod = argsRaw['method'];
+          if (typeof argsUrl !== 'string' || !isValidNetworkReference(argsUrl)) {
+            errors.push({
+              path: `${path}.args.url`,
+              message: 'Expected a relative artifact path or absolute http(s) URL.',
+            });
+          }
+          if (
+            argsMethod !== undefined &&
+            (typeof argsMethod !== 'string' ||
+              !/^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/i.test(argsMethod))
+          ) {
+            errors.push({
+              path: `${path}.args.method`,
+              message: `Expected a standard HTTP method but received ${describe(argsMethod)}.`,
+            });
+          }
+          toolArgs = {
+            url: typeof argsUrl === 'string' ? argsUrl : '',
+            ...(typeof argsMethod === 'string' ? { method: argsMethod.toUpperCase() } : {}),
+          };
+        }
+      }
       const instructionsRaw = tool['instructions'];
       const instructions = typeof instructionsRaw === 'string' ? instructionsRaw : undefined;
       if (instructionsRaw !== undefined && typeof instructionsRaw !== 'string')
@@ -903,6 +951,7 @@ export function validateAgentNetworkDefinition(
         ...(instructions !== undefined ? { instructions } : {}),
         ...(toolRefs !== undefined ? { tools: toolRefs } : {}),
         ...(toolbox !== undefined ? { toolbox } : {}),
+        ...(toolArgs !== undefined ? { args: toolArgs } : {}),
       });
     }
 
@@ -915,6 +964,8 @@ export function validateAgentNetworkDefinition(
       const path = `tools[${i}]`;
       if (tool.tools !== undefined) {
         for (const ref of tool.tools) {
+          // Absolute http(s) URLs name remote peer networks, not local tools.
+          if (/^https?:\/\//i.test(ref)) continue;
           if (!seenNames.has(ref)) {
             errors.push({
               path: `${path}.tools`,

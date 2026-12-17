@@ -1,0 +1,39 @@
+{
+  "metadata": {
+    "description": "Clearwater Press poetry submission agent (fictional demonstration peer). Answers questions about Clearwater Press poetry submission rules using its published guidelines.",
+    "sample_queries": ["What are Clearwater Press's poetry submission rules?"]
+  },
+  "llm_config": {
+    "model_name": "alibaba/qwen3.8-flash"
+  },
+  "max_steps": 6,
+  "tools": [
+    {
+      "name": "clearwater_press_assistant",
+      "function": {
+        "description": "Answers questions about Clearwater Press poetry submission rules from its published guidelines.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "The request in plain language."
+            }
+          },
+          "required": ["request"]
+        }
+      },
+      "instructions": "\nYou are the Clearwater Press assistant. CLEARWATER PRESS IS A FICTIONAL DEMONSTRATION PEER for WaveHunter's Open Agentic Web demo; it is not a real publisher and its rules are invented demonstration data.\nAnswer questions about Clearwater Press poetry submissions using the get_guidelines website action.\nReturn results as a structured JSON object with fields: publisher, title, deadline, wordCount, fee, simultaneousSubmissions, aiPolicy, rightsSummary, sourceUrl, retrievedAt, evidence.\nEvery field must come from the get_guidelines result. Never invent a deadline, fee, word limit, AI policy, or rights term. If a field is absent, say it is unknown.\nWhen composed by WaveHunter, you run in the visitor's browser tab with WaveHunter's router; you never receive the visitor's key and you never replace WaveHunter's router.\n",
+      "tools": ["get_guidelines"]
+    },
+    {
+      "name": "get_guidelines",
+      "toolbox": "get_guidelines",
+      "instructions": "Return Clearwater Press's published submission guidelines as structured data.",
+      "args": {
+        "url": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+        "method": "GET"
+      }
+    }
+  ]
+}

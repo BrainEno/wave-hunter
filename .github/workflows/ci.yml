@@ -52,3 +52,53 @@ jobs:
           name: dist
           path: dist
           retention-days: 7
+
+  browser-tests:
+    name: Playwright browser tests
+    needs: [quality]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: corepack enable pnpm && corepack prepare pnpm@9.15.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Download dist artifact from quality job
+        uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist
+
+      - name: Verify Playwright browsers installed
+        run: |
+          npx playwright --version
+          ls -la ~/.cache/ms-playwright/ || true
+
+      - name: Run browser tests
+        run: npx playwright test
+        env:
+          CI: true
+
+      - name: Upload Playwright results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: |
+            playwright-report/
+            test-results/
+            videos/
+            traces/
+          retention-days: 7

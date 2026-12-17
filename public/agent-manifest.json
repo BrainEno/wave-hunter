@@ -5,25 +5,25 @@
       "name": "wave_hunter",
       "front_man": "wave_hunter_assistant",
       "hocon": "./wave_hunter.network.json",
-      "description": "Discover and inspect literary submission opportunities (fiction and poetry). Search and filter a source-grounded catalog, then open an opportunity's full detail with official-source evidence.",
-      "tags": ["literary-opportunity-discovery", "agentified-website"],
+      "description": "Discover literary submission opportunities for fiction and poetry, check eligibility against evidenced submission rules, and - with visitor consent - compose the fictional Clearwater Press peer network hosted on a second origin.",
+      "tags": ["literary-opportunity-discovery", "agentified-website", "two-agent-network"],
       "sample_queries": [
         "Which fiction opportunities are open right now?",
         "Find poetry magazines with no submission fee.",
-        "Show me opportunities with an unknown deadline.",
-        "What is the AI-use policy for the Northlight Annual Short Fiction Contest?"
+        "Normalize the submission evidence for the Northlight Annual Short Fiction Contest.",
+        "Check whether my 40-line poem fits the Clearwater Press poetry guidelines (fictional demo peer)."
       ]
     }
   ],
   "llm_router": {
-    "base_url": "https://api.otari.ai/api/v1",
-    "mock": false,
+    "base_url": "browser://mock",
+    "mock": true,
     "byok_router": "https://api.otari.ai/api/v1"
   },
   "peer_policy": {
-    "mode": "closed",
+    "mode": "open",
     "deny_origins": [],
-    "note": "This first slice publishes a read-only discovery network. It contacts no peer origins and exposes only local site actions."
+    "note": "Visitors are shown the external origin and purpose and must approve before any peer origin is contacted. Approval is remembered per origin for the session. Clearwater Press (raw.githubusercontent.com) is a fictional demonstration peer."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -50,7 +50,7 @@
   "deployment": {
     "mode": "static",
     "self_contained_runtime": false,
-    "browser_mock": false,
+    "browser_mock": true,
     "direct_byok": false,
     "direct_mcp_requires_cors": true,
     "public_mcp_facade": false

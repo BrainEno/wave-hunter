@@ -1,0 +1,104 @@
+{
+  "publisher": "Clearwater Press",
+  "title": "Clearwater Press - Poetry Open (fictional demonstration)",
+  "fictional": true,
+  "note": "Clearwater Press is a fictional publication created for the WaveHunter Open Agentic Web demonstration. Its rules, dates, fees, and policies are invented demonstration data, not real publisher policy.",
+  "deadline": {
+    "kind": "known",
+    "at": "2027-03-31T23:59:00Z",
+    "timezone": "UTC"
+  },
+  "wordCount": {
+    "kind": "known",
+    "min": 1,
+    "max": 200
+  },
+  "fee": {
+    "kind": "known",
+    "amount": 0,
+    "currency": "USD"
+  },
+  "simultaneousSubmissions": "allowed",
+  "aiPolicy": {
+    "status": "disallowed",
+    "summary": "AI-generated work is not accepted. AI-assisted research is permitted if disclosed.",
+    "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json"
+  },
+  "rightsSummary": "First serial rights for the issue; rights revert to the author after publication. Fictional terms.",
+  "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+  "retrievedAt": "2026-12-10T00:00:00Z",
+  "verificationStatus": "verified",
+  "evidence": [
+    {
+      "field": "deadline",
+      "value": {
+        "kind": "known",
+        "at": "2027-03-31T23:59:00Z",
+        "timezone": "UTC"
+      },
+      "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+      "excerpt": "Submissions close on March 31, 2027 at 23:59 UTC.",
+      "verifiedAt": "2026-12-10T00:00:00Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "wordCount",
+      "value": {
+        "kind": "known",
+        "min": 1,
+        "max": 200
+      },
+      "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+      "excerpt": "Poems must be between 1 and 200 words.",
+      "verifiedAt": "2026-12-10T00:00:00Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "fee",
+      "value": {
+        "kind": "known",
+        "amount": 0,
+        "currency": "USD"
+      },
+      "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+      "excerpt": "There is no submission fee.",
+      "verifiedAt": "2026-12-10T00:00:00Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "simultaneousSubmissions",
+      "value": "allowed",
+      "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+      "excerpt": "Simultaneous submissions are allowed.",
+      "verifiedAt": "2026-12-10T00:00:00Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "aiPolicy",
+      "value": {
+        "status": "disallowed"
+      },
+      "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+      "excerpt": "AI-generated work is not accepted.",
+      "verifiedAt": "2026-12-10T00:00:00Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "rights",
+      "value": {
+        "summary": "First serial rights for the issue; rights revert to the author after publication. Fictional terms.",
+        "unavailableRights": []
+      },
+      "sourceUrl": "https://raw.githubusercontent.com/BrainEno/wave-hunter/wave-hunter-peer-v1/public/peer/clearwater_press.guidelines.json",
+      "excerpt": "First serial rights for the issue; rights revert to the author after publication.",
+      "verifiedAt": "2026-12-10T00:00:00Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    }
+  ]
+}

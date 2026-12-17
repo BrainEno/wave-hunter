@@ -95,7 +95,7 @@ function selectEnum<T extends string>(
   return match;
 }
 
-function validateSearchInput(input: unknown): ValidationResult<SearchOpportunitiesInput> {
+export function validateSearchInput(input: unknown): ValidationResult<SearchOpportunitiesInput> {
   const errors: ValidationError[] = [];
   if (!isRecord(input)) {
     return failure<SearchOpportunitiesInput>([{ path: 'input', message: 'Expected an object.' }]);
@@ -120,7 +120,7 @@ function validateSearchInput(input: unknown): ValidationResult<SearchOpportuniti
   return success({ search, genre, status, type, deadline });
 }
 
-function validateGetInput(input: unknown): ValidationResult<GetOpportunityInput> {
+export function validateGetInput(input: unknown): ValidationResult<GetOpportunityInput> {
   const errors: ValidationError[] = [];
   if (!isRecord(input)) {
     return failure<GetOpportunityInput>([{ path: 'input', message: 'Expected an object.' }]);

@@ -10,7 +10,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/copy-runtime.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
@@ -37,6 +37,7 @@
     "eslint-plugin-react-refresh": "^0.4.16",
     "fast-check": "^5.0.0",
     "globals": "^15.14.0",
+    "playwright": "1.49.0",
     "prettier": "^3.4.2",
     "typescript": "^5.6.3",
     "typescript-eslint": "^8.18.1",
