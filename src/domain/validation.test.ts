@@ -219,3 +219,129 @@ describe('validateCatalog', () => {
     expect(result.ok).toBe(false);
   });
 });
+
+describe('validateOpportunity — URL and protocol enforcement', () => {
+  it('rejects a non-http(s) official submission URL', () => {
+    const result = validateOpportunity(
+      rawOpportunity({ officialSubmissionUrl: 'ftp://example.invalid/submit' }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'officialSubmissionUrl')).toBe(true);
+    }
+  });
+
+  it('rejects a non-URL official submission URL', () => {
+    const result = validateOpportunity(rawOpportunity({ officialSubmissionUrl: 'not a url' }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'officialSubmissionUrl')).toBe(true);
+    }
+  });
+
+  it('rejects an evidence source URL with a non-http(s) protocol', () => {
+    const result = validateOpportunity(
+      rawOpportunity({
+        evidence: [
+          {
+            sourceId: 'ev-1',
+            sourceUrl: 'javascript:alert(1)',
+            sourceType: 'official_guidelines',
+            retrievedAt: '2026-12-10T00:00:00Z',
+            claimFields: ['deadline'],
+            verificationMethod: 'manual',
+          },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path.includes('sourceUrl'))).toBe(true);
+    }
+  });
+});
+
+describe('validateOpportunity — timezone enforcement', () => {
+  it('rejects a known deadline with an invalid IANA timezone', () => {
+    const result = validateOpportunity(
+      rawOpportunity({
+        deadline: { kind: 'known', at: '2026-03-31T23:59:00Z', timezone: 'Not/AZone' },
+      }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'deadline.timezone')).toBe(true);
+    }
+  });
+
+  it('accepts a known deadline with a valid IANA timezone', () => {
+    const result = validateOpportunity(
+      rawOpportunity({
+        deadline: { kind: 'known', at: '2026-03-31T23:59:00Z', timezone: 'America/New_York' },
+      }),
+    );
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe('validateOpportunity — enum and contradiction enforcement', () => {
+  it('rejects an invalid status enum', () => {
+    const result = validateOpportunity(rawOpportunity({ status: 'pending_review' }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'status')).toBe(true);
+    }
+  });
+
+  it('rejects an invalid simultaneousSubmissions enum', () => {
+    const result = validateOpportunity(rawOpportunity({ simultaneousSubmissions: 'maybe' }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'simultaneousSubmissions')).toBe(true);
+    }
+  });
+
+  it('rejects a verified record that carries no evidence (contradiction)', () => {
+    const result = validateOpportunity(rawOpportunity({ evidence: [] }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(
+        result.errors.some(
+          (e) => e.path === 'verificationStatus' && e.message.includes('evidence'),
+        ),
+      ).toBe(true);
+    }
+  });
+
+  it('does not flag an unverified record that carries no evidence', () => {
+    const result = validateOpportunity(
+      rawOpportunity({ verificationStatus: 'needs_review', evidence: [] }),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects a malformed evidence entry rather than silently dropping it', () => {
+    const result = validateOpportunity(
+      rawOpportunity({
+        evidence: [
+          {
+            sourceId: 'ev-bad',
+            sourceType: 'not-a-valid-type',
+            retrievedAt: '2026-12-10T00:00:00Z',
+            claimFields: [],
+            verificationMethod: 'manual',
+          },
+        ],
+      }),
+    );
+    expect(result.ok).toBe(false);
+  });
+
+  it('distinguishes a missing deadline object from an unknown deadline', () => {
+    const result = validateOpportunity(rawOpportunity({ deadline: undefined }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'deadline')).toBe(true);
+    }
+  });
+});

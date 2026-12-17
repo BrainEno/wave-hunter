@@ -7,8 +7,19 @@
  * validated here before it is used. Validators return a discriminated
  * `ValidationResult` and collect actionable, path-scoped errors.
  *
- * See docs/TYPESCRIPT_STANDARDS.md ("Runtime validation") and
- * docs/DATA_MODEL.md ("Data quality rules").
+ * Design rules (see docs/TYPESCRIPT_STANDARDS.md and docs/DATA_MODEL.md):
+ * - Enum values are compared against the real allowed set; an illegal value is
+ *   an error, never coerced into a type and allowed to continue.
+ * - No `as` assertion is used to bypass an external-input check. Where a
+ *   narrowed value is needed, the runtime check selects the matching member so
+ *   the type is earned, not asserted.
+ * - URLs are validated with the URL API and restricted to http/https.
+ * - ISO 8601 instants and IANA timezones are validated explicitly.
+ * - Missing fields, explicit unknown, and empty values are distinguished.
+ * - Internally contradictory records are rejected.
+ * - Malformed evidence is never silently dropped; it fails the record.
+ *
+ * See docs/decisions/ADR-0002-source-provenance.md.
  */
 
 import type {
@@ -58,6 +69,17 @@ function fail(path: string, message: string, sink: ErrorSink): void {
   sink.push({ path, message });
 }
 
+function describe(value: unknown): string {
+  if (value === undefined) return 'undefined';
+  if (value === null) return 'null';
+  if (Array.isArray(value)) return 'an array';
+  return typeof value;
+}
+
+/* ------------------------------------------------------------------ *
+ * Primitive readers (no type assertions; narrowing is earned at read) *
+ * ------------------------------------------------------------------ */
+
 function readString(
   record: Record<string, unknown>,
   key: string,
@@ -99,8 +121,8 @@ function readStringArray(
   }
   const out: string[] = [];
   for (const item of value) {
-    if (typeof item !== 'string') {
-      fail(`${key}[]`, `Expected a string but received ${describe(item)}.`, sink);
+    if (typeof item !== 'string' || item.trim().length === 0) {
+      fail(`${key}[]`, `Expected a non-empty string but received ${describe(item)}.`, sink);
       return undefined;
     }
     out.push(item);
@@ -111,9 +133,8 @@ function readStringArray(
 /**
  * Read a value that must be one of a fixed set of string literals.
  *
- * The runtime `includes` check below guarantees the returned value is a member
- * of `allowed`, which is the documented invariant that justifies the single
- * narrowing assertion (the standards permit assertions at validated boundaries).
+ * The matching member is selected from `allowed`, so the returned `T` is earned
+ * by the runtime check rather than asserted with `as`.
  */
 function readEnum<T extends string>(
   record: Record<string, unknown>,
@@ -122,11 +143,20 @@ function readEnum<T extends string>(
   sink: ErrorSink,
 ): T | undefined {
   const value = record[key];
-  if (typeof value !== 'string' || !(allowed as readonly string[]).includes(value)) {
+  if (typeof value !== 'string') {
     fail(key, `Expected one of [${allowed.join(', ')}] but received ${describe(value)}.`, sink);
     return undefined;
   }
-  return value as T;
+  const match = allowed.find((candidate) => candidate === value);
+  if (match === undefined) {
+    fail(
+      key,
+      `Expected one of [${allowed.join(', ')}] but received ${JSON.stringify(value)}.`,
+      sink,
+    );
+    return undefined;
+  }
+  return match;
 }
 
 /** Read a non-empty string, rejecting empty/whitespace-only values. */
@@ -146,20 +176,73 @@ function readNonEmptyString(
   return value;
 }
 
-function describe(value: unknown): string {
-  if (value === undefined) return 'undefined';
-  if (value === null) return 'null';
-  if (Array.isArray(value)) return 'an array';
-  return typeof value;
+/* ------------------------------------------------------------------ *
+ * Format validators: URLs, ISO instants, IANA timezones              *
+ * ------------------------------------------------------------------ */
+
+const ALLOWED_URL_PROTOCOLS = ['http:', 'https:'] as const;
+
+/**
+ * Validate a URL is an absolute http(s) URL. Returns the URL string on
+ * success, or `undefined` after recording a precise error.
+ */
+function readHttpUrl(value: string | undefined, path: string, sink: ErrorSink): string | undefined {
+  if (value === undefined) {
+    return undefined;
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    fail(path, `Expected a valid absolute URL but received ${JSON.stringify(value)}.`, sink);
+    return undefined;
+  }
+  if (!(ALLOWED_URL_PROTOCOLS as readonly string[]).includes(parsed.protocol)) {
+    fail(
+      path,
+      `Expected an http or https URL but received a URL with protocol "${parsed.protocol}".`,
+      sink,
+    );
+    return undefined;
+  }
+  return value;
 }
 
+/** A strict ISO 8601 instant/date-time check (not Date.parse's loose parsing). */
+const ISO_8601_PATTERN =
+  /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
 function parseIsoInstant(value: string, path: string, sink: ErrorSink): boolean {
-  if (!Number.isFinite(Date.parse(value))) {
+  if (!ISO_8601_PATTERN.test(value)) {
     fail(path, `Expected a valid ISO 8601 instant but received ${JSON.stringify(value)}.`, sink);
+    return false;
+  }
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) {
+    fail(
+      path,
+      `Expected a parseable ISO 8601 instant but received ${JSON.stringify(value)}.`,
+      sink,
+    );
     return false;
   }
   return true;
 }
+
+/** Validate an IANA timezone using the Intl API (throws when invalid). */
+function isValidIanaTimezone(timezone: string): boolean {
+  try {
+    // Throws a RangeError for an unknown timezone identifier.
+    new Intl.DateTimeFormat('en-US', { timeZone: timezone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/* ------------------------------------------------------------------ *
+ * Composite field parsers                                              *
+ * ------------------------------------------------------------------ */
 
 function parseDeadline(record: Record<string, unknown>, sink: ErrorSink): Deadline | undefined {
   const kind = record['kind'];
@@ -170,21 +253,33 @@ function parseDeadline(record: Record<string, unknown>, sink: ErrorSink): Deadli
     fail('deadline.kind', `Expected "known" or "unknown" but received ${describe(kind)}.`, sink);
     return undefined;
   }
-  const at = record['at'];
-  const timezone = record['timezone'];
-  if (typeof at !== 'string') {
-    fail('deadline.at', `Expected an ISO 8601 instant string but received ${describe(at)}.`, sink);
-  }
-  if (typeof timezone !== 'string' || timezone.trim().length === 0) {
-    fail('deadline.timezone', 'Expected a non-empty IANA timezone string.', sink);
-  }
-  if (typeof at === 'string' && !parseIsoInstant(at, 'deadline.at', sink)) {
-    // Already reported above.
-  }
-  if (typeof at !== 'string' || typeof timezone !== 'string') {
+  const atRaw = record['at'];
+  const timezoneRaw = record['timezone'];
+  if (typeof atRaw !== 'string') {
+    fail(
+      'deadline.at',
+      `Expected an ISO 8601 instant string but received ${describe(atRaw)}.`,
+      sink,
+    );
     return undefined;
   }
-  return { kind: 'known', at, timezone };
+  if (typeof timezoneRaw !== 'string' || timezoneRaw.trim().length === 0) {
+    fail('deadline.timezone', 'Expected a non-empty IANA timezone string.', sink);
+    return undefined;
+  }
+  const atOk = parseIsoInstant(atRaw, 'deadline.at', sink);
+  if (!atOk) {
+    return undefined;
+  }
+  if (!isValidIanaTimezone(timezoneRaw)) {
+    fail(
+      'deadline.timezone',
+      `Expected a valid IANA timezone but received ${JSON.stringify(timezoneRaw)}.`,
+      sink,
+    );
+    return undefined;
+  }
+  return { kind: 'known', at: atRaw, timezone: timezoneRaw };
 }
 
 function parseWordCount(
@@ -205,17 +300,25 @@ function parseWordCount(
   let maxValue: number | null | undefined;
   if (min === null || min === undefined) {
     minValue = null;
-  } else if (typeof min === 'number' && Number.isFinite(min)) {
+  } else if (typeof min === 'number' && Number.isFinite(min) && min >= 0) {
     minValue = min;
   } else {
-    fail('wordCount.min', `Expected a number or null but received ${describe(min)}.`, sink);
+    fail(
+      'wordCount.min',
+      `Expected a non-negative number or null but received ${describe(min)}.`,
+      sink,
+    );
   }
   if (max === null || max === undefined) {
     maxValue = null;
-  } else if (typeof max === 'number' && Number.isFinite(max)) {
+  } else if (typeof max === 'number' && Number.isFinite(max) && max >= 0) {
     maxValue = max;
   } else {
-    fail('wordCount.max', `Expected a number or null but received ${describe(max)}.`, sink);
+    fail(
+      'wordCount.max',
+      `Expected a non-negative number or null but received ${describe(max)}.`,
+      sink,
+    );
   }
   if (minValue === undefined || maxValue === undefined) {
     return undefined;
@@ -248,12 +351,12 @@ function parseFee(record: Record<string, unknown>, sink: ErrorSink): SubmissionF
   if (typeof currency !== 'string' || currency.trim().length !== 3) {
     fail('fee.currency', 'Expected a 3-letter ISO-4217 currency code.', sink);
   } else {
-    currencyValue = currency;
+    currencyValue = currency.toUpperCase();
   }
   if (amountValue === undefined || currencyValue === undefined) {
     return undefined;
   }
-  return { kind: 'known', amount: amountValue, currency: currencyValue.toUpperCase() };
+  return { kind: 'known', amount: amountValue, currency: currencyValue };
 }
 
 function parseAiPolicy(record: Record<string, unknown>, sink: ErrorSink): AiPolicy | undefined {
@@ -268,10 +371,13 @@ function parseAiPolicy(record: Record<string, unknown>, sink: ErrorSink): AiPoli
   }
   const summary = readOptionalString(record, 'summary', sink);
   const sourceUrl = readOptionalString(record, 'sourceUrl', sink);
-  if (status !== 'unknown' && !sourceUrl) {
-    // A concrete policy claim should be traceable; warn via a validation error.
+  if (status !== 'unknown' && sourceUrl === undefined) {
+    // A concrete policy claim is not traceable without a source URL.
     fail('aiPolicy.sourceUrl', 'A concrete AI policy requires a source URL for provenance.', sink);
     return undefined;
+  }
+  if (sourceUrl !== undefined) {
+    readHttpUrl(sourceUrl, 'aiPolicy.sourceUrl', sink);
   }
   return {
     status,
@@ -328,9 +434,12 @@ function parseSourceEvidence(
   const claimFields = readStringArray(record, 'claimFields', sink);
   const verificationMethod = readString(record, 'verificationMethod', sink);
 
+  // Every evidence record carries a URL that must be a valid http(s) URL.
+  const validatedSourceUrl = readHttpUrl(sourceUrl, `${path}.sourceUrl`, sink);
+
   if (
     sourceId === undefined ||
-    sourceUrl === undefined ||
+    validatedSourceUrl === undefined ||
     sourceType === undefined ||
     retrievedAt === undefined ||
     claimFields === undefined ||
@@ -338,10 +447,7 @@ function parseSourceEvidence(
   ) {
     return undefined;
   }
-  if (
-    typeof retrievedAt === 'string' &&
-    !parseIsoInstant(retrievedAt, `${path}.retrievedAt`, sink)
-  ) {
+  if (!parseIsoInstant(retrievedAt, `${path}.retrievedAt`, sink)) {
     return undefined;
   }
   if (
@@ -353,7 +459,7 @@ function parseSourceEvidence(
 
   return {
     sourceId,
-    sourceUrl,
+    sourceUrl: validatedSourceUrl,
     sourceType,
     retrievedAt,
     claimFields,
@@ -361,6 +467,40 @@ function parseSourceEvidence(
     ...(publishedOrUpdatedAt !== undefined ? { publishedOrUpdatedAt } : {}),
   };
 }
+
+function readGenreArray(
+  record: Record<string, unknown>,
+  key: string,
+  sink: ErrorSink,
+): readonly Genre[] | undefined {
+  const value = record[key];
+  if (!Array.isArray(value)) {
+    fail(key, `Expected an array of genres but received ${describe(value)}.`, sink);
+    return undefined;
+  }
+  const out: Genre[] = [];
+  for (const item of value) {
+    if (typeof item !== 'string') {
+      fail(`${key}[]`, `Expected a genre string but received ${describe(item)}.`, sink);
+      return undefined;
+    }
+    const match = GENRES.find((genre) => genre === item);
+    if (match === undefined) {
+      fail(
+        `${key}[]`,
+        `Expected one of [${GENRES.join(', ')}] but received ${JSON.stringify(item)}.`,
+        sink,
+      );
+      return undefined;
+    }
+    out.push(match);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ *
+ * Record validators                                                    *
+ * ------------------------------------------------------------------ */
 
 /** Validate a single opportunity record from an untrusted source. */
 export function validateOpportunity(input: unknown): ValidationResult<Opportunity> {
@@ -385,27 +525,48 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
   const genres = readGenreArray(input, 'genres', errors);
   const languages = readStringArray(input, 'languages', errors);
 
-  const deadline = parseDeadline((input['deadline'] as Record<string, unknown>) ?? {}, errors) as
-    Deadline | undefined;
-  const wordCount = parseWordCount(
-    (input['wordCount'] as Record<string, unknown>) ?? {},
-    errors,
-  ) as WordCountLimit | undefined;
-  const fee = parseFee((input['fee'] as Record<string, unknown>) ?? {}, errors) as
-    SubmissionFee | undefined;
-  const aiPolicy = parseAiPolicy((input['aiPolicy'] as Record<string, unknown>) ?? {}, errors);
+  const deadlineInput = input['deadline'];
+  const deadline = isRecord(deadlineInput)
+    ? parseDeadline(deadlineInput, errors)
+    : (fail('deadline', `Expected an object but received ${describe(deadlineInput)}.`, errors) ??
+      undefined);
+  const wordCountInput = input['wordCount'];
+  const wordCount = isRecord(wordCountInput)
+    ? parseWordCount(wordCountInput, errors)
+    : (fail('wordCount', `Expected an object but received ${describe(wordCountInput)}.`, errors) ??
+      undefined);
+  const feeInput = input['fee'];
+  const fee = isRecord(feeInput)
+    ? parseFee(feeInput, errors)
+    : (fail('fee', `Expected an object but received ${describe(feeInput)}.`, errors) ?? undefined);
+  const aiPolicyInput = input['aiPolicy'];
+  const aiPolicy = isRecord(aiPolicyInput)
+    ? parseAiPolicy(aiPolicyInput, errors)
+    : (fail('aiPolicy', `Expected an object but received ${describe(aiPolicyInput)}.`, errors) ??
+      undefined);
   const simultaneousSubmissions = readEnum(
     input,
     'simultaneousSubmissions',
     ['allowed', 'disallowed', 'conditional', 'unknown'] as const,
     errors,
   );
-  const previouslyPublished = parseTriState(
-    (input['previouslyPublished'] as Record<string, unknown>) ?? {},
+  const previouslyPublishedInput = input['previouslyPublished'];
+  const previouslyPublished = isRecord(previouslyPublishedInput)
+    ? parseTriState(previouslyPublishedInput, errors, 'previouslyPublished')
+    : (fail(
+        'previouslyPublished',
+        `Expected an object but received ${describe(previouslyPublishedInput)}.`,
+        errors,
+      ) ?? undefined);
+
+  // The official submission URL must be a real http(s) URL.
+  const validatedSubmissionUrl = readHttpUrl(
+    officialSubmissionUrl,
+    'officialSubmissionUrl',
     errors,
-    'previouslyPublished',
   );
 
+  // Evidence: never silently drop malformed entries.
   const evidenceRaw = input['evidence'];
   const evidence: SourceEvidence[] = [];
   let evidenceOk = true;
@@ -421,8 +582,19 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
       const parsed = parseSourceEvidence(evidenceRaw[i], `evidence[${i}]`, errors);
       if (parsed !== undefined) {
         evidence.push(parsed);
+      } else {
+        evidenceOk = false;
       }
     }
+  }
+
+  // Cross-field contradiction: a record marked "verified" must carry evidence.
+  if (verificationStatus === 'verified' && evidence.length === 0) {
+    fail(
+      'verificationStatus',
+      'A record marked "verified" must carry at least one source evidence record.',
+      errors,
+    );
   }
 
   if (
@@ -433,7 +605,7 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
     status === undefined ||
     verificationStatus === undefined ||
     lastVerifiedAt === undefined ||
-    officialSubmissionUrl === undefined ||
+    validatedSubmissionUrl === undefined ||
     rightsSummary === undefined ||
     submissionRequirementsSummary === undefined ||
     genres === undefined ||
@@ -444,14 +616,12 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
     aiPolicy === undefined ||
     simultaneousSubmissions === undefined ||
     previouslyPublished === undefined ||
-    !evidenceOk
+    !evidenceOk ||
+    errors.length > 0
   ) {
     return failure<Opportunity>(errors);
   }
-  if (
-    typeof lastVerifiedAt === 'string' &&
-    !parseIsoInstant(lastVerifiedAt, 'lastVerifiedAt', errors)
-  ) {
+  if (!parseIsoInstant(lastVerifiedAt, 'lastVerifiedAt', errors)) {
     return failure<Opportunity>(errors);
   }
 
@@ -470,38 +640,13 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
     previouslyPublished,
     aiPolicy,
     rightsSummary,
-    officialSubmissionUrl,
+    officialSubmissionUrl: validatedSubmissionUrl,
     lastVerifiedAt,
     verificationStatus,
     submissionRequirementsSummary,
     evidence,
   };
   return success(opportunity);
-}
-
-function readGenreArray(
-  record: Record<string, unknown>,
-  key: string,
-  sink: ErrorSink,
-): readonly Genre[] | undefined {
-  const value = record[key];
-  if (!Array.isArray(value)) {
-    fail(key, `Expected an array of genres but received ${describe(value)}.`, sink);
-    return undefined;
-  }
-  const out: Genre[] = [];
-  for (const item of value) {
-    if (typeof item !== 'string' || !(GENRES as readonly string[]).includes(item)) {
-      fail(
-        `${key}[]`,
-        `Expected one of [${GENRES.join(', ')}] but received ${describe(item)}.`,
-        sink,
-      );
-      return undefined;
-    }
-    out.push(item as Genre);
-  }
-  return out;
 }
 
 /** A validated catalog bundle: provenance label plus validated records. */
@@ -519,7 +664,7 @@ export function validateCatalog(input: unknown): ValidationResult<ValidatedCatal
     ]);
   }
   const provenance = parseProvenance(
-    (input['provenance'] as Record<string, unknown>) ?? {},
+    isRecord(input['provenance']) ? input['provenance'] : {},
     errors,
   );
   const rawOpportunities = input['opportunities'];

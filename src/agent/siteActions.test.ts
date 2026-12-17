@@ -23,7 +23,16 @@ const RAW_OPPORTUNITIES: unknown[] = [
     lastVerifiedAt: '2026-12-01T00:00:00Z',
     verificationStatus: 'verified',
     submissionRequirementsSummary: 'Demo fiction opportunity.',
-    evidence: [],
+    evidence: [
+      {
+        sourceId: 'ev-a',
+        sourceUrl: 'https://example.invalid/guidelines',
+        sourceType: 'official_guidelines',
+        retrievedAt: '2026-12-01T00:00:00Z',
+        claimFields: ['genre'],
+        verificationMethod: 'manual',
+      },
+    ],
   },
   {
     id: 'demo-b',
@@ -44,7 +53,16 @@ const RAW_OPPORTUNITIES: unknown[] = [
     lastVerifiedAt: '2026-12-01T00:00:00Z',
     verificationStatus: 'verified',
     submissionRequirementsSummary: 'Demo poetry opportunity.',
-    evidence: [],
+    evidence: [
+      {
+        sourceId: 'ev-b',
+        sourceUrl: 'https://example.invalid/guidelines',
+        sourceType: 'official_guidelines',
+        retrievedAt: '2026-12-01T00:00:00Z',
+        claimFields: ['genre'],
+        verificationMethod: 'manual',
+      },
+    ],
   },
 ];
 
@@ -93,6 +111,50 @@ describe('search_opportunities action', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.errors.some((e) => e.path === 'search')).toBe(true);
+    }
+  });
+
+  it('rejects an invalid genre enum value', () => {
+    const result = action.handler(
+      { search: '', genre: 'romance', status: 'all', type: 'all', deadline: 'all' },
+      catalog,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'genre')).toBe(true);
+    }
+  });
+
+  it('rejects an invalid status enum value', () => {
+    const result = action.handler(
+      { search: '', genre: 'all', status: 'pending', type: 'all', deadline: 'all' },
+      catalog,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'status')).toBe(true);
+    }
+  });
+
+  it('rejects an invalid deadline enum value', () => {
+    const result = action.handler(
+      { search: '', genre: 'all', status: 'all', type: 'all', deadline: 'soon' },
+      catalog,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'deadline')).toBe(true);
+    }
+  });
+
+  it('rejects an invalid type enum value', () => {
+    const result = action.handler(
+      { search: '', genre: 'all', status: 'all', type: 'journal', deadline: 'all' },
+      catalog,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path === 'type')).toBe(true);
     }
   });
 });

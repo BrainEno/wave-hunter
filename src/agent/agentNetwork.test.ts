@@ -67,3 +67,124 @@ describe('published agent network definition', () => {
     expect(validateAgentNetworkDefinition(clone, 'wave_hunter_assistant').ok).toBe(false);
   });
 });
+
+describe('agent manifest — optional structure enforcement', () => {
+  it('rejects a malformed tags array (no silent drop)', () => {
+    const manifest = readJson('agent-manifest.json');
+    const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    const networks = clone['networks'] as Record<string, unknown>[];
+    networks[0] = { ...networks[0], tags: ['valid', 123] };
+    const result = validateAgentManifest(clone);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path.includes('tags'))).toBe(true);
+    }
+  });
+
+  it('rejects a malformed agentTools array (no silent drop)', () => {
+    const manifest = readJson('agent-manifest.json');
+    const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    const actions = clone['actions'] as Record<string, unknown>;
+    actions['agentTools'] = [null];
+    const result = validateAgentManifest(clone);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path.includes('agentTools'))).toBe(true);
+    }
+  });
+
+  it('rejects an unsupported protocol in the agent_mcp block', () => {
+    const manifest = readJson('agent-manifest.json');
+    const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    const agentMcp = clone['agent_mcp'] as Record<string, unknown>;
+    agentMcp['protocol'] = 'some-unsupported-protocol/v2';
+    const result = validateAgentManifest(clone);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path.includes('protocol'))).toBe(true);
+    }
+  });
+
+  it('rejects a malformed peer_policy block', () => {
+    const manifest = readJson('agent-manifest.json');
+    const clone = JSON.parse(JSON.stringify(manifest)) as Record<string, unknown>;
+    clone['peer_policy'] = 'not-an-object';
+    expect(validateAgentManifest(clone).ok).toBe(false);
+  });
+
+  it('accepts the documented supported protocols in the published manifest', () => {
+    const manifest = readJson('agent-manifest.json');
+    const result = validateAgentManifest(manifest);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.value.agent_mcp?.protocol).toBe('nsdeploy-agent-mcp/v1');
+      expect(result.value.linking?.protocol).toBe('nsdeploy-link/v1');
+    }
+  });
+});
+
+describe('agent network definition — tool reference and parameter enforcement', () => {
+  it('rejects a tool reference that names a non-existent tool', () => {
+    const network = readJson('wave_hunter.network.json');
+    const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
+    const tools = clone['tools'] as Record<string, unknown>[];
+    const assistant = tools.find((t) => t['name'] === 'wave_hunter_assistant');
+    assistant!['tools'] = ['website_search_opportunities', 'does_not_exist'];
+    const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.message.includes('does_not_exist'))).toBe(true);
+    }
+  });
+
+  it('rejects a toolbox reference that names a non-existent tool', () => {
+    const network = readJson('wave_hunter.network.json');
+    const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
+    const tools = clone['tools'] as Record<string, unknown>[];
+    const searchTool = tools.find((t) => t['name'] === 'website_search_opportunities');
+    searchTool!['toolbox'] = 'nonexistent_tool';
+    const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.message.includes('nonexistent_tool'))).toBe(true);
+    }
+  });
+
+  it('rejects a tool parameter schema that is not valid JSON Schema', () => {
+    const network = readJson('wave_hunter.network.json');
+    const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
+    const tools = clone['tools'] as Record<string, unknown>[];
+    const assistant = tools.find((t) => t['name'] === 'wave_hunter_assistant');
+    assistant!['function'] = {
+      description: 'desc',
+      parameters: { type: 'enum', enum: ['a'] },
+    };
+    const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.path.includes('parameters'))).toBe(true);
+    }
+  });
+
+  it('rejects duplicate tool names', () => {
+    const network = readJson('wave_hunter.network.json');
+    const clone = JSON.parse(JSON.stringify(network)) as Record<string, unknown>;
+    const tools = clone['tools'] as Record<string, unknown>[];
+    tools.push({ name: 'website_search_opportunities', toolbox: 'website_search_opportunities' });
+    const result = validateAgentNetworkDefinition(clone, 'wave_hunter_assistant');
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.errors.some((e) => e.message.includes('Duplicate tool name'))).toBe(true);
+    }
+  });
+
+  it('accepts a valid tool parameter schema that is real JSON Schema', () => {
+    const network = readJson('wave_hunter.network.json');
+    const result = validateAgentNetworkDefinition(network, 'wave_hunter_assistant');
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const assistant = result.value.tools.find((t) => t.name === 'wave_hunter_assistant');
+      expect(assistant?.function?.parameters).toBeDefined();
+    }
+  });
+});

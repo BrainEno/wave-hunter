@@ -11,27 +11,16 @@
  *
  * These handlers are thin adapters over the validated catalog service. Agent
  * tool arguments are untrusted, so each handler re-validates its input before
- * executing.
+ * executing. Enum fields are compared against the real allowed values, not just
+ * checked for string type.
  */
 
 import type { Genre, Opportunity, OpportunityType, OpportunityStatus } from '../domain/opportunity';
+import { GENRES, OPPORTUNITY_STATUSES, OPPORTUNITY_TYPES } from '../domain/opportunity';
 import { searchOpportunities, findOpportunityById } from '../domain/catalog';
 import type { ValidationResult } from '../domain/validation';
-import { failure, success, type ValidationError } from '../domain/validation';
-
-/** A minimal, typed subset of JSON Schema used for action input declarations. */
-export type JsonSchema =
-  | {
-      readonly type: 'object';
-      readonly properties?: Readonly<Record<string, JsonSchema>>;
-      readonly required?: readonly string[];
-    }
-  | { readonly type: 'array'; readonly items: JsonSchema }
-  | { readonly type: 'string' }
-  | { readonly type: 'number' }
-  | { readonly type: 'integer' }
-  | { readonly type: 'boolean' }
-  | { readonly type: 'enum'; readonly enum: readonly string[] };
+import { failure, success, isRecord, type ValidationError } from '../domain/validation';
+import type { JsonSchema } from '../domain/jsonSchema';
 
 /** Effect classification drives runtime confirmation behavior. */
 export type ActionEffect = 'read' | 'write' | 'irreversible';
@@ -75,58 +64,74 @@ export interface SiteActionDefinition<TInput, TOutput> {
   readonly handler: SiteActionHandler<TInput, TOutput>;
 }
 
+const ALL_GENRES: readonly (Genre | 'all')[] = ['all', ...GENRES];
+const ALL_STATUSES: readonly (OpportunityStatus | 'all')[] = ['all', ...OPPORTUNITY_STATUSES];
+const ALL_TYPES: readonly (OpportunityType | 'all')[] = ['all', ...OPPORTUNITY_TYPES];
+const ALL_DEADLINES: readonly ('all' | 'known' | 'unknown')[] = ['all', 'known', 'unknown'];
+
+function selectEnum<T extends string>(
+  raw: unknown,
+  allowed: readonly T[],
+  path: string,
+  errors: ValidationError[],
+  fallback: T,
+): T {
+  if (raw === undefined || raw === null) {
+    return fallback;
+  }
+  if (typeof raw !== 'string') {
+    errors.push({ path, message: `Expected a string but received ${typeof raw}.` });
+    return fallback;
+  }
+  const match = allowed.find((candidate) => candidate === raw);
+  if (match === undefined) {
+    errors.push({
+      path,
+      message: `Expected one of [${allowed.join(', ')}] but received ${JSON.stringify(raw)}.`,
+    });
+    return fallback;
+  }
+  return match;
+}
+
 function validateSearchInput(input: unknown): ValidationResult<SearchOpportunitiesInput> {
   const errors: ValidationError[] = [];
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+  if (!isRecord(input)) {
     return failure<SearchOpportunitiesInput>([{ path: 'input', message: 'Expected an object.' }]);
   }
-  const record = input as Record<string, unknown>;
-  const search = record['search'];
-  const genre = record['genre'];
-  const status = record['status'];
-  const type = record['type'];
-  const deadline = record['deadline'];
-
-  if (typeof search !== 'string') {
+  const searchRaw = input['search'];
+  let search: string | undefined;
+  if (typeof searchRaw !== 'string') {
     errors.push({ path: 'search', message: 'Expected a string.' });
+  } else {
+    search = searchRaw;
   }
-  if (genre !== undefined && genre !== 'all' && !(typeof genre === 'string')) {
-    errors.push({ path: 'genre', message: 'Expected a string or "all".' });
-  }
-  if (status !== undefined && status !== 'all' && !(typeof status === 'string')) {
-    errors.push({ path: 'status', message: 'Expected a string or "all".' });
-  }
-  if (type !== undefined && type !== 'all' && !(typeof type === 'string')) {
-    errors.push({ path: 'type', message: 'Expected a string or "all".' });
-  }
-  if (deadline !== undefined && deadline !== 'all' && !(typeof deadline === 'string')) {
-    errors.push({ path: 'deadline', message: 'Expected a string or "all".' });
-  }
-  if (errors.length > 0) {
+  const genre = selectEnum(input['genre'], ALL_GENRES, 'genre', errors, 'all');
+  const status = selectEnum(input['status'], ALL_STATUSES, 'status', errors, 'all');
+  const type = selectEnum(input['type'], ALL_TYPES, 'type', errors, 'all');
+  const deadline = selectEnum(input['deadline'], ALL_DEADLINES, 'deadline', errors, 'all');
+  if (errors.length > 0 || search === undefined) {
     return failure<SearchOpportunitiesInput>(errors);
   }
-  return success({
-    search: search as string,
-    genre: (genre ?? 'all') as Genre | 'all',
-    status: (status ?? 'all') as OpportunityStatus | 'all',
-    type: (type ?? 'all') as OpportunityType | 'all',
-    deadline: (deadline ?? 'all') as 'all' | 'known' | 'unknown',
-  });
+  return success({ search, genre, status, type, deadline });
 }
 
 function validateGetInput(input: unknown): ValidationResult<GetOpportunityInput> {
   const errors: ValidationError[] = [];
-  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+  if (!isRecord(input)) {
     return failure<GetOpportunityInput>([{ path: 'input', message: 'Expected an object.' }]);
   }
-  const id = (input as Record<string, unknown>)['id'];
-  if (typeof id !== 'string' || id.trim().length === 0) {
+  const idRaw = input['id'];
+  let id: string | undefined;
+  if (typeof idRaw !== 'string' || idRaw.trim().length === 0) {
     errors.push({ path: 'id', message: 'Expected a non-empty string id.' });
+  } else {
+    id = idRaw;
   }
-  if (errors.length > 0) {
+  if (errors.length > 0 || id === undefined) {
     return failure<GetOpportunityInput>(errors);
   }
-  return success({ id: id as string });
+  return success({ id });
 }
 
 function toSummary(opportunity: Opportunity): OpportunitySummary {
@@ -151,25 +156,10 @@ export const searchOpportunitiesAction: SiteActionDefinition<unknown, Opportunit
     required: ['search'],
     properties: {
       search: { type: 'string' },
-      genre: {
-        type: 'enum',
-        enum: [
-          'all',
-          'fiction',
-          'poetry',
-          'nonfiction',
-          'translation',
-          'flash',
-          'speculative',
-          'literary',
-        ],
-      },
-      status: { type: 'enum', enum: ['all', 'open', 'closed', 'paused', 'unknown'] },
-      type: {
-        type: 'enum',
-        enum: ['all', 'magazine', 'publisher', 'contest', 'anthology', 'other'],
-      },
-      deadline: { type: 'enum', enum: ['all', 'known', 'unknown'] },
+      genre: { type: 'string', enum: ALL_GENRES },
+      status: { type: 'string', enum: ALL_STATUSES },
+      type: { type: 'string', enum: ALL_TYPES },
+      deadline: { type: 'string', enum: ALL_DEADLINES },
     },
   },
   handler: (rawInput, catalog) => {

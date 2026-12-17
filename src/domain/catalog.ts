@@ -33,8 +33,10 @@ type DeadlineFilter = (typeof DEADLINE_FILTERS)[number];
 
 function parseGenre(raw: string | null, errors: ValidationError[]): Genre | 'all' {
   if (raw === null || raw === '') return 'all';
-  if (raw === 'all' || (GENRES as readonly string[]).includes(raw)) {
-    return raw as Genre | 'all';
+  if (raw === 'all') return 'all';
+  const match = GENRES.find((genre) => genre === raw);
+  if (match !== undefined) {
+    return match;
   }
   errors.push({ path: 'genre', message: `Unknown genre filter: ${raw}.` });
   return 'all';
@@ -42,8 +44,10 @@ function parseGenre(raw: string | null, errors: ValidationError[]): Genre | 'all
 
 function parseStatus(raw: string | null, errors: ValidationError[]): OpportunityStatus | 'all' {
   if (raw === null || raw === '') return 'all';
-  if (raw === 'all' || (OPPORTUNITY_STATUSES as readonly string[]).includes(raw)) {
-    return raw as OpportunityStatus | 'all';
+  if (raw === 'all') return 'all';
+  const match = OPPORTUNITY_STATUSES.find((status) => status === raw);
+  if (match !== undefined) {
+    return match;
   }
   errors.push({ path: 'status', message: `Unknown status filter: ${raw}.` });
   return 'all';
@@ -51,8 +55,10 @@ function parseStatus(raw: string | null, errors: ValidationError[]): Opportunity
 
 function parseType(raw: string | null, errors: ValidationError[]): OpportunityType | 'all' {
   if (raw === null || raw === '') return 'all';
-  if (raw === 'all' || (OPPORTUNITY_TYPES as readonly string[]).includes(raw)) {
-    return raw as OpportunityType | 'all';
+  if (raw === 'all') return 'all';
+  const match = OPPORTUNITY_TYPES.find((type) => type === raw);
+  if (match !== undefined) {
+    return match;
   }
   errors.push({ path: 'type', message: `Unknown opportunity type filter: ${raw}.` });
   return 'all';
@@ -60,8 +66,9 @@ function parseType(raw: string | null, errors: ValidationError[]): OpportunityTy
 
 function parseDeadline(raw: string | null, errors: ValidationError[]): DeadlineFilter {
   if (raw === null || raw === '') return 'all';
-  if ((DEADLINE_FILTERS as readonly string[]).includes(raw)) {
-    return raw as DeadlineFilter;
+  const match = DEADLINE_FILTERS.find((filter) => filter === raw);
+  if (match !== undefined) {
+    return match;
   }
   errors.push({ path: 'deadline', message: `Unknown deadline filter: ${raw}.` });
   return 'all';

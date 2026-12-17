@@ -31,7 +31,16 @@ function makeOpportunity(overrides: Record<string, unknown> = {}): Opportunity {
     lastVerifiedAt: '2026-12-01T00:00:00Z',
     verificationStatus: 'verified',
     submissionRequirementsSummary: 'A fiction contest for unpublished work.',
-    evidence: [],
+    evidence: [
+      {
+        sourceId: 'ev-cat',
+        sourceUrl: 'https://example.invalid/guidelines',
+        sourceType: 'official_guidelines',
+        retrievedAt: '2026-12-01T00:00:00Z',
+        claimFields: ['genre'],
+        verificationMethod: 'manual',
+      },
+    ],
     ...overrides,
   };
   const result = validateOpportunity(raw);
