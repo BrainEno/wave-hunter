@@ -1,7 +1,6 @@
 name: Agent Task
 description: A scoped task intended for an AI or human contributor.
 title: "[Task] "
-labels: ["agent-task"]
 body:
   - type: textarea
     id: objective
