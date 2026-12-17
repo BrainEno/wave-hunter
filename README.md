@@ -63,6 +63,8 @@ The initial release will **not** claim reliable acceptance probabilities without
 | `docs/PRODUCT_REQUIREMENTS.md` | Initial product requirements and boundaries |
 | `docs/ARCHITECTURE.md` | Proposed system architecture |
 | `docs/AGENT_COORDINATION.md` | Multi-agent task ownership and conflict prevention |
+| `docs/ARENA_AGENT_BOOTSTRAP_PROMPT.md` | Reusable launch prompt for Arena.ai agents |
+| `docs/REPOSITORY_SETTINGS.md` | Recommended GitHub branch protection and security settings |
 | `docs/COMMUNICATION_STANDARDS.md` | English-only communication and required formats |
 | `docs/DATA_MODEL.md` | Opportunity and provenance data model |
 | `docs/TRUST_AND_PRIVACY.md` | Privacy, consent, and safety requirements |
