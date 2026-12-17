@@ -45,7 +45,23 @@ The maintainer's initial repository bootstrap may establish the first baseline d
 - Before opening a PR, fetch the latest base branch and resolve conflicts in your own branch.
 - If scope changes or a new conflict appears, update the Issue claim and PR description.
 
-## 5. Commits
+## 5. TypeScript and code quality — mandatory
+
+The application codebase uses TypeScript. Do not introduce JavaScript application modules unless they are required by an upstream tool or generated artifact and are explicitly documented.
+
+- TypeScript compiler option `strict` must be `true`.
+- Also enable `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitOverride`, `noFallthroughCasesInSwitch`, `noPropertyAccessFromIndexSignature`, `useUnknownInCatchVariables`, and `forceConsistentCasingInFileNames`.
+- Do not weaken compiler options to make code compile.
+- Avoid `any`; use `unknown` and narrow it. Any unavoidable `any` must have a local explanation and be isolated at an external boundary.
+- Avoid non-null assertions and type assertions. When unavoidable at a validated boundary, explain why the invariant is guaranteed.
+- Validate untrusted input at runtime; TypeScript types alone do not validate network or user input.
+- Prefer discriminated unions, exhaustive switches, explicit return types on public APIs, and small typed interfaces.
+- CI must run type-checking separately from tests and linting.
+- Do not merge code with TypeScript errors, lint errors, or failing tests.
+
+See [TypeScript Standards](docs/TYPESCRIPT_STANDARDS.md).
+
+## 6. Commits
 
 Use Conventional Commits:
 
