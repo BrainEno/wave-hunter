@@ -83,6 +83,8 @@ export interface SourceEvidence {
   /** Field names this evidence supports. */
   readonly claimFields: readonly string[];
   readonly verificationMethod: string;
+  /** Short verbatim excerpt from the source supporting the claim, if captured. */
+  readonly excerpt?: string;
 }
 
 /** A fully-typed opportunity record. */

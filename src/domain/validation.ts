@@ -433,6 +433,7 @@ function parseSourceEvidence(
   const publishedOrUpdatedAt = readOptionalString(record, 'publishedOrUpdatedAt', sink);
   const claimFields = readStringArray(record, 'claimFields', sink);
   const verificationMethod = readString(record, 'verificationMethod', sink);
+  const excerpt = readOptionalString(record, 'excerpt', sink);
 
   // Every evidence record carries a URL that must be a valid http(s) URL.
   const validatedSourceUrl = readHttpUrl(sourceUrl, `${path}.sourceUrl`, sink);
@@ -465,6 +466,7 @@ function parseSourceEvidence(
     claimFields,
     verificationMethod,
     ...(publishedOrUpdatedAt !== undefined ? { publishedOrUpdatedAt } : {}),
+    ...(excerpt !== undefined ? { excerpt } : {}),
   };
 }
 
