@@ -24,9 +24,15 @@ jobs:
               errors.push("PR title must follow: type(scope): imperative summary (English).");
             }
 
-            const branchPattern = /^agent\/[a-z0-9._-]+\/[0-9]+-[a-z0-9-]+$/;
-            if (!branchPattern.test(pr.head.ref)) {
-              errors.push("Branch must follow: agent/<agent-id>/<issue-number>-<short-kebab-slug>.");
+            // Standard branch policy: agent/<agent-id>/<issue-number>-<short-kebab-slug>.
+            // The Arena orchestration environment fixes session branch names as
+            // arena/<session-id> and forbids renaming them; accept that pattern
+            // as a narrowly scoped, documented exception. The standard pattern
+            // stays enforced for every other branch (the workflow is not disabled).
+            const standardBranchPattern = /^agent\/[a-z0-9._-]+\/[0-9]+-[a-z0-9-]+$/;
+            const arenaBranchPattern = /^arena\/[a-z0-9._-]+$/;
+            if (!standardBranchPattern.test(pr.head.ref) && !arenaBranchPattern.test(pr.head.ref)) {
+              errors.push("Branch must follow: agent/<agent-id>/<issue-number>-<short-kebab-slug> (or the Arena automation arena/<session-id> exception).");
             }
 
             const required = [

@@ -1,0 +1,64 @@
+{
+  "brand": "WaveHunter Opportunity Discovery",
+  "networks": [
+    {
+      "name": "wave_hunter",
+      "front_man": "wave_hunter_assistant",
+      "hocon": "./wave_hunter.network.json",
+      "description": "Discover and inspect literary submission opportunities (fiction and poetry). Search and filter a source-grounded catalog, then open an opportunity's full detail with official-source evidence.",
+      "tags": ["literary-opportunity-discovery", "agentified-website"],
+      "sample_queries": [
+        "Which fiction opportunities are open right now?",
+        "Find poetry magazines with no submission fee.",
+        "Show me opportunities with an unknown deadline.",
+        "What is the AI-use policy for the Northlight Annual Short Fiction Contest?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "This first slice publishes a read-only discovery network. It contacts no peer origins and exposes only local site actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "wave_hunter",
+    "front_man": "wave_hunter_assistant",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "wave_hunter",
+        "front_man": "wave_hunter_assistant",
+        "aliases": ["wave_hunter", "wave_hunter_assistant"],
+        "url": "wave_hunter"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["search_opportunities", "get_opportunity"]
+  }
+}
