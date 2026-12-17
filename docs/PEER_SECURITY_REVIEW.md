@@ -1,0 +1,150 @@
+# Peer Communication Security Review (2026-12)
+
+Scope: the agent-to-agent (peer) communication path after PR #10 — the vendored
+nsDeploy browser runtime (`public/runtime/`, upstream code, not modifiable) and
+WaveHunter's integration layer (`src/agent/`, ours). The review traced the real
+execution path of a peer call: `AgentWorkbench.runPeer` → `Engine.runTurn` →
+`runner.dispatchToolCall` (consent) → `Engine.resolveRemote` (manifest/HOCON
+fetch + compile) → `Session.invoke` → local artifact fetch → eligibility.
+
+## The five most important risks (ordered by severity)
+
+### R1 — Peer artifact fetches silently follow cross-origin redirects (High)
+
+Where: `public/runtime/remote.js` (`fetchManifest`, `fetchText`) and
+`public/runtime/sandbox.js` (`_bundleSource`) call bare `fetch(url)` with the
+default `redirect: "follow"`; `public/runtime/engine.js` `resolveRemote` checks
+its publish-time policy against the **requested** origin only and never verifies
+`response.url`.
+
+Why it is a problem: the user consents to origin A, but the content actually
+executed (manifest, HOCON, coded-tool bundle) can come from any origin A
+redirects to. The consent ledger and trace keep recording origin A, so the
+provenance of executed data is falsified, and a `peer_policy.deny_origins`
+entry is evadable through a redirect. This has been confirmed by reading the
+code path (no test covers it today).
+
+Impact: unconsented third-party content is compiled and run in the page's agent
+context under a consented identity; audit records lie about where data came
+from.
+
+Plan: enforce an Origin Trust Policy in WaveHunter's integration layer with a
+guarded `window.fetch` installed around the runtime: cross-origin requests are
+forced to `redirect: "error"` and `credentials: "omit"`, restricted to
+explicitly trusted origins (consented peers + the LLM router), verified
+post-response (`response.url` origin must equal the request origin), and
+size-capped. Verified by unit tests and a real browser test in which the peer
+manifest 302-redirects to a third origin and the run must fail closed.
+
+### R2 — Consent grants are origin-wide, unbounded, non-revocable, and default-allow (High)
+
+Where: `public/runtime/engine.js` `Engine.requestConsent` — (a) with no UI hook
+attached it returns `"allow"` silently (headless default-allow); (b) `"always"`
+is remembered per origin for the engine's lifetime with no expiry; (c) the
+consent is keyed by origin only and not bound to a purpose/capability; (d) there
+is no revocation API; (e) `resetHistory()` does not clear consent.
+
+Why it is a problem: "the user authorized this peer once" becomes "the page can
+contact this origin with any payload forever" (for the engine's lifetime), and a
+headless embedding gets silent blanket approval. Nothing ties the grant to what
+was actually shown to the user.
+
+Impact: authorization replay across turns; consent that outlives the context in
+which it was given; no way for a user to withdraw access.
+
+Plan: WaveHunter `ConsentLedger` installed as the engine's `onConsent`:
+explicit per-decision grants (scope `once` — consumed on use — or `session`
+with a TTL), purpose and capability kind recorded and displayed, a revoke
+control, automatic invalidation when the peer's published identity (brand /
+network / front agent) changes, and **default decline** when no UI is attached.
+Upstream's internal `"always"` map is never written. Verified by unit tests and
+browser tests (decline path, revoke path, grant display).
+
+### R3 — Persisted/programmatic peer links bypass manifest validation and re-arm trust (High)
+
+Where: `public/runtime/engine.js` `resolveLink` — for a stored (`localStorage`)
+or pre-set link it skips `_normalizeLinkTarget` (the step that validates the
+peer actually publishes the named network), directly adds the origin to
+`engine.runtimeAllowedPeers`, and re-persists the link. `AgentWorkbench.runPeer`
+reaches the same state by calling `network.setLink(...)` directly. Once an
+origin is in `runtimeAllowedPeers`, `manifestAllowsPeer` treats it as allowed
+even when the top manifest's mode is `closed`.
+
+Why it is a problem: a stale or attacker-influenced `localStorage` entry (e.g.,
+from a previous visit or another tab on the same origin) silently re-arms an
+origin on every future page load before any user interaction, and persists
+across reloads with no UI or validation on restore.
+
+Impact: persistent cross-origin trust without consent or re-validation; the
+published `deny_origins` policy is the only remaining gate upstream.
+
+Plan: `peerLinkPolicy` in the integration layer — sanitize stored
+`nsdeploy-link-v1::*` links at boot (remove entries that fail the Origin Trust
+Policy, report removals in the audit log) and route every programmatic
+`setLink` through `parsePeerNetworkUrl` + policy validation. Layered with R1's
+fetch guard, a polluted `runtimeAllowedPeers` still cannot fetch anything
+without an active consent grant. Verified by unit tests (adversarial stored
+values) and a browser check that a valid flow still works after sanitization.
+
+### R4 — Peer-attested evidence is indistinguishable from locally verified evidence (Medium)
+
+Where: `src/agent/peerResult.ts` validates the artifact structure (good) and the
+eligibility engine re-validates every evidence element (good), but the final
+report presents `officialSourceUrl` / excerpt strings with no marking that the
+whole record came from a remote peer. A misleading peer can cite any URL —
+including a real publisher's guidelines page — and the UI renders it like
+locally verified provenance. The artifact fetch also has no size cap or
+content-type check (`AgentWorkbench.runPeer`).
+
+Why it is a problem: model-generated or remote-authored text becomes
+indistinguishable from trusted application state at the presentation boundary.
+
+Impact: a user could treat a fabricated rule as an officially verified one.
+
+Plan: `peerProvenance` — fetch the artifact with explicit origin pinning, JSON
+content-type check, size cap and timeout; hash it (SHA-256 via WebCrypto); wrap
+the deterministic eligibility result in a stamped report
+(`attestation: "peer-attested"`, peer origin, artifact URL, hash, fetch time)
+and surface the attestation in the UI. Deterministic evaluation continues to
+run only on validated data — the stamp changes trust labeling, not the engine.
+Verified by unit tests and the browser interop test.
+
+### R5 — Real-browser interoperability is unproven; CI has no browser job (Medium-High acceptance gap)
+
+Where: `.github/workflows/ci.yml` runs lint/typecheck/unit/build only; there is
+no Playwright/Chromium execution anywhere. The previous PRs (#11, #12) shipped
+browser test scripts but explicitly stated they were **not executed** ("Not
+executed in this sandbox — no system browser").
+
+Why it is a problem: R1–R3 are cross-origin behaviors (redirects, CORS, cookie
+credentials) that cannot be proven with mocked fetch in Node. Every claim about
+"cross-origin peer composition works / fails closed" is currently unverified.
+
+Impact: the central acceptance criterion (real browser interoperability with
+two distinct origins) has no evidence.
+
+Plan: Playwright + real Chromium over four distinct localhost origins (app
+:4173, peer :4611, LLM router :4612, attacker :4613): cross-origin peer flow
+with real UI consent, redirect-hijack fail-closed, consent decline/revoke,
+credential isolation (a fake BYOK key must appear only in router-origin
+`Authorization` headers and never in peer requests), malformed manifest
+fail-closed, and the local action receipt flow. Chromium is provided by the
+`@sparticuz/chromium` npm package (binary shipped in the tarball, no CDN), with
+security-weakening default flags (`--disable-web-security`,
+`--allow-running-insecure-content`, `--disable-site-isolation-trials`)
+**stripped** so CORS and isolation are genuinely exercised. CI runs the same
+suite on every PR.
+
+## Considered and deliberately deferred
+
+- **Content-Security-Policy header/meta.** A strict `connect-src` allowlist is
+  hard to reconcile with consent-driven dynamic peers, and a broken CSP could
+  silently break the runtime UI. The fetch guard gives most of the same
+  protection at the fetch boundary with testable semantics. Revisit with a
+  report-only phase.
+- **Modifying vendored runtime code.** Rejected: upstream stays untouched; all
+  mitigations live in WaveHunter's integration layer, which also keeps them
+  unit-testable in strict TypeScript.
+- **Persisting consent across reloads.** Rejected on purpose: grants are
+  in-memory per page session. Persisted grants would reintroduce the
+  "permanent, broad permission" failure mode this review is fixing.

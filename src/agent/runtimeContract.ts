@@ -13,6 +13,18 @@ export interface RuntimeNetwork {
   setLink(reference: string, target: string): void;
 }
 
+export interface RuntimeManifestLlmRouter {
+  readonly base_url?: string;
+  readonly mock?: boolean;
+  readonly byok_router?: string;
+}
+
+export interface RuntimeTop {
+  readonly base: string;
+  readonly network: RuntimeNetwork;
+  readonly manifest?: unknown;
+}
+
 export interface RuntimeRunResult {
   readonly text: string;
   readonly turnId: string;
@@ -20,10 +32,11 @@ export interface RuntimeRunResult {
 }
 
 export interface RuntimeEngine {
-  readonly top: {
-    readonly base: string;
-    readonly network: RuntimeNetwork;
-  } | null;
+  readonly top: RuntimeTop | null;
+  /** The router the engine selected at load time (user override wins). */
+  readonly userRouter?: { readonly baseUrl: string; readonly mock: boolean };
+  /** Consent UI hook (replaced by WaveHunter's consent ledger after hardening). */
+  onConsent: ((info: ConsentInfo) => Promise<ConsentDecision>) | null;
   requestConsent(info: ConsentInfo): Promise<ConsentDecision>;
   resetHistory(): void;
   runTurn(userText: string): Promise<RuntimeRunResult>;
