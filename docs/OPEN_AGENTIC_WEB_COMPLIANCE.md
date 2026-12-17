@@ -62,6 +62,7 @@ Status values: Not started, In progress, Verified, Blocked, Not applicable. Docu
 ## Important distinctions
 
 - Formal rules require a public website; they do not explicitly require the GitHub source repository itself to be public or require a LICENSE.
+- The GitHub repository was created on 2026-12-17, after the submission period began. That establishes the repository's creation date, not the history of any external prototype or pre-existing assets. If material project work existed elsewhere before 2026-11-11, document the significant updates made during the submission period.
 - Cross-origin site-action transport is not required by Profile 0.2; it is an extension.
 - BYOK is optional. The pinned profile's Section 6 still expects a published default router/model.
 - guidelines.json is a WaveHunter extension, not a standard artifact.

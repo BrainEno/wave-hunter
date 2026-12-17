@@ -11,7 +11,7 @@ The challenge requires a browser runtime. Profile 0.2 names nsDeploy as a refere
 
 Use the official nsDeploy browser runtime without rewriting it. Keep upstream runtime assets separate from WaveHunter-owned code and exclude them from TypeScript project references and application lint scopes. Preserve the upstream Apache-2.0 license and notices if files are copied.
 
-Pin a reviewed nsDeploy commit/release before implementation. The inspected source snapshot was main commit 295c757a81b70408c2fc8dce4f69ebde1fa45461 (2026-12-16). This source inspection is not an integration test.
+Pin a reviewed nsDeploy commit/release before implementation. The source inspected for this decision was nsDeploy main commit **11cd3acea436d67179cadc79c4b11d584d8959d1** (2026-12-16). The repository declares Apache-2.0. This source inspection is not an integration test.
 
 Attach the interactive consent UI. Do not instantiate the runtime headlessly without an onConsent handler: the inspected runtime's headless fallback permits contact when no consent UI is attached.
 
