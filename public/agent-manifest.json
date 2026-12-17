@@ -5,25 +5,24 @@
       "name": "wave_hunter",
       "front_man": "wave_hunter_assistant",
       "hocon": "./wave_hunter.network.json",
-      "description": "Discover and inspect literary submission opportunities (fiction and poetry). Search and filter a source-grounded catalog, then open an opportunity's full detail with official-source evidence.",
-      "tags": ["literary-opportunity-discovery", "agentified-website"],
+      "description": "A real two-agent literary opportunity discovery network. The front assistant delegates to a narrow internal opportunity-lookup agent, which calls grounded, evidence-backed site actions against the deterministic catalog. Supports cross-origin peer composition with explicit visitor consent.",
+      "tags": ["literary-opportunity-discovery", "agentified-website", "two-agent-network"],
       "sample_queries": [
         "Which fiction opportunities are open right now?",
         "Find poetry magazines with no submission fee.",
         "Show me opportunities with an unknown deadline.",
-        "What is the AI-use policy for the Northlight Annual Short Fiction Contest?"
+        "Is the Northlight Annual Short Fiction Contest eligible for an author who uses AI and writes 6,000-word fiction?"
       ]
     }
   ],
   "llm_router": {
-    "base_url": "https://api.otari.ai/api/v1",
-    "mock": false,
-    "byok_router": "https://api.otari.ai/api/v1"
+    "base_url": "browser://mock",
+    "mock": true
   },
   "peer_policy": {
-    "mode": "closed",
+    "mode": "open",
     "deny_origins": [],
-    "note": "This first slice publishes a read-only discovery network. It contacts no peer origins and exposes only local site actions."
+    "note": "WaveHunter is reachable like a web page. Credentials and capabilities do not transfer to a peer. Every cross-origin peer call requires explicit visitor consent and runs locally in the caller tab using the caller's own router; the caller's BYOK key is never sent to the peer."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",
@@ -42,21 +41,28 @@
         "url": "wave_hunter"
       }
     ],
-    "imports": [],
+    "imports": [
+      {
+        "network": "litindex",
+        "aliases": ["peer_opportunities"]
+      }
+    ],
     "link_updates": {
       "mode": "browser-local"
     }
   },
   "deployment": {
     "mode": "static",
-    "self_contained_runtime": false,
-    "browser_mock": false,
-    "direct_byok": false,
+    "self_contained_runtime": true,
+    "browser_mock": true,
+    "direct_byok": true,
     "direct_mcp_requires_cors": true,
     "public_mcp_facade": false
   },
   "actions": {
     "version": 1,
-    "agentTools": ["search_opportunities", "get_opportunity"]
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["search_opportunities", "get_opportunity", "check_eligibility"]
   }
 }

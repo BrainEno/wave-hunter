@@ -1,0 +1,60 @@
+{
+  "brand": "LitIndex Peer",
+  "networks": [
+    {
+      "name": "litindex",
+      "front_man": "litindex_peer",
+      "hocon": "./litindex.network.json",
+      "description": "A fictional cross-origin literary index peer. Provides a grounded opportunity cross-reference with source evidence. Synthetic demo data.",
+      "tags": ["literary-index", "cross-origin-peer", "synthetic-demo"],
+      "sample_queries": ["Cross-reference fiction opportunities", "Find poetry index entries"]
+    }
+  ],
+  "llm_router": {
+    "base_url": "browser://mock",
+    "mock": true,
+    "byok_router": "browser://mock"
+  },
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "LitIndex Peer is reachable like a web page. Credentials and capabilities do not transfer. This peer is a fictional demo for cross-origin composition."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "litindex",
+    "front_man": "litindex_peer",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "litindex",
+        "front_man": "litindex_peer",
+        "aliases": ["litindex", "litindex_peer"],
+        "url": "litindex"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": true,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["lit_index_lookup"],
+    "callerOrigins": ["*"]
+  }
+}

@@ -26,6 +26,7 @@ import {
   success,
   isRecord,
   parseHttpUrl,
+  parseRouterUrl,
   type ValidationError,
 } from '../domain/validation';
 import { validateJsonSchema, type JsonSchema } from '../domain/jsonSchema';
@@ -374,21 +375,21 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
       const baseUrl = block['base_url'];
       if (
         baseUrl !== undefined &&
-        (typeof baseUrl !== 'string' || parseHttpUrl(baseUrl) === undefined)
+        (typeof baseUrl !== 'string' || parseRouterUrl(baseUrl) === undefined)
       ) {
         errs.push({
           path: `${path}.base_url`,
-          message: `Expected a valid http(s) URL but received ${describe(baseUrl)}.`,
+          message: `Expected a valid http(s) URL or browser://mock router but received ${describe(baseUrl)}.`,
         });
       }
       const byokRouter = block['byok_router'];
       if (
         byokRouter !== undefined &&
-        (typeof byokRouter !== 'string' || parseHttpUrl(byokRouter) === undefined)
+        (typeof byokRouter !== 'string' || parseRouterUrl(byokRouter) === undefined)
       ) {
         errs.push({
           path: `${path}.byok_router`,
-          message: `Expected a non-empty string but received ${describe(byokRouter)}.`,
+          message: `Expected a valid http(s) URL or browser://mock router but received ${describe(byokRouter)}.`,
         });
       }
       if (block['mock'] !== undefined && typeof block['mock'] !== 'boolean') {

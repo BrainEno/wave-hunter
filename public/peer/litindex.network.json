@@ -1,0 +1,42 @@
+{
+  "metadata": {
+    "description": "LitIndex Peer — a fictional cross-origin literary index network. Provides a grounded opportunity cross-reference capability with source evidence. This is a demo peer for demonstrating real cross-origin agent composition; all data is synthetic."
+  },
+  "llm_config": {
+    "model_name": "mock-1"
+  },
+  "max_steps": 6,
+  "cruse": {
+    "version": 1
+  },
+  "commondefs": {
+    "replacement_strings": {
+      "site_name": "LitIndex Peer",
+      "grounding_rules": "\nYou are a narrow peer agent on a separate origin. You provide a grounded literary index cross-reference.\nFacts come only from your tool results. Do not guess. Unknown values stay unknown.\nThis is Synthetic Demo Data — fictional, unverified, not for real submission use.\n"
+    }
+  },
+  "tools": [
+    {
+      "name": "litindex_peer",
+      "function": {
+        "description": "Provides a grounded literary opportunity cross-reference from the LitIndex Peer index. Returns matching records with source evidence.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "The cross-reference query, e.g. a genre, publisher, or keyword."
+            }
+          },
+          "required": ["query"]
+        }
+      },
+      "instructions": "\nYou are the LitIndex Peer front agent. {grounding_rules}\nHow to work:\n- Call lit_index_lookup with the query to retrieve grounded cross-reference records.\n- Return the records verbatim with their source evidence. Do not add facts.\n- If no records match, say so plainly.\n",
+      "tools": ["lit_index_lookup"]
+    },
+    {
+      "name": "lit_index_lookup",
+      "toolbox": "lit_index_lookup"
+    }
+  ]
+}

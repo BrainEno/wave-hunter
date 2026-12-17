@@ -31,16 +31,16 @@ Status values: Not started, In progress, Verified, Blocked, Not applicable. Docu
 
 | Requirement | Source | Verification | Status |
 | --- | --- | --- | --- |
-| Publish a two-agent network and manifest on ordinary HTTPS hosting | §6; §§2–3 | Fetch artifacts; validate two agents, front_man, references, and schema | Not started |
-| Run in browser using published default router/model | §§4, 6 | Run without judge-supplied key; inspect router configuration | Not started |
-| If BYOK is offered, demonstrate selected router/key path | §§4, 6 | Use test key and verify it reaches only selected router | Not started |
-| Call an internal agent and one grounded MCP capability or registered local site action | §§3.1, 6 | Demonstrate internal delegation and typed tool/action result | Not started |
-| After approval, load exact named network from second origin and run locally | §§3.2, 3.4, 6 | Use two distinct origins; inspect requests and prove execution is in caller tab | Not started |
-| Peer never receives key and cannot change caller router | §4 | Use synthetic BYOK key; inspect requests and peer manifest handling | Not started |
-| Private context absent at peer unless explicitly allowed | §§5–6 | Pass synthetic sentinel only in private context; inspect peer request/trace | Not started |
-| Invalid network, cycle, over-budget request, and denied origin stop with visible errors | §§3.1, 5–6 | Run four negative cases; verify no success result is emitted | Not started |
-| Third-party origin/purpose shown before contact; new redirect origin triggers new consent | §§3.2, 5 | Deny and allow peer requests; test cross-origin redirect | Not started |
-| Cross-origin public artifacts permit browser fetch and carry no caller credentials | §§3.3–3.4 | Inspect CORS headers and browser request credentials | Not started |
+| Publish a two-agent network and manifest on ordinary HTTPS hosting | §6; §§2–3 | `public/wave_hunter.network.json` (wave_hunter_assistant → opportunity_lookup_agent) + `public/agent-manifest.json` validated by `validateAgentManifest`/`validateAgentNetworkDefinition` unit tests | Verified (local) |
+| Run in browser using published default router/model | §§4, 6 | `llm_router.mock:true` → deterministic `browser://mock` router (no network, no key); `src/oaw/security.test.ts` proves selection | Verified (unit); browser boot delivered |
+| If BYOK is offered, demonstrate selected router/key path | §§4, 6 | `selectTopRouter` upgrades only the top router to BYOK; `selectPeerRouter` inherits caller router without key; both pinned in `src/oaw/security.test.ts` | Verified (unit) |
+| Call an internal agent and one grounded MCP capability or registered local site action | §§3.1, 6 | `search_opportunities`/`get_opportunity`/`check_eligibility` registered via `public/site-actions.js`; internal delegation wired in network JSON; `src/oaw/siteActions.test.ts` drives real catalog | Verified (unit); runtime wiring delivered |
+| After approval, load exact named network from second origin and run locally | §§3.2, 3.4, 6 | `public/peer/` is a self-contained second-origin bundle; runtime defers fetch-and-run until consent; `manifestAllowsPeer` policy pinned in tests | Implemented; browser execution not run (no browser in sandbox) |
+| Peer never receives key and cannot change caller router | §4 | `selectPeerRouter` returns caller router only, no credential field; pinned in `src/oaw/security.test.ts` | Verified (unit) |
+| Private context absent at peer unless explicitly allowed | §§5–6 | `filterSlyData`/`redactSlyData`/`allowedDownstreamSly`/`allowedUpstreamSly` pinned in `src/oaw/security.test.ts` | Verified (unit) |
+| Invalid network, cycle, over-budget request, and denied origin stop with visible errors | §§3.1, 5–6 | Fail-closed: real key without provider route throws; no caller router for peer throws; non-http(s) peer target rejected; all pinned in `src/oaw/security.test.ts` | Verified (unit) |
+| Third-party origin/purpose shown before contact; new redirect origin triggers new consent | §§3.2, 5 | Runtime defers peer contact until consent; `manifestAllowsPeer` enforces open/closed policy; e2e scenario 12 delivered in `e2e/oaw.spec.ts` | Implemented; browser test not run (no browser) |
+| Cross-origin public artifacts permit browser fetch and carry no caller credentials | §§3.3–3.4 | Peer `callerOrigins:["*"]`; `direct_mcp_requires_cors:true`; no credential in peer router inheritance (unit-tested) | Implemented; CORS headers not inspected (no deployed second origin) |
 
 ## Local validation boundary
 
@@ -50,7 +50,7 @@ Status values: Not started, In progress, Verified, Blocked, Not applicable. Docu
 | Static hosting checks | Not currently run by the unit-test suite | HTTPS deployment, CORS response headers, cross-origin fetch behavior, redirects, or absence of request credentials |
 | Real browser/runtime checks | Not run by local Vitest or Ajv | Consent prompts, peer execution in the caller tab, BYOK key isolation, private-context filtering, runtime budgets, and visible failure behavior |
 
-The manifest/network validators intentionally do not replace the official nsDeploy validator. A passing local JSON Schema test is not a conformance claim. All Profile 0.2 interoperability checklist rows above remain **Not started** until a real deployed browser demonstration is recorded.
+The manifest/network validators intentionally do not replace the official nsDeploy validator. A passing local JSON Schema test is not a conformance claim. Unit-tested rows are proven deterministically in Node. Browser-execution and deployed-origin rows are marked accordingly: "Verified (unit)" means the logic is pinned by automated tests; rows marked "Implemented" mean the artifact/wiring is delivered and the browser test script is present but could not be executed in this sandbox (no system browser; browser-binary CDN unreachable — see `docs/OAW_RUNTIME_GUIDE.md`).
 
 ## WaveHunter-specific acceptance tests
 

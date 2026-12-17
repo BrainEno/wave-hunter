@@ -202,6 +202,25 @@ export function parseHttpUrl(value: string): URL | undefined {
   return parsed;
 }
 
+/**
+ * Validate an LLM router URL. Accepts an absolute http(s) URL or the
+ * runtime-internal `browser://mock` router identifier (the deterministic
+ * in-browser mock router — a real nsDeploy runtime feature, no network).
+ * Returns the URL string on success, or `undefined` after recording an error.
+ */
+export function parseRouterUrl(value: string): URL | undefined {
+  let parsed: URL;
+  try {
+    parsed = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (parsed.protocol === 'browser:') return parsed;
+  if (!ALLOWED_URL_PROTOCOLS.includes(parsed.protocol) || parsed.hostname.length === 0)
+    return undefined;
+  return parsed;
+}
+
 export function isIsoInstant(value: string): boolean {
   const match =
     /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(

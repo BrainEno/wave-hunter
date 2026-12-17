@@ -15,6 +15,8 @@ export default defineConfig({
   preview: {
     host: '0.0.0.0',
     port: 4173,
+    // Allow any preview-proxy host so the live preview is reachable.
+    allowedHosts: true,
   },
   build: {
     outDir: 'dist',
