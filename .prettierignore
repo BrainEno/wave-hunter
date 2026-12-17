@@ -3,6 +3,7 @@ coverage
 node_modules
 .vite
 pnpm-lock.yaml
+public/runtime/**
 .github/
 *.md
 !README.md

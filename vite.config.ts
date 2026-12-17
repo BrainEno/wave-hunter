@@ -9,11 +9,13 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: '0.0.0.0',
+    allowedHosts: true,
     port: 5173,
     strictPort: false,
   },
   preview: {
     host: '0.0.0.0',
+    allowedHosts: true,
     port: 4173,
   },
   build: {
