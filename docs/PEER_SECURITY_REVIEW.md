@@ -135,6 +135,28 @@ security-weakening default flags (`--disable-web-security`,
 **stripped** so CORS and isolation are genuinely exercised. CI runs the same
 suite on every PR.
 
+## Implemented in this PR (and where each fix is proven)
+
+| Risk | Fix (WaveHunter integration layer, `src/agent/security/`) | Proof |
+| --- | --- | --- |
+| R1 redirect/credential hijack | `originTrust.ts` + `fetchGuard.ts`: guarded `window.fetch` — cross-origin requests are policy-checked, forced to `credentials: "omit"` + `redirect: "error"`, response-origin-verified and size-capped; every decision audited | `fetchGuard.test.ts` (unit), browser specs `redirect-security.spec.ts` (302 hijack fails closed, attacker origin receives zero requests; oversize artifact rejected) |
+| R2 unbounded consent | `consentLedger.ts`: explicit grants bound to origin + capability kind, `once` (consumed) / `session` (TTL) scopes, default-decline headless, revoke control, peer-identity change invalidation | `consentLedger.test.ts` (unit), browser spec `consent-flow.spec.ts` (decline stops the call, session grant avoids re-prompt, revocation re-arms, identity swap re-arms) |
+| R3 persisted link trust | `peerLinkPolicy.ts`: stored `nsdeploy-link-v1::*` links sanitized at boot against the policy; programmatic `setLink` replaced by pinned, policy-checked `setValidatedPeerLink` | `peerLinkPolicy.test.ts` (unit, adversarial stored values) |
+| R4 peer-attested provenance | `peerProvenance.ts`: origin-pinned JSON fetch with content-type/size/timeout checks, SHA-256 binding, eligibility report wrapped as `peer-attested` and surfaced in the UI | `peerProvenance.test.ts` (unit incl. adversarial artifacts), browser spec `cross-origin-peer.spec.ts` (attestation line rendered) |
+| R5 no real-browser proof | `playwright.config.ts` + `tests/browser/`: real Chromium (binary from npm, security-weakening flags stripped), four distinct origins (app :4173 / peer :4611 / router :4612 / attacker :4613), CI job `browser-tests` | 11 Playwright scenarios, executed locally and in CI; not skipped anywhere |
+
+Additional hardening shipped with the same changes:
+
+- The workbench clears the upstream compiled-peer cache before every consented
+  run, so the peer manifest (identity, policy, content) is re-verified each run
+  instead of being silently reused (found while writing the identity-swap test).
+- Every cross-origin fetch decision, consent decision, revocation and
+  stored-link removal is recorded in an in-session audit trail
+  (`audit.ts`) rendered in the workbench.
+- Peer URLs are pinned: HTTPS (loopback http only for reproducible tests), no
+  userinfo/query/fragment, and the last path segment must be the exact network
+  name the caller intends to run.
+
 ## Considered and deliberately deferred
 
 - **Content-Security-Policy header/meta.** A strict `connect-src` allowlist is

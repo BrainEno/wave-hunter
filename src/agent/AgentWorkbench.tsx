@@ -107,7 +107,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       );
     };
     const unsubscribe = subscribeAudit((entry) => {
-      setAudit((previous) => [entry, ...previous].slice(0, 12));
+      setAudit((previous) => [entry, ...previous].slice(0, 40));
       if (entry.kind === 'grant' || entry.kind === 'revoke' || entry.kind === 'identity-change') {
         refreshGrants();
       }
@@ -247,6 +247,10 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
     }
     try {
       runtime.engine.resetHistory();
+      // Re-verify the peer on every consented run: drop the upstream compiled
+      // session cache so the manifest (identity, policy) is re-fetched under
+      // the active consent grant instead of silently reused.
+      runtime.engine.registry?.cache.clear();
       // Pinned, policy-checked link target (never a raw setLink of arbitrary text).
       setValidatedPeerLink(topNetwork, PEER_NETWORK_NAME, target.href, security.policy);
       const result = await runtime.engine.runTurn(PEER_REQUEST);
@@ -257,7 +261,8 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
           (event) =>
             event['kind'] === 'remote_call' &&
             event['phase'] === 'end' &&
-            event['peerOrigin'] === target.origin &&
+            // Upstream trace events record peerOrigin as host (no scheme).
+            event['peerOrigin'] === target.host &&
             event['status'] === 'ok',
         );
       if (!peerCallSucceeded) {

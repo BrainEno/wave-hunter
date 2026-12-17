@@ -88,6 +88,30 @@ function traceEventDetail(event: unknown): TraceEventLike | undefined {
   return event['detail'] as TraceEventLike;
 }
 
+/**
+ * Upstream consent info carries `peerOrigin` as a bare host (no scheme). The
+ * trust policy and consent ledger key on full origins, so translate: explicit
+ * origins pass through, hosts are resolved against the origins the engine
+ * already validated for this link. Unknown hosts stay host-keyed (which the
+ * fetch guard will refuse — fail closed).
+ */
+export function resolveRuntimePeerOrigin(rawOrigin: string, runtime: NsdeployRuntime): string {
+  const trimmed = rawOrigin.trim();
+  if (trimmed === '') return trimmed;
+  if (/^[a-z][a-z\d+.-]*:\/\//i.test(trimmed)) return normalizeOrigin(trimmed);
+  const allowed = runtime.engine.runtimeAllowedPeers;
+  if (allowed !== undefined) {
+    for (const candidate of allowed) {
+      try {
+        if (new URL(candidate).host === trimmed) return candidate;
+      } catch {
+        /* skip malformed candidates */
+      }
+    }
+  }
+  return trimmed;
+}
+
 export function hardenRuntime(options: HardenedRuntimeOptions): HardenedRuntime {
   const { runtime } = options;
   const appOrigin = window.location.origin;
@@ -142,13 +166,17 @@ export function hardenRuntime(options: HardenedRuntimeOptions): HardenedRuntime 
     ...(options.sessionTtlMs !== undefined ? { sessionTtlMs: options.sessionTtlMs } : {}),
   });
   runtime.engine.onConsent = async (info) => {
-    const decision = await ledger.decide(info);
+    // Upstream reports the peer as a bare host; normalize to a full origin so
+    // the ledger, the policy and the audit log all use the same identity.
+    const peerOrigin = resolveRuntimePeerOrigin(info.peerOrigin, runtime);
+    const normalizedInfo = { ...info, peerOrigin };
+    const decision = await ledger.decide(normalizedInfo);
     if (decision === 'allow') {
       // The consented origin becomes fetchable for the lifetime of the active
       // grant only; revoking the grant re-blocks it at the fetch boundary.
-      policy.grantPeer(info.peerOrigin);
+      policy.grantPeer(peerOrigin);
     } else {
-      policy.revokePeer(info.peerOrigin);
+      policy.revokePeer(peerOrigin);
     }
     return decision;
   };
@@ -157,8 +185,19 @@ export function hardenRuntime(options: HardenedRuntimeOptions): HardenedRuntime 
     const detail = traceEventDetail(event);
     if (detail === undefined) return;
     if (detail.kind !== 'remote_fetch' || detail.phase !== 'end') return;
-    const peerOrigin = typeof detail.peerOrigin === 'string' ? detail.peerOrigin : '';
-    if (peerOrigin === '') return;
+    // Upstream trace events record peerOrigin as a bare host (no scheme);
+    // resolve it to the consented origin that was actually granted so the
+    // identity binding (and its revocations) use the ledger's keys.
+    const host = typeof detail.peerOrigin === 'string' ? detail.peerOrigin : '';
+    if (host === '') return;
+    const peerOrigin = policy.consentedPeerList().find((candidate) => {
+      try {
+        return new URL(candidate).host === host;
+      } catch {
+        return false;
+      }
+    });
+    if (peerOrigin === undefined) return;
     ledger.bindPeerIdentity(peerOrigin, {
       ...(typeof detail.brand === 'string' && detail.brand !== '' ? { brand: detail.brand } : {}),
       ...(typeof detail.network === 'string' && detail.network !== ''

@@ -38,4 +38,14 @@ export default tseslint.config(
       },
     },
   },
+  {
+    // Browser-test infrastructure: Node scripts that start the cross-origin
+    // fixture servers used by the Playwright suite.
+    files: ['tests/**/*.mjs', 'tests/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
 );

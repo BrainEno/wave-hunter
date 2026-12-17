@@ -40,6 +40,8 @@ export function isSecureEnoughOrigin(url: URL): boolean {
 export interface PeerTarget {
   /** Normalized origin (`scheme://host:port`). */
   readonly origin: string;
+  /** Host with optional port (`host:port`), as upstream trace events record it. */
+  readonly host: string;
   /** Fully resolved, validated URL of the network (no query/fragment). */
   readonly href: string;
   /** The exact last path segment — the network name to run. */
@@ -109,7 +111,7 @@ export function parsePeerNetworkUrl(
     });
     return undefined;
   }
-  return { origin: url.origin, href: url.href, networkName: lastSegment };
+  return { origin: url.origin, host: url.host, href: url.href, networkName: lastSegment };
 }
 
 /** One classification decision. `allowed === false` always carries a reason. */

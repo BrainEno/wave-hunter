@@ -52,3 +52,39 @@ jobs:
           name: dist
           path: dist
           retention-days: 7
+
+  browser-tests:
+    name: Playwright Chromium (cross-origin interop)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm
+        run: corepack enable pnpm && corepack prepare pnpm@9.15.0 --activate
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # The Chromium binary ships inside the @sparticuz/chromium npm package
+      # (no browser-download CDN dependency). The launcher strips the package's
+      # security-weakening default flags and injects its bundled NSS/NSPR
+      # libraries, so no apt packages are needed.
+      - name: Production build (app under test)
+        run: pnpm build
+
+      - name: Real-browser cross-origin tests
+        run: pnpm test:browser
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
