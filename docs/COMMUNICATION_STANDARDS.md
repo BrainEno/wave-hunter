@@ -96,6 +96,10 @@ For simple status comments, state the current status, evidence, blocker (if any)
 - **Next step:** <specific action>
 ```
 
+## Automation boundary
+
+The pull request workflow validates the title convention, branch naming, and required body sections. It does not reliably determine the natural language of every sentence. English-only compliance is therefore enforced through this policy, templates, agent instructions, and maintainer review rather than a brittle language-detection check.
+
 ## Accuracy requirements
 
 Never claim that code is tested, secure, complete, deployed, or production-ready without evidence. Label mocks, assumptions, and incomplete integrations explicitly.
