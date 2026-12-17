@@ -1,19 +1,21 @@
-# ADR-0002: Source Provenance Is Required for Opportunity Claims
+# ADR-0002: Require Field-Level Evidence for Publisher Rules
 
 - **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context
 
-Submission deadlines, fees, rights, and eligibility rules change. Incorrect or stale listings can cause real harm to writers.
+Submission windows, fees, rights, AI-use policies, and eligibility rules change. Incorrect or stale information can cause writers to miss opportunities or violate publisher rules.
 
 ## Decision
 
-Every actionable opportunity must carry an official source URL, verification timestamp, and field-level evidence where practical. Unknown values remain unknown. Conflicts and stale records must be visible.
+Every material rule must carry an official source URL, a short supporting excerpt, and a verification timestamp. Evidence is tracked at field/rule level where possible. Missing, stale, ambiguous, or conflicting evidence produces unknown rather than a guessed value.
+
+Qualification is a deterministic pass/fail/unknown check, not an editorial-fit score or acceptance prediction.
 
 ## Consequences
 
-- Opportunity ingestion must preserve provenance.
-- Matching must distinguish verified constraints from missing data.
-- The product may initially have fewer listings than large directories.
-- Data quality and freshness take priority over raw catalog size.
+- Prefer official publisher pages over third-party directories.
+- Keep verified real records separate from fictional demo data.
+- Fewer reliable records are better than a large unverified catalog.
+- Do not scrape or import competitor datasets.
