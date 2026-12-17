@@ -1,0 +1,39 @@
+name: Feature Request
+description: Propose a focused product or engineering capability.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What user or system problem should this solve?
+      placeholder: Describe the problem with concrete context.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the smallest useful solution.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: List observable, testable outcomes.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope Boundaries
+      description: State what is explicitly out of scope.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and Conflict Risk
+      description: Mention related Issues, shared files, or active work.
