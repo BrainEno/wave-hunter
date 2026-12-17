@@ -16,6 +16,8 @@ Do not mix languages in repository artifacts. If the user gives instructions in 
 
 ## 2. Before changing code
 
+The maintainer's initial repository bootstrap may establish the first baseline directly on `main`. This is a one-time setup exception; all subsequent implementation and documentation changes must use an Issue, an isolated agent branch, and a Pull Request.
+
 1. Read this file and the relevant documents under `docs/`.
 2. Inspect the current default branch and open Issues/PRs.
 3. Find an existing Issue for the task. If none exists, ask the maintainer to create one or create one only when the agent has permission and the scope is unambiguous.
