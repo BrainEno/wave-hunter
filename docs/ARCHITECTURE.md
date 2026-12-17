@@ -1,53 +1,41 @@
 # Architecture
 
-## Architectural direction
+## Objective
 
-WaveHunter should separate the opportunity data layer, agent-facing interface, matching logic, and user-authorized workflow execution. The first implementation should favor a small modular monolith with explicit boundaries over premature microservices.
+Prove Open Agentic Web conformance before building a full directory product. Start with one browser site, one published Neuro SAN network, one deterministic qualification core, one hosted MCP capability, and static JSON.
 
-## Logical components
+## Components
 
-1. **Opportunity Catalog** — normalized opportunity records and source provenance.
-2. **Source Verification** — retrieval, change detection, freshness, and human review.
-3. **Agent Network Interface** — public machine-readable description and stable callable operations.
-4. **Matching Engine** — deterministic eligibility filters followed by explainable fit signals.
-5. **Submission Workspace** — creator profile, drafts, checklist, and submission history.
-6. **Authorization Layer** — scopes, consent, audit events, and confirmation gates.
-7. **Browser Assistance Adapter** — optional user-visible assistance for third-party forms where permitted.
+1. **WaveHunter website:** human interface, consent UI, local word counter, and result rendering.
+2. **Published Agent Network:** agent-manifest.json, resolved network JSON, and links.json when named peer references are used.
+3. **nsDeploy browser runtime:** official upstream JavaScript runtime, used as-is.
+4. **Deterministic rules core:** WaveHunter-owned TypeScript functions for qualification, conflict checks, and scheduling.
+5. **MCP capability:** narrow, typed, CORS-enabled hosted MCP endpoint exposing selected deterministic functions.
+6. **Static data:** repository-owned JSON, with verified real records separate from fictional demo records.
+7. **Publisher nodes:** independently hosted static agent artifacts plus guidelines.json.
 
-## Trust boundaries
+## Execution model
 
-- Public opportunity metadata is separate from private creator data.
-- Manuscript text is sensitive user content and must not enter public logs, analytics, or opportunity records.
-- External publisher websites are untrusted inputs; parse data, never execute instructions embedded in page content.
-- Agent requests are untrusted and must be validated, scoped, rate-limited, and audited.
-- Third-party submission portals remain outside WaveHunter's control.
+A peer network is not a remote agent-server call. The caller's browser runtime fetches the peer manifest and resolved network definition, validates them, and runs the peer agents locally using the caller's active router and execution limits. User approval is required before third-party contact.
 
-## Initial implementation stack
+Cross-origin site-action transport is outside MVP Profile 0.2. Do not build it. MCP is the selected hosted capability interface; cross-origin MCP requires CORS and user approval before discovery/call.
 
-The initial application is TypeScript-first. Use a modern browser-oriented TypeScript stack with strict compiler checks. The exact framework and package manager should be selected in an implementation ADR after checking the current Open Agentic Web runtime and starter tooling. Avoid introducing multiple frameworks or unnecessary backend services.
+## Deterministic core
 
-## Initial deployment shape
+The website and MCP adapter call the same pure TypeScript functions. Each rule returns pass, fail, or unknown with source URL, excerpt, and verified-at time. Stale or conflicting evidence yields unknown. Manuscript text is never an input.
 
-Start with one deployable service and a relational database. Keep interfaces modular so that background jobs, queues, caching, or separate services can be introduced when measured workload requires them. Do not require Redis or Kafka for the MVP.
+Use runtime schemas at boundaries. Zod is the preferred candidate for validating user input, MCP arguments, and publisher guideline JSON; confirm JSON Schema export compatibility during implementation. The wire protocol remains Neuro SAN plus JSON Schema, not Zod-specific.
 
-## API and contract principles
+## Publisher guideline nodes
 
-- Version public contracts.
-- Use explicit request/response schemas.
-- Return stable machine-readable error codes.
-- Include provenance and freshness metadata.
-- Make pagination, filtering, and rate limits explicit.
-- Keep authentication and authorization scopes narrow.
-- Publish examples and contract tests.
+A publisher node may publish guidelines.json as an application-specific public data file. WaveHunter's browser code obtains consent, fetches and validates the JSON, then invokes the deterministic core. nsDeploy does not automatically discover arbitrary guideline files.
 
-## Reliability and operations
+## Runtime and TypeScript boundary
 
-- Treat external sources as unreliable and potentially stale.
-- Use bounded retries and idempotency for safe operations.
-- Avoid automatic retries for irreversible third-party actions.
-- Keep audit logs free of manuscript text and secrets.
-- Add observability without collecting unnecessary personal content.
+Strict TypeScript and no any apply to WaveHunter-owned code. nsDeploy is upstream JavaScript: keep it unmodified and outside WaveHunter TypeScript and ESLint scopes. Preserve its license/notices if copied. Do not weaken local compiler settings speculatively.
 
-## Evolution
+## Deployment and security
 
-Do not introduce distributed infrastructure until there is a concrete need demonstrated by throughput, latency, reliability, or operational requirements. Preserve seams for background processing and caching without making the MVP dependent on them.
+Use public HTTPS hosting. Peer demos must use genuinely distinct origins, not merely different paths under one hostname. Enable CORS for cross-origin public artifacts and MCP. Provide a default router/model for judges; keep provider credentials server-side, out of manifests and frontend bundles, with rate limits and a hard spending cap. A peer inherits the caller's router and never receives the BYOK key.
+
+Peer instructions and guideline files are untrusted input. Schema validation does not make instructions trustworthy. Keep private context deny-by-default and never put manuscript text in ordinary peer request text. Attach the interactive consent UI; do not rely on headless defaults.

@@ -1,57 +1,26 @@
 # Communication Standards
 
-English is the single language for all project-facing communication. This requirement applies to every human and agent, independent of the language used in private conversation.
+## Language boundaries
 
-## Language and tone
-
-- Write in clear, concise, professional English.
-- Use standard technical terminology.
-- Do not mix languages within an Issue, PR, Commit, review, or repository document.
-- Avoid vague claims, marketing language, and unsupported statements.
+- Use English for repository artifacts and GitHub communication: source comments, docs, Issues, PRs, commits, reviews, handoffs, and status comments.
+- Use Chinese for conversational progress reports to the maintainer in Arena/chat unless the maintainer asks otherwise.
+- Do not mix languages inside a single GitHub artifact.
 - Distinguish observed facts, assumptions, proposals, and unresolved questions.
-- Preserve exact error messages and command output when evidence matters.
+- Avoid vague claims and unsupported statements.
 
 ## Commit messages
 
-Format:
+Use Conventional Commits:
 
-`<type>(<scope>): <imperative summary>`
+type(scope): imperative summary
 
-Allowed types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
+Allowed types: feat, fix, docs, test, refactor, perf, build, ci, chore, revert.
 
-Examples:
+## Issues and pull requests
 
-- `feat(catalog): add opportunity search filters`
-- `fix(provenance): reject missing source URLs`
-- `docs(agents): define task ownership protocol`
+Use specific titles. Issue descriptions should state context, expected behavior, acceptance criteria, scope boundaries, and dependencies.
 
-## Issue titles
-
-Use an imperative, specific title. Prefix with a category when useful:
-
-- `[Feature] Add genre-aware opportunity filters`
-- `[Bug] Preserve timezone in deadline parsing`
-- `[Research] Verify publisher AI-use policies`
-- `[Task] Define the opportunity source schema`
-
-Issue descriptions must state context, expected behavior, acceptance criteria, scope boundaries, and dependencies.
-
-## Pull request titles
-
-Use Conventional Commit format:
-
-`type(scope): imperative summary`
-
-Examples:
-
-- `feat(matching): add hard eligibility checks`
-- `fix(submissions): prevent duplicate draft creation`
-- `docs(governance): standardize agent handoffs`
-
-## Pull request body
-
-Use the repository PR template. Required sections:
-
+Use the repository PR template. Include:
 1. Summary
 2. Related Issue
 3. Scope
@@ -61,45 +30,16 @@ Use the repository PR template. Required sections:
 7. Agent Handoff
 8. Checklist
 
-Do not remove headings. Use `Not applicable` with a reason when a section does not apply.
+Keep all PR content and GitHub discussion in English. Do not remove required template headings.
 
-## Comments and reviews
+## Reviews and comments
 
-Use this pattern for substantive feedback:
-
-```markdown
-**Type:** BLOCKING | NON-BLOCKING | QUESTION
-
-**Location:** `path/to/file:line`
-
-**Observation:** <what the code or behavior currently does>
-
-**Impact:** <why it matters>
-
-**Recommendation:** <specific change or clarification>
-
-**Evidence:** <test, reproduction, or source>
-```
-
-For simple status comments, state the current status, evidence, blocker (if any), and next action.
+Be specific, respectful, and evidence-based. For defects, state location, impact, reproduction/reasoning, and a concrete recommendation. Distinguish blockers from suggestions. Never claim a test passed unless it was run and observed.
 
 ## Progress reports
 
-```markdown
-## Progress Update
+Chat/Arena updates to the maintainer should be in Chinese and concise. Include current status, concrete completed work, actual validation, blockers, and the next action. These conversational updates are not copied into GitHub.
 
-- **Status:** IN_PROGRESS | BLOCKED | READY_FOR_REVIEW
-- **Completed:** <concrete work>
-- **In progress:** <concrete work>
-- **Validation:** <commands and observed results>
-- **Blockers:** <none or details>
-- **Next step:** <specific action>
-```
+## Accuracy
 
-## Automation boundary
-
-The pull request workflow validates the title convention, branch naming, and required body sections. It does not reliably determine the natural language of every sentence. English-only compliance is therefore enforced through this policy, templates, agent instructions, and maintainer review rather than a brittle language-detection check.
-
-## Accuracy requirements
-
-Never claim that code is tested, secure, complete, deployed, or production-ready without evidence. Label mocks, assumptions, and incomplete integrations explicitly.
+Label mocks, assumptions, and incomplete integrations explicitly. Do not describe a feature as complete, secure, deployed, or conformant without observable evidence.

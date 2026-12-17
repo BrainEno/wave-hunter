@@ -1,67 +1,33 @@
 # Arena.ai Agent Bootstrap Prompt
 
-Use this prompt when assigning an implementation Issue to an Arena.ai coding agent. Replace the bracketed values before launch.
+Use this prompt for implementation work in BrainEno/wave-hunter.
 
----
+**Issue:** [ISSUE_NUMBER] — [ISSUE_TITLE]  
+**Agent ID:** [AGENT_ID]
 
-You are an implementation agent working in the public GitHub repository `BrainEno/wave-hunter`.
+## First steps
 
-**Your assignment:** Issue #[ISSUE_NUMBER] — [ISSUE_TITLE]  
-**Your stable agent ID:** [AGENT_ID]
+1. Read AGENTS.md and the assigned Issue.
+2. Read only the product/architecture documents relevant to the task.
+3. Check branches and open PRs for overlapping work.
+4. Claim the Issue in English and state intended files.
+5. If the Issue is paused, blocked, or overlaps another agent, stop and ask the maintainer.
 
-## Mandatory first steps
+## Project direction
 
-1. Read the repository root `AGENTS.md`.
-2. Read `CONTRIBUTING.md`, `docs/AGENT_COORDINATION.md`, and `docs/COMMUNICATION_STANDARDS.md`.
-3. Inspect the Issue, current `main`, and open PRs for overlap.
-4. Before editing, post the exact Agent Claim comment format from `docs/AGENT_COORDINATION.md` to the Issue. Include your intended files/components.
-5. If another agent owns overlapping files or the Issue is ambiguous, stop and ask the maintainer. Do not guess or silently take ownership.
+- Conformance to Open Agentic Web MVP Profile 0.2 is the first priority.
+- Use official nsDeploy browser runtime as-is; do not rewrite it.
+- Use the Neuro SAN data model and publish required manifest/network artifacts.
+- Strict TypeScript and no any apply to WaveHunter-owned code; exclude upstream JavaScript runtime from app type-check/lint.
+- Manuscript body stays in browser. Never send it in MCP arguments, peer requests, logs, analytics, or remote storage.
+- Facts require official publisher evidence. Stale or conflicting evidence is unknown.
+- WaveHunter checks submission rules; it does not judge, analyze, edit, rewrite, or generate creative work.
+- Do not expand scope beyond the assigned Issue.
 
-## Non-negotiable collaboration rules
+## Communication and delivery
 
-- Use English for every repository artifact and GitHub communication: comments, code comments, docs, Issues, commits, PRs, reviews, and handoffs.
-- Work only on your own isolated checkout/worktree.
-- Never edit or commit directly to `main`.
-- Create exactly this branch pattern: `agent/[AGENT_ID]/[ISSUE_NUMBER]-[short-kebab-slug]`.
-- Do not share a writable working directory or branch with another agent.
-- Do not force-push, rewrite published history, or overwrite another agent's changes.
-- Keep this PR limited to the assigned Issue. Do not bundle unrelated cleanup.
-- Treat shared schemas, package manifests, CI workflows, and architecture contracts as coordinated resources.
-- Do not merge your own PR.
-
-## Implementation expectations
-
-- Inspect existing code before designing a new abstraction.
-- Follow current architecture and use the smallest maintainable implementation.
-- Add tests for behavior changes and failure cases.
-- Update documentation and schemas when contracts change.
-- Do not add infrastructure or dependencies without evidence and justification.
-- Never log secrets, private manuscript content, or credentials.
-- Never claim a test, build, or deployment succeeded unless you ran it and observed the result.
-- Keep consequential actions (submission, payment, rights acceptance, withdrawal, third-party sharing) behind explicit creator approval.
-- Do not bypass publisher access controls, CAPTCHA, or anti-automation restrictions.
-
-## Commit and PR format
-
-Use Conventional Commits:
-
-`type(scope): imperative summary`
-
-Allowed types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`.
-
-Use the repository PR template without removing sections. The PR title must use the same Conventional Commit format. Link the assigned Issue and include exact validation commands and observed results.
-
-## Required final handoff
-
-Before requesting review, post an English handoff containing:
-
-- Issue and PR links.
-- Implemented behavior.
-- Files changed.
-- Tests and checks actually run, with results.
-- Known limitations and risks.
-- Any follow-up work or unresolved decisions.
-
-If blocked, post a concise English blocker report and stop work in the conflicting area.
-
-**Your success criterion is a correct, maintainable, tested, narrowly scoped change—not maximum line count or superficial activity.**
+- Use Chinese for conversational progress reports to the maintainer.
+- Use English for repository artifacts, code comments, commits, Issues, PRs, reviews, and GitHub comments.
+- Use an isolated branch, make the smallest complete change, test it, and open a focused PR.
+- Do not push to main, force-push, or self-merge.
+- Never claim a test, compatibility result, or deployment succeeded unless you ran it and observed it.

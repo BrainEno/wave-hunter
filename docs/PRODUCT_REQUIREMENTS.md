@@ -2,72 +2,46 @@
 
 ## Release objective
 
-Deliver a small but real agent-callable literary opportunity service with trustworthy data and a complete, human-approved preparation workflow.
+Deliver a publicly accessible, minimum-conforming Open Agentic Web site first, then add a small evidence-backed rules checker and scheduler for English-language fiction and poetry.
 
-## MVP capabilities
+## Stage 1 — Conforming Agentic Web skeleton
 
-### Opportunity discovery
+- Public HTTPS site that works in a current browser.
+- Publish agent-manifest.json and resolved network JSON following the Neuro SAN Agent Network data model.
+- Publish links.json when named peer links are used.
+- Use the official nsDeploy browser runtime as-is.
+- Include at least two agents, an internal-agent call, and one grounded MCP capability or registered local site action.
+- Run with a site-provided default router/model so judges need no key. BYOK is optional; if offered, demonstrate it.
+- After user approval, load an exact named network from a second origin and run it in the caller's browser.
+- Demonstrate router/key isolation, private-context filtering, and visible fail-closed errors.
 
-- Search and filter opportunities by genre, language, country/region, open status, deadline, word count, fee, and submission type.
-- Return the official source URL and the last-verified timestamp for every actionable record.
-- Distinguish open, closed, paused, and unknown status.
-- Make stale or incomplete data visible.
+## Stage 2 — Deterministic eligibility and conflict checks
 
-### Manuscript profile
+Users provide only required metadata such as genre, language, word count, and publication status. Word count is computed locally; manuscript text is never sent.
 
-- Accept user-supplied metadata such as genre, word count, language, themes, and content notes.
-- Treat manuscript text as private data.
-- Do not retain full manuscript text longer than needed for the requested operation unless the user explicitly opts in.
-- Never use private work for training or public indexing by default.
+Each constraint returns:
+- **pass** — current official evidence establishes compliance.
+- **fail** — current official evidence establishes a violation.
+- **unknown** — evidence is missing, stale, ambiguous, or conflicting.
 
-### Matching
+Each material result includes official source URL, short excerpt, verification timestamp, and concise reason. The UI renders facts from structured results, not model-authored prose.
 
-- Apply hard eligibility checks before editorial-fit reasoning.
-- Explain each match with evidence and uncertainty.
-- Never invent editorial preferences or acceptance odds.
-- Clearly separate eligibility from subjective fit.
+## Stage 3 — Submission scheduler
 
-### Submission preparation
+Use simultaneous-submission policies, open windows, fees/budget, and response times only when supported by evidence. Unknown simultaneous-submission policy may trigger a conservative scheduling assumption, visibly labeled as an assumption. Unknown response times remain unknown.
 
-- Prepare cover letters, bios, synopses, and checklists from user-approved facts.
-- Respect each market's AI policy.
-- Keep generated material editable and attributable to the writer.
-- Do not represent AI-generated text as human-authored without the writer's direction.
+## Stage 4 — Publisher nodes and interface polish
 
-### Submission assistance and tracking
+Generate static publisher artifacts from structured guideline records. A node may publish standard manifest/network files and an application-specific CORS-enabled guidelines.json. WaveHunter fetches guidelines.json in its own browser code after consent, validates it, and runs deterministic checks. This is separate from the peer-network loader.
 
-- Support manual and browser-assisted workflows where permitted.
-- Pause before final submission, payment, rights agreement, or withdrawal.
-- Record submission status and dates only with user authorization.
-- Provide export and deletion controls for personal records.
+Use two or three clearly fictional publishers on distinct origins. Polish the UI only after the protocol and evidence workflow work end to end.
 
-## Data quality requirements
+## Data and privacy
 
-Every opportunity should include, where available:
+Real records, if included, must be manually verified against official publisher pages and stored separately from fictional demo records. The initial data target is 20–30 records, but volume must not delay conformance.
 
-- Canonical opportunity ID and publisher identity.
-- Official guidelines URL and source evidence.
-- Last checked timestamp and verification method.
-- Status and deadline (including timezone or an explicit unknown).
-- Accepted genres, languages, and formats.
-- Word/line limits and simultaneous-submission rules.
-- Fees, payment details, rights terms, and withdrawal rules.
-- AI-use policy and policy source.
-- Confidence/completeness indicators.
+Never send manuscript text in MCP arguments, peer requests, prompts, logs, analytics, or remote storage. Send only minimum user-approved metadata. Keep provider keys server-side for default inference and cap spending.
 
-Unknown values must remain unknown. Do not infer a deadline, fee, rights grant, or AI policy from an unrelated page.
+## Non-goals
 
-## Acceptance criteria for an MVP opportunity
-
-- A user can retrieve it through the public documented interface.
-- The response contains a canonical source URL and verification timestamp.
-- Eligibility constraints are machine-readable where possible.
-- Unknown or stale fields are visibly represented.
-- A human can open the official source and verify the record.
-
-## Out of scope
-
-- Guaranteed acceptance or editorial endorsement.
-- Automated payment or rights acceptance.
-- Circumventing anti-bot protections, CAPTCHAs, login controls, or terms of service.
-- Broad expansion into grants, residencies, visual arts, or film festivals before the literary workflow is validated.
+No accounts, Career Memory, manuscript upload, deep analysis, rewriting, cover-letter generation, form filling, automatic submission, payment, rights acceptance, withdrawal, persistent tracking, database, queue, Redis, Kafka, or microservices.

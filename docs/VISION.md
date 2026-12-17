@@ -2,39 +2,33 @@
 
 ## Mission
 
-Help independent creators spend less time navigating fragmented submission systems and more time making work, by giving their personal agents a trustworthy, interoperable way to discover and prepare opportunities.
+Help independent writers understand where and when they can submit their work by turning official literary submission rules into clear, evidence-backed, machine-readable constraints.
 
 ## Product thesis
 
-A useful opportunity network is more than a searchable list. It should expose structured, current, evidence-backed information through interfaces that independent agents can call, while preserving the creator's privacy and authority.
+WaveHunter reads submission rules; it does not judge the writing. It checks concrete requirements such as genre, language, word count, open windows, fees, simultaneous submissions, publication status, and stated AI-use policies. Each result is explained with the publisher's official source, a short excerpt, and a verification timestamp.
+
+WaveHunter is also a portable Agent Network. A writer's agent can discover and use its capabilities, while publishers may eventually publish their own static guideline nodes.
 
 ## Primary users
 
-- Emerging and established writers submitting fiction and poetry.
-- Independent creators who maintain their own personal AI agents.
-- Editors and opportunity providers who want accurate, structured discovery information.
+- Independent writers submitting English-language fiction and poetry.
+- Writers who use a personal AI agent for research and administrative tasks.
+- Publishers who want accurate, structured submission guidelines.
 
-## Initial audience and scope
+## Initial scope
 
-The first release targets English-language fiction and poetry submissions to literary magazines, independent publishers, and writing contests. Other creative disciplines are explicitly future scope.
+English-language fiction and poetry; literary magazines, independent publishers, and writing contests; rule discovery, eligibility/conflict checks, submission scheduling, and public Agent Network interoperability.
 
 ## Product values
 
-1. **Creator agency:** the creator owns the work and makes consequential decisions.
-2. **Evidence over confidence:** show sources, dates, uncertainty, and missing information.
-3. **Interoperability:** expose stable, documented interfaces instead of requiring one proprietary assistant.
-4. **Privacy by default:** manuscripts and personal histories are private by default.
-5. **Editorial respect:** accurately represent guidelines and AI-use policies.
-6. **Portable history:** users can export their profiles, work metadata, and submission records.
+1. Respect the work: do not evaluate literary merit, infer style/themes, edit, rewrite, or generate creative work.
+2. Evidence over confidence: every material rule is traceable to an official source.
+3. Unknown is valid: missing, stale, and conflicting information must not be guessed.
+4. Writer sovereignty: the writer controls manuscript content, metadata sharing, and consequential actions.
+5. Interoperability: publish standard Neuro SAN network artifacts and use a compatible browser runtime.
+6. Practical scope: prove the smallest complete workflow before adding long-term features.
 
-## What success looks like
+## Challenge non-goals
 
-A writer's independent agent can request current opportunities, filter by hard constraints, explain why a market may fit, prepare a submission package, and assist with an allowed form workflow. The writer can inspect the evidence and remains in control of submission, payment, and rights decisions.
-
-## Non-goals for the first release
-
-- Replacing Submittable or publisher-owned submission portals.
-- Claiming comprehensive coverage of every literary market.
-- Predicting acceptance probability without validated outcome data.
-- Training on unpublished manuscripts by default.
-- Automatically bypassing publisher workflow restrictions.
+No acceptance prediction, manuscript upload or deep analysis, rewriting, cover-letter generation, accounts, Career Memory, cross-device submission history, form filling, automatic submission, payment, rights acceptance, withdrawal, database, queues, Redis, Kafka, or microservices. Do not compete on directory size or scrape competitor datasets.
