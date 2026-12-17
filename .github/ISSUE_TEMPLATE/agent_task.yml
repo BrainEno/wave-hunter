@@ -1,0 +1,43 @@
+name: Agent Task
+description: A scoped task intended for an AI or human contributor.
+title: "[Task] "
+labels: ["agent-task"]
+body:
+  - type: textarea
+    id: objective
+    attributes:
+      label: Objective
+      description: State the single outcome this task should deliver.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance Criteria
+      description: List verifiable completion conditions.
+      placeholder: |
+        - [ ] ...
+    validations:
+      required: true
+  - type: textarea
+    id: allowed_files
+    attributes:
+      label: Expected Files or Components
+      description: List the files/components this task owns. Call out shared files explicitly.
+    validations:
+      required: true
+  - type: textarea
+    id: excluded
+    attributes:
+      label: Out of Scope
+      description: List adjacent work that must not be included.
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies and Conflicts
+      description: List dependent Issues/PRs and known overlapping work.
+  - type: input
+    id: suggested_agent
+    attributes:
+      label: Suggested Agent ID
+      description: Optional stable identifier, e.g. arena-agent-a.
