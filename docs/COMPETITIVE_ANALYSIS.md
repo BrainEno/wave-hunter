@@ -1,26 +1,27 @@
 # Competitive Landscape
 
-This is an initial positioning note, not a completed feature-by-feature market audit. Product capabilities and pricing change; verify current official product information before making comparative claims.
+This is a positioning note, not a complete market audit.
 
 ## Adjacent products
 
-- **Chill Subs** — literary market discovery and writer-oriented submission tools; the closest direct product comparison.
+- **Chill Subs** — literary market discovery and writer-oriented submission tools.
 - **Duotrope** — market listings, submission tracking, and publishing statistics.
 - **The Submission Grinder** — community-supported market discovery and submission tracking.
 - **Submittable** — submission intake and workflow infrastructure used by publishers and organizations.
 
-## Positioning hypothesis
+These products have different audiences and feature sets. Do not claim WaveHunter is better because it has more listings or higher acceptance statistics. Do not scrape, copy, or republish competitor datasets.
 
-WaveHunter should not attempt to win initially through directory size or claim that existing services lack useful features. Its differentiation hypothesis is an open, agent-callable workflow that lets a creator's independent agent discover opportunities, reason over source-backed constraints, prepare materials, and assist with permitted actions under explicit user control.
+## Differentiation hypothesis
 
-## What must be validated
+WaveHunter focuses on a narrower, verifiable problem:
+- Convert official publisher rules into structured constraints.
+- Show pass/fail/unknown with the evidence behind each result.
+- Schedule submissions without violating known simultaneous-submission rules.
+- Let publishers publish portable agent and guideline nodes.
+- Let independent agents use the same capabilities through open standards.
 
-- Which competitor features already cover matching, AI assistance, and submission tracking.
-- Whether any competitors expose documented APIs or agent integrations.
-- How writers currently maintain submission histories across multiple platforms.
-- Whether publishers permit browser-assisted form completion.
-- Whether a small, verified catalog is valuable enough to earn repeat use.
+## What to validate
 
-## Competitive discipline
+Whether writers value evidence-backed eligibility checks and scheduling; whether publishers will publish machine-readable guideline nodes; whether a generator reduces maintenance cost; and whether independent caller sites can use the network/MCP interfaces.
 
-Use current evidence and cite official product documentation when updating this analysis. Avoid absolute claims such as "the first" or "the only" without a defensible market survey.
+Avoid "first", "only", or "more accurate than every directory" claims without a current, defensible survey.

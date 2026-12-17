@@ -1,51 +1,47 @@
 # Roadmap
 
-This roadmap is directional. Scope and dates should be updated through Issues as implementation evidence accumulates.
+Submission deadline: 2027-01-11 08:00 Pacific Time (2027-01-12 00:00 Taiwan Time). The public demo must remain free and accessible through judging, ending 2027-01-18 17:00 Pacific Time (2027-01-19 09:00 Taiwan Time).
 
-## Phase 0 — Foundation
+## Dec 23, 2026 — Conforming browser skeleton
 
-- [x] Establish product direction and initial scope.
-- [x] Define English-only repository communication.
-- [x] Define multi-agent ownership, branch, commit, and PR rules.
-- [x] Establish privacy and human-approval principles.
-- [ ] Select implementation stack and deployment target.
-- [ ] Select and document the applicable Agent Network specification version.
+- Deploy public HTTPS site.
+- Publish a two-agent Neuro SAN network, agent-manifest.json, and resolved network JSON.
+- Publish links.json when named peer links are used.
+- Use official nsDeploy browser runtime.
+- Run with the default router/model.
+- Demonstrate internal-agent call and one grounded MCP capability or local site action.
+- After consent, load an exact named network from a second origin.
+- Demonstrate router/key isolation, private-context filtering, and visible fail-closed errors.
 
-## Phase 1 — Contracts and data foundation
+**Exit gate:** repeatable browser demo proves the core Profile 0.2 interoperability checks. Do not polish a catalog UI yet.
 
-- [ ] Define canonical opportunity and source-evidence schemas.
-- [ ] Build a small curated set of manually verified literary opportunities.
-- [ ] Implement source freshness and status validation.
-- [ ] Add contract tests and data-quality checks.
+## Dec 31, 2026 — Evidence data, qualification, scheduler
 
-## Phase 2 — Agent-callable discovery
+- Curate 20–30 manually verified real opportunities from official publisher pages.
+- Keep real records separate from fictional demo data.
+- Implement schema validation and deterministic pass/fail/unknown qualification.
+- Implement scheduling for simultaneous-submission rules, open windows, fees/budget, and evidenced response times.
+- Missing, stale, or conflicting evidence yields unknown.
 
-- [ ] Implement opportunity search and detail operations.
-- [ ] Publish the machine-readable Agent Network description.
-- [ ] Add authentication, authorization scopes, rate limits, and error contracts.
-- [ ] Demonstrate calls from an independent agent.
+**Exit gate:** complete eligibility check with evidence for every material result.
 
-## Phase 3 — Matching and preparation
+## Jan 6, 2027 — Publisher-node generator and polish
 
-- [ ] Implement hard eligibility filtering.
-- [ ] Add explainable editorial-fit reports.
-- [ ] Prepare editable cover letters, bios, and checklists.
-- [ ] Add privacy controls and creator data export.
+- Generate static publisher artifacts from structured guideline records.
+- Validate manifest, network JSON, links.json where used, and guidelines.json.
+- Deploy two or three fictional publisher nodes on distinct origins.
+- Complete the two-origin guidelines.json browser-fetch spike.
+- Polish the UI without expanding scope.
 
-## Phase 4 — Submission assistance
+## Jan 10, 2027 — Demo and submission readiness
 
-- [ ] Add user-visible browser assistance where permitted.
-- [ ] Implement explicit confirmation gates.
-- [ ] Add submission tracking and audit events.
-- [ ] Test failure, stale-data, and duplicate-action paths.
-
-## Phase 5 — Public demo and validation
-
-- [ ] Deploy a public service and documentation.
-- [ ] Run interoperability and security reviews.
-- [ ] Validate the end-to-end workflow with synthetic or explicitly authorized content.
-- [ ] Publish a concise demo and known-limitations statement.
+- Freeze scope and stabilize deployment.
+- Record a public YouTube video shorter than two minutes with browser footage and the entrant explaining the project.
+- Use fictional publisher names and original/cleared assets.
+- Prepare English description and screenshots.
+- Verify public access, cost caps, browser compatibility, and judge instructions.
+- Submit before the official deadline.
 
 ## Scope guardrails
 
-Do not expand into grants, residencies, visual arts, or film opportunities until the literary submission workflow is reliable. Do not add Redis, Kafka, or microservices without measured requirements.
+No accounts, Career Memory, manuscript uploads, deep analysis, rewriting, form filling, automatic submission, payment, rights acceptance, database, queue, Redis, Kafka, or microservices. Add no process documents or gates unless they prevent a demonstrated risk.
