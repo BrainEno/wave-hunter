@@ -8,46 +8,24 @@
  */
 
 /** Supported kinds of submission call. */
-export type OpportunityType =
-  | 'magazine'
-  | 'publisher'
-  | 'contest'
-  | 'anthology'
-  | 'other';
+export type OpportunityType = 'magazine' | 'publisher' | 'contest' | 'anthology' | 'other';
 
 /** Lifecycle status of an opportunity. `unknown` is a first-class state. */
 export type OpportunityStatus = 'open' | 'closed' | 'paused' | 'unknown';
 
 /** Freshness of the record's verification, independent of its status. */
-export type VerificationStatus =
-  | 'verified'
-  | 'needs_review'
-  | 'stale'
-  | 'disputed';
+export type VerificationStatus = 'verified' | 'needs_review' | 'stale' | 'disputed';
 
 /** How a source was classified when evidence was collected. */
 export type SourceType =
-  | 'official_guidelines'
-  | 'official_faq'
-  | 'official_submission_page'
-  | 'secondary_reference';
+  'official_guidelines' | 'official_faq' | 'official_submission_page' | 'secondary_reference';
 
 /** Whether simultaneous (multiple-market) submissions are permitted. */
-export type SimultaneousSubmissionPolicy =
-  | 'allowed'
-  | 'disallowed'
-  | 'conditional'
-  | 'unknown';
+export type SimultaneousSubmissionPolicy = 'allowed' | 'disallowed' | 'conditional' | 'unknown';
 
 /** Normalized literary genre identifier. */
 export type Genre =
-  | 'fiction'
-  | 'poetry'
-  | 'nonfiction'
-  | 'translation'
-  | 'flash'
-  | 'speculative'
-  | 'literary';
+  'fiction' | 'poetry' | 'nonfiction' | 'translation' | 'flash' | 'speculative' | 'literary';
 
 /** A field that is either a known value or explicitly unknown. */
 export type Known<T> = { readonly kind: 'known'; readonly value: T };

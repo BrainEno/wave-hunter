@@ -97,13 +97,12 @@ export function App(): React.ReactElement {
       <header className="app__header">
         <h1>WaveHunter</h1>
         <p className="app__tagline">
-          Discover literary submission opportunities — source-grounded, with verification timestamps.
+          Discover literary submission opportunities — source-grounded, with verification
+          timestamps.
         </p>
       </header>
 
-      {catalogState.kind === 'ready' && (
-        <DemoBanner note={catalogState.catalog.provenance.note} />
-      )}
+      {catalogState.kind === 'ready' && <DemoBanner note={catalogState.catalog.provenance.note} />}
 
       {queryError !== null && (
         <div className="app__error" role="alert">

@@ -25,8 +25,7 @@ import { validateCatalog } from '../domain/validation';
 const DEMO_CATALOG_RAW: unknown = {
   provenance: {
     kind: 'synthetic_demo',
-    note:
-      'Synthetic demo data. All publishers, deadlines, fees, and policies are fictional and unverified. Not for real submission use.',
+    note: 'Synthetic demo data. All publishers, deadlines, fees, and policies are fictional and unverified. Not for real submission use.',
   },
   opportunities: [
     {
@@ -53,7 +52,8 @@ const DEMO_CATALOG_RAW: unknown = {
       },
       rightsSummary:
         'Demo summary: first-serial rights for the issue; rights revert to the author after publication. Fictional terms.',
-      officialSubmissionUrl: 'https://synthetic-demo.wave-hunter.invalid/marrow-point-review/submit',
+      officialSubmissionUrl:
+        'https://synthetic-demo.wave-hunter.invalid/marrow-point-review/submit',
       lastVerifiedAt: '2026-12-10T00:00:00Z',
       verificationStatus: 'verified',
       submissionRequirementsSummary:
@@ -239,8 +239,7 @@ const DEMO_CATALOG_RAW: unknown = {
         summary: 'AI assistance allowed for editing; submissions must be author-original.',
         sourceUrl: 'https://synthetic-demo.wave-hunter.invalid/kestrel-flash/guidelines',
       },
-      rightsSummary:
-        'Demo summary: one-time flash-fiction publication rights. Fictional terms.',
+      rightsSummary: 'Demo summary: one-time flash-fiction publication rights. Fictional terms.',
       officialSubmissionUrl: 'https://synthetic-demo.wave-hunter.invalid/kestrel-flash/submit',
       lastVerifiedAt: '2026-11-15T00:00:00Z',
       verificationStatus: 'stale',

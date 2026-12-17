@@ -66,7 +66,10 @@ describe('search_opportunities action', () => {
   });
 
   it('filters the catalog by genre and returns summaries', () => {
-    const result = action.handler({ search: '', genre: 'fiction', status: 'all', type: 'all', deadline: 'all' }, catalog);
+    const result = action.handler(
+      { search: '', genre: 'fiction', status: 'all', type: 'all', deadline: 'all' },
+      catalog,
+    );
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value).toHaveLength(1);

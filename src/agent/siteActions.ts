@@ -14,12 +14,7 @@
  * executing.
  */
 
-import type {
-  Genre,
-  Opportunity,
-  OpportunityType,
-  OpportunityStatus,
-} from '../domain/opportunity';
+import type { Genre, Opportunity, OpportunityType, OpportunityStatus } from '../domain/opportunity';
 import { searchOpportunities, findOpportunityById } from '../domain/catalog';
 import type { ValidationResult } from '../domain/validation';
 import { failure, success, type ValidationError } from '../domain/validation';
@@ -83,9 +78,7 @@ export interface SiteActionDefinition<TInput, TOutput> {
 function validateSearchInput(input: unknown): ValidationResult<SearchOpportunitiesInput> {
   const errors: ValidationError[] = [];
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
-    return failure<SearchOpportunitiesInput>([
-      { path: 'input', message: 'Expected an object.' },
-    ]);
+    return failure<SearchOpportunitiesInput>([{ path: 'input', message: 'Expected an object.' }]);
   }
   const record = input as Record<string, unknown>;
   const search = record['search'];
@@ -148,10 +141,7 @@ function toSummary(opportunity: Opportunity): OpportunitySummary {
 }
 
 /** The `search_opportunities` action: deterministic filter over the catalog. */
-export const searchOpportunitiesAction: SiteActionDefinition<
-  unknown,
-  OpportunitySummary[]
-> = {
+export const searchOpportunitiesAction: SiteActionDefinition<unknown, OpportunitySummary[]> = {
   name: 'search_opportunities',
   description:
     'Search and filter literary submission opportunities by text, genre, status, type, and deadline.',
@@ -161,9 +151,24 @@ export const searchOpportunitiesAction: SiteActionDefinition<
     required: ['search'],
     properties: {
       search: { type: 'string' },
-      genre: { type: 'enum', enum: ['all', 'fiction', 'poetry', 'nonfiction', 'translation', 'flash', 'speculative', 'literary'] },
+      genre: {
+        type: 'enum',
+        enum: [
+          'all',
+          'fiction',
+          'poetry',
+          'nonfiction',
+          'translation',
+          'flash',
+          'speculative',
+          'literary',
+        ],
+      },
       status: { type: 'enum', enum: ['all', 'open', 'closed', 'paused', 'unknown'] },
-      type: { type: 'enum', enum: ['all', 'magazine', 'publisher', 'contest', 'anthology', 'other'] },
+      type: {
+        type: 'enum',
+        enum: ['all', 'magazine', 'publisher', 'contest', 'anthology', 'other'],
+      },
       deadline: { type: 'enum', enum: ['all', 'known', 'unknown'] },
     },
   },
@@ -205,8 +210,6 @@ export const SITE_ACTIONS: readonly SiteActionDefinition<unknown, unknown>[] = [
 ];
 
 /** Look up a registered action by name, or `undefined` when absent. */
-export function getSiteAction(
-  name: string,
-): SiteActionDefinition<unknown, unknown> | undefined {
+export function getSiteAction(name: string): SiteActionDefinition<unknown, unknown> | undefined {
   return SITE_ACTIONS.find((action) => action.name === name);
 }

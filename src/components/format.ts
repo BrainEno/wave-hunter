@@ -63,7 +63,9 @@ export function formatAiPolicy(aiPolicy: AiPolicy): string {
   }
 }
 
-export function formatPreviouslyPublished(value: { kind: 'known'; value: boolean } | { kind: 'unknown' }): string {
+export function formatPreviouslyPublished(
+  value: { kind: 'known'; value: boolean } | { kind: 'unknown' },
+): string {
   if (value.kind === 'unknown') {
     return UNKNOWN_LABEL;
   }

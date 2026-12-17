@@ -6,12 +6,7 @@
  * they drive any data selection.
  */
 
-import type {
-  Genre,
-  Opportunity,
-  OpportunityType,
-  OpportunityStatus,
-} from './opportunity';
+import type { Genre, Opportunity, OpportunityType, OpportunityStatus } from './opportunity';
 import { GENRES, OPPORTUNITY_STATUSES, OPPORTUNITY_TYPES } from './opportunity';
 import type { ValidationResult } from './validation';
 import { failure, success, type ValidationError } from './validation';
@@ -95,7 +90,11 @@ export function parseCatalogQuery(searchParams: URLSearchParams): ValidationResu
 
 /** Case-insensitive substring search across title, publisher, and summary. */
 function matchesSearch(opportunity: Opportunity, needle: string): boolean {
-  const haystack = [opportunity.title, opportunity.publisher, opportunity.submissionRequirementsSummary]
+  const haystack = [
+    opportunity.title,
+    opportunity.publisher,
+    opportunity.submissionRequirementsSummary,
+  ]
     .join('\n')
     .toLowerCase();
   return haystack.includes(needle);

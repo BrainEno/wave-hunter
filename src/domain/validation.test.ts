@@ -52,9 +52,7 @@ describe('validateOpportunity', () => {
   });
 
   it('accepts an unknown deadline without fabricating a date', () => {
-    const result = validateOpportunity(
-      rawOpportunity({ deadline: { kind: 'unknown' } }),
-    );
+    const result = validateOpportunity(rawOpportunity({ deadline: { kind: 'unknown' } }));
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.value.deadline).toEqual({ kind: 'unknown' });

@@ -26,7 +26,9 @@ export function VerificationBadge({
 }: {
   verification: VerificationStatus;
 }): React.ReactElement {
-  return <span className={VERIFICATION_CLASS[verification]}>{formatVerification(verification)}</span>;
+  return (
+    <span className={VERIFICATION_CLASS[verification]}>{formatVerification(verification)}</span>
+  );
 }
 
 /** Prominent notice that the catalog is synthetic demo data. */

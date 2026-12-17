@@ -21,7 +21,12 @@ import type {
   SubmissionFee,
   WordCountLimit,
 } from './opportunity';
-import { GENRES, OPPORTUNITY_STATUSES, OPPORTUNITY_TYPES, VERIFICATION_STATUSES } from './opportunity';
+import {
+  GENRES,
+  OPPORTUNITY_STATUSES,
+  OPPORTUNITY_TYPES,
+  VERIFICATION_STATUSES,
+} from './opportunity';
 
 /** A single field-scoped validation failure. */
 export interface ValidationError {
@@ -53,7 +58,11 @@ function fail(path: string, message: string, sink: ErrorSink): void {
   sink.push({ path, message });
 }
 
-function readString(record: Record<string, unknown>, key: string, sink: ErrorSink): string | undefined {
+function readString(
+  record: Record<string, unknown>,
+  key: string,
+  sink: ErrorSink,
+): string | undefined {
   const value = record[key];
   if (typeof value !== 'string') {
     fail(key, `Expected a string but received ${describe(value)}.`, sink);
@@ -178,7 +187,10 @@ function parseDeadline(record: Record<string, unknown>, sink: ErrorSink): Deadli
   return { kind: 'known', at, timezone };
 }
 
-function parseWordCount(record: Record<string, unknown>, sink: ErrorSink): WordCountLimit | undefined {
+function parseWordCount(
+  record: Record<string, unknown>,
+  sink: ErrorSink,
+): WordCountLimit | undefined {
   const kind = record['kind'];
   if (kind === 'unknown') {
     return { kind: 'unknown' };
@@ -245,7 +257,12 @@ function parseFee(record: Record<string, unknown>, sink: ErrorSink): SubmissionF
 }
 
 function parseAiPolicy(record: Record<string, unknown>, sink: ErrorSink): AiPolicy | undefined {
-  const status = readEnum(record, 'status', ['allowed', 'disallowed', 'conditional', 'unknown'] as const, sink);
+  const status = readEnum(
+    record,
+    'status',
+    ['allowed', 'disallowed', 'conditional', 'unknown'] as const,
+    sink,
+  );
   if (status === undefined) {
     return undefined;
   }
@@ -284,31 +301,53 @@ function parseTriState(
   return { kind: 'known', value };
 }
 
-function parseSourceEvidence(record: unknown, path: string, sink: ErrorSink): SourceEvidence | undefined {
+function parseSourceEvidence(
+  record: unknown,
+  path: string,
+  sink: ErrorSink,
+): SourceEvidence | undefined {
   if (!isRecord(record)) {
     fail(path, `Expected an object but received ${describe(record)}.`, sink);
     return undefined;
   }
   const sourceId = readNonEmptyString(record, 'sourceId', sink);
   const sourceUrl = readNonEmptyString(record, 'sourceUrl', sink);
-  const sourceType = readEnum(record, 'sourceType', [
-    'official_guidelines',
-    'official_faq',
-    'official_submission_page',
-    'secondary_reference',
-  ] as const, sink);
+  const sourceType = readEnum(
+    record,
+    'sourceType',
+    [
+      'official_guidelines',
+      'official_faq',
+      'official_submission_page',
+      'secondary_reference',
+    ] as const,
+    sink,
+  );
   const retrievedAt = readString(record, 'retrievedAt', sink);
   const publishedOrUpdatedAt = readOptionalString(record, 'publishedOrUpdatedAt', sink);
   const claimFields = readStringArray(record, 'claimFields', sink);
   const verificationMethod = readString(record, 'verificationMethod', sink);
 
-  if (sourceId === undefined || sourceUrl === undefined || sourceType === undefined || retrievedAt === undefined || claimFields === undefined || verificationMethod === undefined) {
+  if (
+    sourceId === undefined ||
+    sourceUrl === undefined ||
+    sourceType === undefined ||
+    retrievedAt === undefined ||
+    claimFields === undefined ||
+    verificationMethod === undefined
+  ) {
     return undefined;
   }
-  if (typeof retrievedAt === 'string' && !parseIsoInstant(retrievedAt, `${path}.retrievedAt`, sink)) {
+  if (
+    typeof retrievedAt === 'string' &&
+    !parseIsoInstant(retrievedAt, `${path}.retrievedAt`, sink)
+  ) {
     return undefined;
   }
-  if (publishedOrUpdatedAt !== undefined && !parseIsoInstant(publishedOrUpdatedAt, `${path}.publishedOrUpdatedAt`, sink)) {
+  if (
+    publishedOrUpdatedAt !== undefined &&
+    !parseIsoInstant(publishedOrUpdatedAt, `${path}.publishedOrUpdatedAt`, sink)
+  ) {
     return undefined;
   }
 
@@ -327,7 +366,9 @@ function parseSourceEvidence(record: unknown, path: string, sink: ErrorSink): So
 export function validateOpportunity(input: unknown): ValidationResult<Opportunity> {
   const errors: ErrorSink = [];
   if (!isRecord(input)) {
-    return failure<Opportunity>([{ path: 'opportunity', message: `Expected an object but received ${describe(input)}.` }]);
+    return failure<Opportunity>([
+      { path: 'opportunity', message: `Expected an object but received ${describe(input)}.` },
+    ]);
   }
 
   const id = readNonEmptyString(input, 'id', errors);
@@ -344,23 +385,36 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
   const genres = readGenreArray(input, 'genres', errors);
   const languages = readStringArray(input, 'languages', errors);
 
-  const deadline = parseDeadline(input['deadline'] as Record<string, unknown> ?? {}, errors) as Deadline | undefined;
-  const wordCount = parseWordCount(input['wordCount'] as Record<string, unknown> ?? {}, errors) as WordCountLimit | undefined;
-  const fee = parseFee(input['fee'] as Record<string, unknown> ?? {}, errors) as SubmissionFee | undefined;
-  const aiPolicy = parseAiPolicy(input['aiPolicy'] as Record<string, unknown> ?? {}, errors);
-  const simultaneousSubmissions = readEnum(input, 'simultaneousSubmissions', [
-    'allowed',
-    'disallowed',
-    'conditional',
-    'unknown',
-  ] as const, errors);
-  const previouslyPublished = parseTriState(input['previouslyPublished'] as Record<string, unknown> ?? {}, errors, 'previouslyPublished');
+  const deadline = parseDeadline((input['deadline'] as Record<string, unknown>) ?? {}, errors) as
+    Deadline | undefined;
+  const wordCount = parseWordCount(
+    (input['wordCount'] as Record<string, unknown>) ?? {},
+    errors,
+  ) as WordCountLimit | undefined;
+  const fee = parseFee((input['fee'] as Record<string, unknown>) ?? {}, errors) as
+    SubmissionFee | undefined;
+  const aiPolicy = parseAiPolicy((input['aiPolicy'] as Record<string, unknown>) ?? {}, errors);
+  const simultaneousSubmissions = readEnum(
+    input,
+    'simultaneousSubmissions',
+    ['allowed', 'disallowed', 'conditional', 'unknown'] as const,
+    errors,
+  );
+  const previouslyPublished = parseTriState(
+    (input['previouslyPublished'] as Record<string, unknown>) ?? {},
+    errors,
+    'previouslyPublished',
+  );
 
   const evidenceRaw = input['evidence'];
   const evidence: SourceEvidence[] = [];
   let evidenceOk = true;
   if (!Array.isArray(evidenceRaw)) {
-    fail('evidence', `Expected an array of source evidence but received ${describe(evidenceRaw)}.`, errors);
+    fail(
+      'evidence',
+      `Expected an array of source evidence but received ${describe(evidenceRaw)}.`,
+      errors,
+    );
     evidenceOk = false;
   } else {
     for (let i = 0; i < evidenceRaw.length; i += 1) {
@@ -394,7 +448,10 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
   ) {
     return failure<Opportunity>(errors);
   }
-  if (typeof lastVerifiedAt === 'string' && !parseIsoInstant(lastVerifiedAt, 'lastVerifiedAt', errors)) {
+  if (
+    typeof lastVerifiedAt === 'string' &&
+    !parseIsoInstant(lastVerifiedAt, 'lastVerifiedAt', errors)
+  ) {
     return failure<Opportunity>(errors);
   }
 
@@ -422,7 +479,11 @@ export function validateOpportunity(input: unknown): ValidationResult<Opportunit
   return success(opportunity);
 }
 
-function readGenreArray(record: Record<string, unknown>, key: string, sink: ErrorSink): readonly Genre[] | undefined {
+function readGenreArray(
+  record: Record<string, unknown>,
+  key: string,
+  sink: ErrorSink,
+): readonly Genre[] | undefined {
   const value = record[key];
   if (!Array.isArray(value)) {
     fail(key, `Expected an array of genres but received ${describe(value)}.`, sink);
@@ -431,7 +492,11 @@ function readGenreArray(record: Record<string, unknown>, key: string, sink: Erro
   const out: Genre[] = [];
   for (const item of value) {
     if (typeof item !== 'string' || !(GENRES as readonly string[]).includes(item)) {
-      fail(`${key}[]`, `Expected one of [${GENRES.join(', ')}] but received ${describe(item)}.`, sink);
+      fail(
+        `${key}[]`,
+        `Expected one of [${GENRES.join(', ')}] but received ${describe(item)}.`,
+        sink,
+      );
       return undefined;
     }
     out.push(item as Genre);
@@ -449,12 +514,21 @@ export interface ValidatedCatalog {
 export function validateCatalog(input: unknown): ValidationResult<ValidatedCatalog> {
   const errors: ErrorSink = [];
   if (!isRecord(input)) {
-    return failure<ValidatedCatalog>([{ path: 'catalog', message: `Expected an object but received ${describe(input)}.` }]);
+    return failure<ValidatedCatalog>([
+      { path: 'catalog', message: `Expected an object but received ${describe(input)}.` },
+    ]);
   }
-  const provenance = parseProvenance(input['provenance'] as Record<string, unknown> ?? {}, errors);
+  const provenance = parseProvenance(
+    (input['provenance'] as Record<string, unknown>) ?? {},
+    errors,
+  );
   const rawOpportunities = input['opportunities'];
   if (!Array.isArray(rawOpportunities)) {
-    fail('opportunities', `Expected an array of opportunities but received ${describe(rawOpportunities)}.`, errors);
+    fail(
+      'opportunities',
+      `Expected an array of opportunities but received ${describe(rawOpportunities)}.`,
+      errors,
+    );
     return failure<ValidatedCatalog>(errors);
   }
   const opportunities: Opportunity[] = [];
@@ -474,7 +548,10 @@ export function validateCatalog(input: unknown): ValidationResult<ValidatedCatal
   return success<ValidatedCatalog>({ provenance, opportunities });
 }
 
-function parseProvenance(record: Record<string, unknown>, sink: ErrorSink): CatalogProvenance | undefined {
+function parseProvenance(
+  record: Record<string, unknown>,
+  sink: ErrorSink,
+): CatalogProvenance | undefined {
   const kind = readEnum(record, 'kind', ['synthetic_demo', 'verified_live'] as const, sink);
   const note = readNonEmptyString(record, 'note', sink);
   if (kind === undefined || note === undefined) {
@@ -487,7 +564,9 @@ function parseProvenance(record: Record<string, unknown>, sink: ErrorSink): Cata
 export function validateOpportunities(input: unknown): ValidationResult<Opportunity[]> {
   const errors: ErrorSink = [];
   if (!Array.isArray(input)) {
-    return failure<Opportunity[]>([{ path: 'opportunities', message: `Expected an array but received ${describe(input)}.` }]);
+    return failure<Opportunity[]>([
+      { path: 'opportunities', message: `Expected an array but received ${describe(input)}.` },
+    ]);
   }
   const out: Opportunity[] = [];
   for (let i = 0; i < input.length; i += 1) {

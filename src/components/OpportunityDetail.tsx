@@ -39,7 +39,9 @@ export function OpportunityDetail({
       <div className="detail__badges">
         <StatusBadge status={opportunity.status} />
         <VerificationBadge verification={opportunity.verificationStatus} />
-        <span className="detail__verified">Last verified: {formatLastVerified(opportunity.lastVerifiedAt)}</span>
+        <span className="detail__verified">
+          Last verified: {formatLastVerified(opportunity.lastVerifiedAt)}
+        </span>
       </div>
 
       <p className="detail__summary">{opportunity.submissionRequirementsSummary}</p>
@@ -93,10 +95,12 @@ export function OpportunityDetail({
                   </a>
                 </p>
                 <p className="evidence__meta">
-                  Type: {evidence.sourceType} · Retrieved: {formatLastVerified(evidence.retrievedAt)} ·
-                  Method: {evidence.verificationMethod}
+                  Type: {evidence.sourceType} · Retrieved:{' '}
+                  {formatLastVerified(evidence.retrievedAt)} · Method: {evidence.verificationMethod}
                 </p>
-                <p className="evidence__fields">Fields supported: {evidence.claimFields.join(', ') || UNKNOWN_LABEL}</p>
+                <p className="evidence__fields">
+                  Fields supported: {evidence.claimFields.join(', ') || UNKNOWN_LABEL}
+                </p>
               </li>
             ))}
           </ul>

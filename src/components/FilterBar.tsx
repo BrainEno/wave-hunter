@@ -27,7 +27,9 @@ export function FilterBar({ query, onChange }: FilterBarProps): React.ReactEleme
         <span className="field__label">Genre</span>
         <select
           value={query.genre}
-          onChange={(event) => onChange((prev) => ({ ...prev, genre: event.target.value as CatalogQuery['genre'] }))}
+          onChange={(event) =>
+            onChange((prev) => ({ ...prev, genre: event.target.value as CatalogQuery['genre'] }))
+          }
         >
           <option value="all">All genres</option>
           {GENRES.map((genre) => (
@@ -42,7 +44,9 @@ export function FilterBar({ query, onChange }: FilterBarProps): React.ReactEleme
         <span className="field__label">Status</span>
         <select
           value={query.status}
-          onChange={(event) => onChange((prev) => ({ ...prev, status: event.target.value as CatalogQuery['status'] }))}
+          onChange={(event) =>
+            onChange((prev) => ({ ...prev, status: event.target.value as CatalogQuery['status'] }))
+          }
         >
           <option value="all">All statuses</option>
           {OPPORTUNITY_STATUSES.map((status) => (
@@ -57,7 +61,9 @@ export function FilterBar({ query, onChange }: FilterBarProps): React.ReactEleme
         <span className="field__label">Type</span>
         <select
           value={query.type}
-          onChange={(event) => onChange((prev) => ({ ...prev, type: event.target.value as CatalogQuery['type'] }))}
+          onChange={(event) =>
+            onChange((prev) => ({ ...prev, type: event.target.value as CatalogQuery['type'] }))
+          }
         >
           <option value="all">All types</option>
           {OPPORTUNITY_TYPES.map((type) => (
@@ -72,7 +78,12 @@ export function FilterBar({ query, onChange }: FilterBarProps): React.ReactEleme
         <span className="field__label">Deadline</span>
         <select
           value={query.deadline}
-          onChange={(event) => onChange((prev) => ({ ...prev, deadline: event.target.value as CatalogQuery['deadline'] }))}
+          onChange={(event) =>
+            onChange((prev) => ({
+              ...prev,
+              deadline: event.target.value as CatalogQuery['deadline'],
+            }))
+          }
         >
           <option value="all">All deadlines</option>
           <option value="known">Known deadline</option>

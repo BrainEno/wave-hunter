@@ -6,10 +6,7 @@
       "front_man": "wave_hunter_assistant",
       "hocon": "./wave_hunter.network.json",
       "description": "Discover and inspect literary submission opportunities (fiction and poetry). Search and filter a source-grounded catalog, then open an opportunity's full detail with official-source evidence.",
-      "tags": [
-        "literary-opportunity-discovery",
-        "agentified-website"
-      ],
+      "tags": ["literary-opportunity-discovery", "agentified-website"],
       "sample_queries": [
         "Which fiction opportunities are open right now?",
         "Find poetry magazines with no submission fee.",
@@ -41,10 +38,7 @@
       {
         "network": "wave_hunter",
         "front_man": "wave_hunter_assistant",
-        "aliases": [
-          "wave_hunter",
-          "wave_hunter_assistant"
-        ],
+        "aliases": ["wave_hunter", "wave_hunter_assistant"],
         "url": "wave_hunter"
       }
     ],
@@ -65,9 +59,6 @@
     "version": 1,
     "module": "./site-actions.js",
     "bridge": "./bridge/action-bridge.html",
-    "agentTools": [
-      "search_opportunities",
-      "get_opportunity"
-    ]
+    "agentTools": ["search_opportunities", "get_opportunity"]
   }
 }

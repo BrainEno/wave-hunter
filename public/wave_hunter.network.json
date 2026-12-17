@@ -35,16 +35,11 @@
               "description": "The request in plain language."
             }
           },
-          "required": [
-            "request"
-          ]
+          "required": ["request"]
         }
       },
       "instructions": "\nYou are the assistant on the {site_name} website. You help writers discover literary submission opportunities for fiction and poetry.\n{grounding_rules}\nHow to work:\n- To list or filter opportunities, call website_search_opportunities with the relevant search, genre, status, type, and deadline filters.\n- To explain a specific opportunity in full, call website_get_opportunity with its id.\n- Always cite the official source URL and the last-verified time when you report an opportunity.\n- If a field is unknown, say it is unknown. Do not present demo data as verified live listings.\n",
-      "tools": [
-        "website_search_opportunities",
-        "website_get_opportunity"
-      ]
+      "tools": ["website_search_opportunities", "website_get_opportunity"]
     },
     {
       "name": "website_search_opportunities",

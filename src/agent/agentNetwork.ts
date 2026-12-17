@@ -159,7 +159,9 @@ export function validateAgentManifest(input: unknown): ValidationResult<AgentMan
             version: actions['version'],
             ...(typeof actions['module'] === 'string' ? { module: actions['module'] } : {}),
             ...(typeof actions['bridge'] === 'string' ? { bridge: actions['bridge'] } : {}),
-            ...(Array.isArray(actions['agentTools']) ? { agentTools: actions['agentTools'] as string[] } : {}),
+            ...(Array.isArray(actions['agentTools'])
+              ? { agentTools: actions['agentTools'] as string[] }
+              : {}),
           },
         }
       : {}),
@@ -186,7 +188,10 @@ export function validateAgentNetworkDefinition(
   let metadataDescription: string | undefined;
   if (!isRecord(metadata)) {
     errors.push({ path: 'metadata.description', message: 'Expected a non-empty description.' });
-  } else if (typeof metadata['description'] !== 'string' || metadata['description'].trim().length === 0) {
+  } else if (
+    typeof metadata['description'] !== 'string' ||
+    metadata['description'].trim().length === 0
+  ) {
     errors.push({ path: 'metadata.description', message: 'Expected a non-empty description.' });
   } else {
     metadataDescription = metadata['description'];
@@ -254,7 +259,12 @@ export function validateAgentNetworkDefinition(
       message: `Front agent "${expectedFrontMan}" is missing from the tools list.`,
     });
   }
-  if (errors.length > 0 || metadataDescription === undefined || modelName === undefined || maxStepsValue === undefined) {
+  if (
+    errors.length > 0 ||
+    metadataDescription === undefined ||
+    modelName === undefined ||
+    maxStepsValue === undefined
+  ) {
     return failure<AgentNetworkDefinition>(errors);
   }
   return success({

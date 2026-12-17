@@ -36,7 +36,9 @@ function makeOpportunity(overrides: Record<string, unknown> = {}): Opportunity {
   };
   const result = validateOpportunity(raw);
   if (!result.ok) {
-    throw new Error(`Test fixture failed validation: ${result.errors.map((e) => e.message).join('; ')}`);
+    throw new Error(
+      `Test fixture failed validation: ${result.errors.map((e) => e.message).join('; ')}`,
+    );
   }
   return result.value;
 }
@@ -89,7 +91,13 @@ describe('parseCatalogQuery', () => {
 
   it('parses valid filter values', () => {
     const result = parseCatalogQuery(
-      new URLSearchParams({ q: 'poetry', genre: 'poetry', status: 'open', type: 'magazine', deadline: 'known' }),
+      new URLSearchParams({
+        q: 'poetry',
+        genre: 'poetry',
+        status: 'open',
+        type: 'magazine',
+        deadline: 'known',
+      }),
     );
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -131,7 +139,7 @@ describe('filterOpportunities', () => {
     const byPublisher = filterOpportunities(CATALOG, { ...DEFAULT_QUERY, search: 'Lantern' });
     expect(byPublisher).toHaveLength(2);
 
-    const bySummary = filterOpportunities(CATALOG, { ...DEFAULT_QUERY, search: 'unpublished' });
+    const bySummary = filterOpportunities(CATALOG, { ...DEFAULT_QUERY, search: 'emerging' });
     expect(bySummary).toHaveLength(1);
   });
 
@@ -153,10 +161,11 @@ describe('filterOpportunities', () => {
   });
 
   it('combines multiple filters', () => {
-    const result = filterOpportunities(
-      CATALOG,
-      { ...DEFAULT_QUERY, genre: 'poetry', status: 'open' },
-    );
+    const result = filterOpportunities(CATALOG, {
+      ...DEFAULT_QUERY,
+      genre: 'poetry',
+      status: 'open',
+    });
     expect(result.map((o) => o.id)).toEqual(['poetry-open']);
   });
 
