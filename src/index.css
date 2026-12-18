@@ -449,6 +449,87 @@ body {
   display: none !important;
 }
 
+.agent-workbench__peer-error {
+  color: #b45309;
+  font-size: 14px;
+}
+
+.agent-workbench__consent-dialog {
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid #f59e0b;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+
+.agent-workbench__consent-dialog h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.agent-workbench__consent-request {
+  max-height: 140px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  padding: 8px;
+  border-radius: 6px;
+  background: #fef3c7;
+}
+
+.agent-workbench__consent-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.agent-workbench__consent-decline {
+  border: 1px solid #b45309;
+  background: transparent;
+}
+
+.agent-workbench__security {
+  margin-top: 14px;
+  padding: 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.agent-workbench__security h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.agent-workbench__security ul {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.agent-workbench__audit {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.agent-workbench__audit ol {
+  max-height: 220px;
+  overflow: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+}
+
+.audit-ok {
+  color: #166534;
+  font-weight: 700;
+}
+
+.audit-blocked {
+  color: #b91c1c;
+  font-weight: 700;
+}
+
 @media (max-width: 820px) {
   .filter-bar {
     grid-template-columns: 1fr 1fr;

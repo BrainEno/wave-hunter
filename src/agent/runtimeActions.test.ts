@@ -8,6 +8,7 @@ function makeRuntime(definitions: RuntimeActionDefinition[]): NsdeployRuntime {
   return {
     engine: {
       top: null,
+      onConsent: null,
       requestConsent: async () => 'decline',
       resetHistory: () => undefined,
       runTurn: async () => ({ text: '', turnId: 'test-turn' }),

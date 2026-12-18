@@ -13,6 +13,12 @@ export interface RuntimeNetwork {
   setLink(reference: string, target: string): void;
 }
 
+export interface RuntimeTop {
+  readonly base: string;
+  readonly network: RuntimeNetwork;
+  readonly manifest?: unknown;
+}
+
 export interface RuntimeRunResult {
   readonly text: string;
   readonly turnId: string;
@@ -20,10 +26,19 @@ export interface RuntimeRunResult {
 }
 
 export interface RuntimeEngine {
-  readonly top: {
-    readonly base: string;
-    readonly network: RuntimeNetwork;
-  } | null;
+  readonly top: RuntimeTop | null;
+  /** The router the engine selected at load time (user override wins). */
+  readonly userRouter?: { readonly baseUrl: string; readonly mock: boolean };
+  /** Origins the upstream engine validated for links (used to map host→origin). */
+  readonly runtimeAllowedPeers?: ReadonlySet<string>;
+  /**
+   * Upstream compiled-peer cache. WaveHunter clears it before every consented
+   * peer run so the peer manifest is re-fetched and re-verified (identity,
+   * policy, content) instead of silently reused.
+   */
+  readonly registry?: { readonly cache: Map<string, unknown> };
+  /** Consent UI hook (replaced by WaveHunter's consent ledger after hardening). */
+  onConsent: ((info: ConsentInfo) => Promise<ConsentDecision>) | null;
   requestConsent(info: ConsentInfo): Promise<ConsentDecision>;
   resetHistory(): void;
   runTurn(userText: string): Promise<RuntimeRunResult>;
