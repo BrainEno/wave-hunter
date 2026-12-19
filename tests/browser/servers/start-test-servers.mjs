@@ -36,9 +36,12 @@ const PEER_MODES = [
   'identity-swap',
   'oversize-artifact',
   'malformed-manifest',
+  'artifact-html',
 ];
 
 const peerState = { mode: 'normal', requests: [] };
+const routerState = { mode: 'normal' };
+const ROUTER_MODES = ['normal', 'sse-abort'];
 const attackerRequests = [];
 
 function readJsonFile(path) {
@@ -62,6 +65,14 @@ function manifestForMode(mode) {
 }
 
 function guidelinesBody(mode) {
+  if (mode === 'artifact-html') {
+    // Same JSON text served with the wrong content type: the provenance layer
+    // must reject it even though the bytes look like JSON.
+    return {
+      body: readFileSync(join(PEER_DIR, 'guidelines.json'), 'utf8'),
+      contentType: 'text/html',
+    };
+  }
   if (mode === 'oversize-artifact') {
     const padded = {
       ...readJsonFile(join(PEER_DIR, 'guidelines.json')),
@@ -189,6 +200,13 @@ async function handleChatCompletions(req, res) {
   // 1. A fetched-and-run peer front agent: its instructions describe the
   //    fictional publisher. Answer with the exact synthetic record.
   if (systemText(messages).includes('fictional publisher')) {
+    if (routerState.mode === 'sse-abort') {
+      // Partial network failure: send response headers plus one partial
+      // chunk, then destroy the socket mid-stream.
+      res.write('data: {"id":"mock-1","choices":[{"index":0,"delta":{"content":"partial"}}]\n\n');
+      res.destroy();
+      return;
+    }
     const guidelines = readFileSync(join(PEER_DIR, 'guidelines.json'), 'utf8');
     sse(res, {
       id: 'mock-1',
@@ -314,8 +332,23 @@ function startRouterServer() {
       return;
     }
     cors(res, req.headers.origin);
+    if (url.pathname === '/__control' && req.method === 'POST') {
+      void readBody(req).then((raw) => {
+        const wanted = JSON.parse(raw).mode;
+        routerState.mode = ROUTER_MODES.includes(wanted) ? wanted : 'normal';
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ mode: routerState.mode }));
+      });
+      return;
+    }
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ object: 'list', data: [{ id: 'wavehunter-test-mock' }] }));
+    res.end(
+      JSON.stringify({
+        object: 'list',
+        data: [{ id: 'wavehunter-test-mock' }],
+        mode: routerState.mode,
+      }),
+    );
   });
   return new Promise((resolve) => server.listen(PORTS.router, '0.0.0.0', resolve));
 }

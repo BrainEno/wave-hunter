@@ -85,6 +85,10 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
   const hostRef = useRef<HTMLDivElement>(null);
   const securityRef = useRef<HardenedRuntime | null>(null);
   const pendingAskRef = useRef<PendingAsk | null>(null);
+  // Concurrent consent requests are queued, never overwritten: replacing an
+  // in-flight prompt would leave its promise unresolved (the runtime would
+  // hang on a consent question nobody can answer).
+  const askQueueRef = useRef<PendingAsk[]>([]);
   const [expanded, setExpanded] = useState(false);
   const [hostCreated, setHostCreated] = useState(false);
   const [workbench, setWorkbench] = useState<WorkbenchState>({ status: 'loading', message: '' });
@@ -140,8 +144,8 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
           runtime,
           onAskConsent: (info) =>
             new Promise<ConsentUiDecision>((resolve) => {
-              pendingAskRef.current = { info, resolve };
-              setPendingAsk(info);
+              askQueueRef.current = [...askQueueRef.current, { info, resolve }];
+              if (pendingAskRef.current === null) showNextPendingAsk();
             }),
         });
         registerWaveHunterActions(runtime, catalog);
@@ -169,6 +173,17 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
     };
   }, [catalog, expanded, workbench.status]);
 
+  /**
+   * Show the next queued consent prompt (if any). Called after each answer;
+   * only uses refs and state setters, so a stale closure is harmless.
+   */
+  function showNextPendingAsk(): void {
+    const [next, ...rest] = askQueueRef.current;
+    askQueueRef.current = rest;
+    pendingAskRef.current = next ?? null;
+    setPendingAsk(next?.info ?? null);
+  }
+
   function answerConsent(decision: ConsentUiDecision): void {
     const pending = pendingAskRef.current;
     pendingAskRef.current = null;
@@ -180,6 +195,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       detail: { peerOrigin: pending?.info.peerOrigin ?? '' },
     });
     pending?.resolve(decision);
+    showNextPendingAsk();
   }
 
   async function runLocal(): Promise<void> {

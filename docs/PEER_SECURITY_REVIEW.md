@@ -155,15 +155,40 @@ Additional hardening shipped with the same changes:
   (`audit.ts`) rendered in the workbench.
 - Peer URLs are pinned: HTTPS (loopback http only for reproducible tests), no
   userinfo/query/fragment, and the last path segment must be the exact network
-  name the caller intends to run.
+  name the caller intends to run. A plain-http non-loopback URL is rejected
+  live in the workbench UI (protocol-downgrade prevention, browser-proven).
+- Concurrent consent requests are queued in the workbench, never overwritten:
+  replacing an in-flight prompt would leave its promise unresolved (the
+  runtime would hang on a consent question nobody can answer). The ledger
+  unit-tests prove expiry re-prompts after TTL and that concurrent requests
+  each get their own prompt with no shared/replayed grant.
+- Protocol-failure behaviors are browser-proven over real HTTP: an artifact
+  served with `text/html` content type is rejected by the provenance layer; a
+  model transport destroyed mid-stream produces an honest failure with no
+  artifact fetch and no fabricated success.
 
 ## Considered and deliberately deferred
 
-- **Content-Security-Policy header/meta.** A strict `connect-src` allowlist is
-  hard to reconcile with consent-driven dynamic peers, and a broken CSP could
-  silently break the runtime UI. The fetch guard gives most of the same
-  protection at the fetch boundary with testable semantics. Revisit with a
-  report-only phase.
+- **Content-Security-Policy response headers (`frame-ancestors`, report-only
+  phase).** An enforcing `<meta http-equiv="Content-Security-Policy">` IS now
+  injected into the production document at build time
+  (`vite.config.ts`, `apply: 'build'`; dev/HMR unaffected): `default-src
+  'none'`, `script-src 'self'`, `style-src 'self' 'unsafe-inline'` (the vendored
+  runtime templates six inline `style="…"` attributes; CSS cannot execute
+  script and CSS-based exfiltration is closed by `img-src 'self' data:`),
+  `worker-src 'self' blob:` (upstream's coded-tool sandbox starts a worker from
+  a host-fetched blob by design), `frame-src 'none'`, `object-src 'none'`,
+  `base-uri 'none'`, `form-action 'none'`, and `connect-src 'self' http:
+  https:`. The connect-src allowlist is deliberately broad and documented:
+  peer origins are user-entered at runtime, so CSP cannot enumerate them —
+  egress policy (origin trust, credential strip, redirect ban, response cap)
+  is the fetch guard's job; `file:`/`data:` connections stay blocked. What
+  remains header-only (impossible in a meta tag): `frame-ancestors`
+  (clickjacking — irrelevant for this local demo) and a report-only rollout
+  phase. The CSP browser test asserts the policy is served AND that the full
+  app surface runs without a single violation — this test caught a real
+  regression during development: omitting `connect-src` entirely falls back to
+  `default-src 'none'` and blocks even same-origin fetches.
 - **Modifying vendored runtime code.** Rejected: upstream stays untouched; all
   mitigations live in WaveHunter's integration layer, which also keeps them
   unit-testable in strict TypeScript.
