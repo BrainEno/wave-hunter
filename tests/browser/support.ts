@@ -18,7 +18,14 @@ export const PEER_NETWORK_URL = `${PEER_ORIGIN}/fictional_publisher`;
 export const FAKE_BYOK_KEY = 'wavehunter-e2e-fake-byok-key-123';
 
 export type PeerMode =
-  'normal' | 'redirect-manifest' | 'identity-swap' | 'oversize-artifact' | 'malformed-manifest';
+  | 'normal'
+  | 'redirect-manifest'
+  | 'identity-swap'
+  | 'oversize-artifact'
+  | 'malformed-manifest'
+  | 'artifact-html';
+
+export type RouterMode = 'normal' | 'sse-abort';
 
 /** Point the runtime at the test router + fake key via its tab-setup entries. */
 export function installTestModelSetup(page: Page): void {
@@ -36,6 +43,13 @@ export async function setPeerMode(
   request: (url: string, options?: object) => Promise<Response>,
 ): Promise<void> {
   await request.post(`${PEER_ORIGIN}/__control`, { data: { mode } });
+}
+
+export async function setRouterMode(
+  mode: RouterMode,
+  request: (url: string, options?: object) => Promise<Response>,
+): Promise<void> {
+  await request.post(`${ROUTER_ORIGIN}/__control`, { data: { mode } });
 }
 
 export async function peerRequests(

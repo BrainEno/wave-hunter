@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ConsentLedger, normalizeConsentKind } from './consentLedger';
+import { ConsentLedger, normalizeConsentKind, type ConsentRequestInfo } from './consentLedger';
 import { auditSnapshot, resetAudit } from './audit';
 
 function fixedClock(startMs = 1_700_000_000_000): () => number {
@@ -205,5 +205,56 @@ describe('ConsentLedger', () => {
     expect(normalizeConsentKind('link')).toBe('link');
     expect(normalizeConsentKind('weird')).toBe('network');
     expect(normalizeConsentKind(undefined)).toBe('network');
+  });
+
+  it('re-prompts and revokes when a session grant expires (expired consent never authorizes)', async () => {
+    resetAudit();
+    let current = 1_700_000_000_000;
+    let count = 0;
+    const ledger = new ConsentLedger({
+      now: () => current,
+      sessionTtlMs: 1_000,
+      onAsk: async () => {
+        count += 1;
+        return 'allow-session';
+      },
+    });
+    const request = { peerOrigin: 'https://peer.example', kind: 'network' as const };
+    expect(await ledger.decide(request)).toBe('allow');
+    expect(count).toBe(1);
+    // Immediately afterwards the fresh session grant authorizes without asking.
+    expect(await ledger.decide(request)).toBe('allow');
+    expect(count).toBe(1);
+    // After the TTL elapses the grant is dead: the ledger revokes it, audits
+    // the expiry, and asks the user again instead of authorizing.
+    current += 5_000;
+    expect(await ledger.decide(request)).toBe('allow');
+    expect(count).toBe(2);
+    const revoked = auditSnapshot().filter((entry) => entry.kind === 'revoke');
+    expect(revoked.some((entry) => entry.summary.includes('expired'))).toBe(true);
+  });
+
+  it('handles concurrent requests honestly: each concurrent request gets its own prompt, no grant is shared or replayed', async () => {
+    resetAudit();
+    // A UI that answers every prompt with allow-once after a tick, so both
+    // concurrent decide() calls are pending at the same time.
+    const asks: ConsentRequestInfo[] = [];
+    const ledger = new ConsentLedger({
+      now: fixedClock(),
+      onAsk: async (info) => {
+        asks.push(info);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return 'allow-once';
+      },
+    });
+    const request = { peerOrigin: 'https://peer.example', kind: 'network' as const };
+    const [first, second] = await Promise.all([ledger.decide(request), ledger.decide(request)]);
+    expect(first).toBe('allow');
+    expect(second).toBe('allow');
+    // Both concurrent requests were prompted individually (never collapsed or
+    // answered from a shared grant)...
+    expect(asks).toHaveLength(2);
+    // ...and allow-once leaves nothing behind for a later request.
+    expect(ledger.listActive()).toHaveLength(0);
   });
 });
