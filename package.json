@@ -20,7 +20,9 @@
     "test:watch": "vitest",
     "validate:all": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "test:browser": "playwright test",
-    "test:browser:report": "playwright show-report"
+    "test:browser:report": "playwright show-report",
+    "nodes:generate": "node scripts/generate-publisher-nodes.mjs",
+    "nodes:check": "node scripts/generate-publisher-nodes.mjs --check"
   },
   "dependencies": {
     "react": "^18.3.1",

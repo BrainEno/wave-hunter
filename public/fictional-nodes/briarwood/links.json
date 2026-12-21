@@ -1,0 +1,15 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "briarwood_speculative",
+      "front_man": "briarwood_agent",
+      "aliases": [
+        "briarwood_speculative",
+        "briarwood_agent"
+      ],
+      "url": "briarwood_speculative",
+      "label": "Briarwood Speculative Quarterly (fictional demo)"
+    }
+  ]
+}

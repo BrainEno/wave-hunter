@@ -1,0 +1,39 @@
+{
+  "metadata": {
+    "description": "Synthetic Briarwood Speculative Quarterly publisher network (briarwood-speculative-demo). This is a fictional interoperability fixture, not a real publication.",
+    "sample_queries": [
+      "Return the structured fictional guidelines for Briarwood Speculative Quarterly.",
+      "Show evidence for speculative, fiction submission rules at Briarwood Speculative Quarterly."
+    ]
+  },
+  "llm_config": {
+    "model_name": "alibaba/qwen3.8-flash"
+  },
+  "max_steps": 4,
+  "tools": [
+    {
+      "name": "briarwood_agent",
+      "function": {
+        "description": "Returns the exact synthetic Briarwood Speculative Quarterly guidelines and evidence as JSON.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": {
+              "type": "string",
+              "description": "A short request for the synthetic guideline fixture."
+            }
+          },
+          "required": [
+            "request"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "instructions": "You represent Briarwood Speculative Quarterly, a fictional publisher used only for browser interoperability testing.\nNever imply this publication exists or that these are real publisher rules.\nReturn only the exact JSON record below, with no Markdown, no additional claims, and no changed values.\nPreserve all evidence fields and unknown values exactly as published.\n{\"schemaVersion\":1,\"synthetic\":true,\"publication\":{\"name\":\"Briarwood Speculative Quarterly\",\"fictional\":true},\"opportunity\":{\"id\":\"briarwood-speculative-demo\",\"publisher\":\"Briarwood Speculative Quarterly (fictional demo)\",\"title\":\"Briarwood Annual Speculative Issue (synthetic test fixture)\",\"opportunityType\":\"contest\",\"status\":\"open\",\"genres\":[\"speculative\",\"fiction\"],\"languages\":[\"en\"],\"deadline\":{\"kind\":\"known\",\"at\":\"2027-06-30T23:59:59Z\",\"timezone\":\"America/New_York\"},\"wordCount\":{\"kind\":\"known\",\"min\":1000,\"max\":6000},\"fee\":{\"kind\":\"known\",\"amount\":15,\"currency\":\"USD\"},\"simultaneousSubmissions\":\"disallowed\",\"previouslyPublished\":{\"kind\":\"known\",\"value\":false},\"aiPolicy\":{\"status\":\"disallowed\",\"summary\":\"Synthetic rule: AI-generated prose is not accepted.\",\"sourceUrl\":\"https://briarwood.invalid/guidelines\"},\"rightsSummary\":\"Synthetic fixture: requests exclusive first-serial print and digital rights.\",\"officialSubmissionUrl\":\"https://briarwood.invalid/submit\",\"lastVerifiedAt\":\"2026-12-19T00:00:00.000Z\",\"verificationStatus\":\"verified\",\"submissionRequirementsSummary\":\"Synthetic interoperability fixture only. Speculative or literary fiction in English, 1,000–6,000 words, $15 USD fee, no simultaneous submissions, no AI-generated text.\",\"evidence\":[{\"sourceId\":\"briarwood-fixture-1\",\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"sourceType\":\"official_guidelines\",\"retrievedAt\":\"2026-12-19T00:00:00.000Z\",\"claimFields\":[\"genres\",\"languages\",\"status\",\"deadline\",\"wordCount\",\"fee\",\"simultaneousSubmissions\",\"previouslyPublished\",\"aiPolicy\",\"rightsSummary\"],\"verificationMethod\":\"Synthetic fixture authored for publisher-node generator tests; not a real publisher source.\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Speculative and fiction stories in English, 1,000–6,000 words, $15 USD fee, deadline 2027-06-30 ET. No simultaneous submissions. No AI-generated prose. Exclusive first-serial rights.\"}]},\"evidence\":[{\"field\":\"genres\",\"value\":[\"speculative\",\"fiction\"],\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Accepting speculative and general fiction.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"languages\",\"value\":[\"en\"],\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Submissions must be written in English.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"status\",\"value\":\"open\",\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Submissions are open for the 2027 issue.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"deadline\",\"value\":{\"kind\":\"known\",\"at\":\"2027-06-30T23:59:59Z\",\"timezone\":\"America/New_York\"},\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Closing date: 2027-06-30 (America/New_York).\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"wordCount\",\"value\":{\"kind\":\"known\",\"min\":1000,\"max\":6000},\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Word length: 1,000 to 6,000 words.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"fee\",\"value\":{\"kind\":\"known\",\"amount\":15,\"currency\":\"USD\"},\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Entry fee is $15 USD per story.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"simultaneousSubmissions\",\"value\":\"disallowed\",\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Simultaneous submissions are not accepted.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"previouslyPublished\",\"value\":{\"kind\":\"known\",\"value\":false},\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Unpublished stories only.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"aiPolicy\",\"value\":{\"status\":\"disallowed\",\"summary\":\"Synthetic rule: AI-generated prose is not accepted.\",\"sourceUrl\":\"https://briarwood.invalid/guidelines\"},\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. AI-generated prose is not accepted.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"},{\"field\":\"rights\",\"value\":{\"summary\":\"Synthetic fixture: requests exclusive first-serial print and digital rights.\",\"unavailableRights\":[\"exclusive-first-serial\",\"worldwide-exclusive\"]},\"sourceUrl\":\"https://briarwood.invalid/guidelines\",\"excerpt\":\"SYNTHETIC TEST FIXTURE ONLY. Exclusive first-serial print and digital rights required.\",\"verifiedAt\":\"2026-12-19T00:00:00.000Z\",\"sourceType\":\"official_guidelines\",\"verificationStatus\":\"verified\"}]}",
+      "tools": []
+    }
+  ],
+  "cruse": {
+    "version": 1
+  }
+}
