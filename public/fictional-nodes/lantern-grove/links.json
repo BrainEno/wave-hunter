@@ -1,0 +1,15 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "fictional_publisher",
+      "front_man": "fictional_publisher_agent",
+      "aliases": [
+        "fictional_publisher",
+        "fictional_publisher_agent"
+      ],
+      "url": "fictional_publisher",
+      "label": "Lantern Grove Literary Journal (fictional demo)"
+    }
+  ]
+}

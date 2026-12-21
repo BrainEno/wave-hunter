@@ -4,6 +4,7 @@ node_modules
 .vite
 pnpm-lock.yaml
 public/runtime/**
+public/fictional-nodes/**
 .github/
 *.md
 !README.md

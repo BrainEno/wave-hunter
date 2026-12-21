@@ -16,11 +16,13 @@ import { StatusBadge, VerificationBadge } from './Badges';
 interface OpportunityDetailProps {
   readonly opportunity: Opportunity;
   readonly onClose: () => void;
+  readonly onCheckEligibility?: (opportunityId: string) => void;
 }
 
 export function OpportunityDetail({
   opportunity,
   onClose,
+  onCheckEligibility,
 }: OpportunityDetailProps): React.ReactElement {
   return (
     <section className="detail" aria-label={`Detail for ${opportunity.title}`}>
@@ -31,9 +33,21 @@ export function OpportunityDetail({
             {opportunity.publisher} · {formatType(opportunity.opportunityType)}
           </p>
         </div>
-        <button type="button" className="detail__close" onClick={onClose}>
-          Close
-        </button>
+        <div className="detail__actions">
+          {onCheckEligibility !== undefined && (
+            <button
+              type="button"
+              className="btn btn--small btn--primary"
+              onClick={() => onCheckEligibility(opportunity.id)}
+              data-testid="detail-check-eligibility"
+            >
+              Check eligibility
+            </button>
+          )}
+          <button type="button" className="detail__close" onClick={onClose}>
+            Close
+          </button>
+        </div>
       </div>
 
       <div className="detail__badges">
@@ -94,6 +108,9 @@ export function OpportunityDetail({
                     {evidence.sourceUrl}
                   </a>
                 </p>
+                {evidence.excerpt !== undefined && (
+                  <blockquote className="rule-item__excerpt">{evidence.excerpt}</blockquote>
+                )}
                 <p className="evidence__meta">
                   Type: {evidence.sourceType} · Retrieved:{' '}
                   {formatLastVerified(evidence.retrievedAt)} · Method: {evidence.verificationMethod}

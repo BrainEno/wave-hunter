@@ -1,0 +1,56 @@
+{
+  "brand": "Copper Harbor Poetry Review — fictional interoperability fixture",
+  "networks": [
+    {
+      "name": "copper_harbor_poetry",
+      "front_man": "copper_harbor_agent",
+      "hocon": "./copper_harbor_poetry.network.json",
+      "description": "Returns the clearly synthetic Copper Harbor Poetry Review guideline fixture for interoperability testing.",
+      "tags": [
+        "fictional",
+        "synthetic-test-fixture",
+        "poetry"
+      ],
+      "sample_queries": [
+        "Return the structured fictional guidelines for Copper Harbor Poetry Review.",
+        "Show evidence for poetry submission rules at Copper Harbor Poetry Review."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://peer-router-must-not-be-used.invalid/v1",
+    "mock": false,
+    "byok_router": "https://peer-router-must-not-be-used.invalid/v1"
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Fictional poetry publisher node; emits synthetic guidelines only."
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "copper_harbor_poetry",
+        "front_man": "copper_harbor_agent",
+        "aliases": [
+          "copper_harbor_poetry",
+          "copper_harbor_agent"
+        ],
+        "url": "copper_harbor_poetry"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  }
+}

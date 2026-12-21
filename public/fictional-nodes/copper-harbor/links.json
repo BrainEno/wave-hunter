@@ -1,0 +1,15 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "copper_harbor_poetry",
+      "front_man": "copper_harbor_agent",
+      "aliases": [
+        "copper_harbor_poetry",
+        "copper_harbor_agent"
+      ],
+      "url": "copper_harbor_poetry",
+      "label": "Copper Harbor Poetry Review (fictional demo)"
+    }
+  ]
+}

@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "publication": {
+    "name": "Copper Harbor Poetry Review",
+    "fictional": true
+  },
+  "opportunity": {
+    "id": "copper-harbor-poetry-demo",
+    "publisher": "Copper Harbor Poetry Review (fictional demo)",
+    "title": "Copper Harbor Open Poetry Folio (synthetic test fixture)",
+    "opportunityType": "magazine",
+    "status": "open",
+    "genres": [
+      "poetry"
+    ],
+    "languages": [
+      "en"
+    ],
+    "deadline": {
+      "kind": "unknown"
+    },
+    "wordCount": {
+      "kind": "known",
+      "min": null,
+      "max": 1200
+    },
+    "fee": {
+      "kind": "unknown"
+    },
+    "simultaneousSubmissions": "conditional",
+    "previouslyPublished": {
+      "kind": "unknown"
+    },
+    "aiPolicy": {
+      "status": "conditional",
+      "summary": "Synthetic rule: translation/editing tools require disclosure.",
+      "sourceUrl": "https://copper-harbor.invalid/guidelines"
+    },
+    "rightsSummary": "Synthetic fixture: rights terms are not specified in this node.",
+    "officialSubmissionUrl": "https://copper-harbor.invalid/submit",
+    "lastVerifiedAt": "2026-12-18T00:00:00.000Z",
+    "verificationStatus": "needs_review",
+    "submissionRequirementsSummary": "Synthetic interoperability fixture only. Poetry in English up to 1,200 words total; fee, deadline, and rights remain unknown.",
+    "evidence": [
+      {
+        "sourceId": "copper-harbor-fixture-1",
+        "sourceUrl": "https://copper-harbor.invalid/guidelines",
+        "sourceType": "official_guidelines",
+        "retrievedAt": "2026-12-18T00:00:00.000Z",
+        "claimFields": [
+          "genres",
+          "languages",
+          "status",
+          "wordCount",
+          "simultaneousSubmissions",
+          "aiPolicy"
+        ],
+        "verificationMethod": "Synthetic fixture authored for publisher-node generator tests; not a real publisher source.",
+        "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Poetry in English up to 1,200 words. Simultaneous submissions are conditional on immediate withdrawal notice. AI editing tools require author disclosure."
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "field": "genres",
+      "value": [
+        "poetry"
+      ],
+      "sourceUrl": "https://copper-harbor.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. We read English-language poetry.",
+      "verifiedAt": "2026-12-18T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "languages",
+      "value": [
+        "en"
+      ],
+      "sourceUrl": "https://copper-harbor.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. We read English-language poetry.",
+      "verifiedAt": "2026-12-18T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "status",
+      "value": "open",
+      "sourceUrl": "https://copper-harbor.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Reading window is open with no published close date.",
+      "verifiedAt": "2026-12-18T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "wordCount",
+      "value": {
+        "kind": "known",
+        "min": null,
+        "max": 1200
+      },
+      "sourceUrl": "https://copper-harbor.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Send poems totaling no more than 1,200 words.",
+      "verifiedAt": "2026-12-18T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "simultaneousSubmissions",
+      "value": "conditional",
+      "sourceUrl": "https://copper-harbor.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. Simultaneous submissions are conditional on immediate withdrawal notice.",
+      "verifiedAt": "2026-12-18T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    },
+    {
+      "field": "aiPolicy",
+      "value": {
+        "status": "conditional",
+        "summary": "Synthetic rule: translation/editing tools require disclosure.",
+        "sourceUrl": "https://copper-harbor.invalid/guidelines"
+      },
+      "sourceUrl": "https://copper-harbor.invalid/guidelines",
+      "excerpt": "SYNTHETIC TEST FIXTURE ONLY. AI editing tools require author disclosure.",
+      "verifiedAt": "2026-12-18T00:00:00.000Z",
+      "sourceType": "official_guidelines",
+      "verificationStatus": "verified"
+    }
+  ]
+}
