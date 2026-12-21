@@ -95,24 +95,34 @@ export function EligibilityPanel({
       .map((item) => item.trim())
       .filter((item) => item.length > 0);
 
+    const parsedPublished = parseTriBool(published);
+    const parsedSimultaneous = parseTriBool(simultaneous);
+    const author: Record<string, unknown> = {
+      genre,
+      language: language.trim() || 'en',
+      aiUse,
+      rightsConstraints,
+      ...(wordCount !== null ? { wordCount } : {}),
+      ...(parsedPublished !== null ? { published: parsedPublished } : {}),
+      ...(parsedSimultaneous !== null
+        ? { simultaneousSubmissionsAllowed: parsedSimultaneous }
+        : {}),
+      ...(parsedMaxFee !== null && Number.isFinite(parsedMaxFee)
+        ? {
+            maximumFee: {
+              amount: parsedMaxFee,
+              currency: maxFeeCurrency.trim().toUpperCase() || 'USD',
+            },
+          }
+        : {}),
+    };
+
     return checkEligibilityAction.handler(
       {
         opportunityId: selectedOpportunityId,
         asOf: asOfIso,
         maxEvidenceAgeDays: Number.isNaN(parsedAge) ? 90 : parsedAge,
-        author: {
-          genre,
-          language: language.trim() || 'en',
-          wordCount,
-          published: parseTriBool(published),
-          simultaneousSubmissionsAllowed: parseTriBool(simultaneous),
-          maximumFee:
-            parsedMaxFee !== null && Number.isFinite(parsedMaxFee)
-              ? { amount: parsedMaxFee, currency: maxFeeCurrency.trim().toUpperCase() || 'USD' }
-              : null,
-          aiUse,
-          rightsConstraints,
-        },
+        author,
       },
       actionContext,
     );

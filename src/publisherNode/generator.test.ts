@@ -42,6 +42,8 @@ describe('publisher-node generator', () => {
       // Single-source-of-truth contract: regeneration from guidelines.json matches exactly.
       const regenCheck = verifyNodeRegeneration(bundle, preset.config);
       expect(regenCheck.status).toBe('pass');
+      expect(regenCheck.detail).toContain('serialized');
+      expect(regenCheck.detail).toContain('byte-for-byte');
 
       // Serialized files are valid JSON and round-trip cleanly.
       const serialized = serializePublisherNode(bundle);
@@ -143,6 +145,26 @@ describe('publisher-node generator', () => {
     expect(report.checks.find((check) => check.id === 'embedded-guidelines-match')?.status).toBe(
       'fail',
     );
+  });
+
+  it('detects serialized key-order drift in verifyNodeRegeneration', () => {
+    const preset = findFictionalNodePreset('lantern-grove');
+    expect(preset).toBeDefined();
+    if (preset === undefined) return;
+    const generated = generatePublisherNode(preset.guidelines, preset.config);
+    expect(generated.ok).toBe(true);
+    if (!generated.ok) return;
+
+    const { brand, networks, ...restManifest } = generated.value.manifest;
+    const reorderedManifest = { ...restManifest, networks, brand };
+    expect(deepJsonEqual(reorderedManifest, generated.value.manifest)).toBe(true);
+
+    const check = verifyNodeRegeneration(
+      { ...generated.value, manifest: reorderedManifest },
+      preset.config,
+    );
+    expect(check.status).toBe('fail');
+    expect(check.detail).toContain('Serialized drift detected in: agent-manifest.json');
   });
 
   it('detects drift when front_man mismatches between manifest and network', () => {

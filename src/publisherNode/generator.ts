@@ -761,7 +761,8 @@ export function validatePublisherNodeBundle(input: {
 
 /**
  * Contract verification: regenerate a node from `bundle.guidelines` and assert
- * that the regenerated manifest and network definition match exactly.
+ * that the serialized manifest, network definition, and optional links match
+ * byte-for-byte.
  */
 export function verifyNodeRegeneration(
   bundle: PublisherNodeBundle,
@@ -776,15 +777,24 @@ export function verifyNodeRegeneration(
       detail: regenerated.errors.map((e) => `${e.path}: ${e.message}`).join('; '),
     };
   }
-  const manifestMatches = deepJsonEqual(regenerated.value.manifest, bundle.manifest);
-  const networkMatches = deepJsonEqual(regenerated.value.network, bundle.network);
-  const linksMatch = deepJsonEqual(regenerated.value.links ?? null, bundle.links ?? null);
+  const expectedSerialized = serializePublisherNode(regenerated.value);
+  const actualSerialized = serializePublisherNode(bundle);
+  const manifestMatches =
+    expectedSerialized['agent-manifest.json'] === actualSerialized['agent-manifest.json'];
+  const networkMatches =
+    expectedSerialized[bundle.files.networkFile] === actualSerialized[bundle.files.networkFile];
+  const linksMatch =
+    (expectedSerialized['links.json'] ?? null) === (actualSerialized['links.json'] ?? null);
   if (manifestMatches && networkMatches && linksMatch) {
+    const comparedFiles =
+      regenerated.value.files.linksFile !== undefined
+        ? `agent-manifest.json, ${bundle.files.networkFile}, and links.json`
+        : `agent-manifest.json and ${bundle.files.networkFile}`;
     return {
       id: 'regeneration-match',
       label: 'Deterministic regeneration from guidelines.json',
       status: 'pass',
-      detail: 'Regenerated manifest, network definition, and links match byte-for-byte.',
+      detail: `Regenerated serialized ${comparedFiles} match byte-for-byte.`,
     };
   }
   const drifted = [
@@ -796,7 +806,7 @@ export function verifyNodeRegeneration(
     id: 'regeneration-match',
     label: 'Deterministic regeneration from guidelines.json',
     status: 'fail',
-    detail: `Drift detected in: ${drifted.join(', ')}.`,
+    detail: `Serialized drift detected in: ${drifted.join(', ')}.`,
   };
 }
 

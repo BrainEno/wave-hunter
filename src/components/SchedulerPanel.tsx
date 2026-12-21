@@ -52,20 +52,24 @@ export function SchedulerPanel({
     if (selectedIds.length === 0) return null;
     const amount = Number(budgetAmount);
     const maxAge = Number.parseInt(maxEvidenceAgeDays, 10);
+    const parsedSimultaneous =
+      simultaneous === 'true' ? true : simultaneous === 'false' ? false : null;
+    const work: Record<string, unknown> = {
+      ...(wordCount !== null ? { wordCount } : {}),
+      ...(parsedSimultaneous !== null
+        ? { simultaneousSubmissionsAllowed: parsedSimultaneous }
+        : {}),
+      budget: {
+        amount: Number.isFinite(amount) && amount >= 0 ? amount : 0,
+        currency: budgetCurrency.trim().toUpperCase() || 'USD',
+      },
+    };
     return planSubmissionScheduleAction.handler(
       {
         opportunityIds: selectedIds,
         asOf: asOfIso,
         maxEvidenceAgeDays: Number.isNaN(maxAge) ? 90 : maxAge,
-        work: {
-          wordCount,
-          simultaneousSubmissionsAllowed:
-            simultaneous === 'true' ? true : simultaneous === 'false' ? false : null,
-          budget: {
-            amount: Number.isFinite(amount) && amount >= 0 ? amount : 0,
-            currency: budgetCurrency.trim().toUpperCase() || 'USD',
-          },
-        },
+        work,
       },
       actionContext,
     );
