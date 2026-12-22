@@ -1,7 +1,7 @@
 # Open Agentic Web Gap Analysis — WaveHunter
 
 - Review date: 2026-12-22
-- Repository baseline: `main` at `69ec9c8` (PR #17 merged) + real-publisher opportunity catalog branch `agent/gemini/real-publisher-opportunity-catalog`
+- Repository baseline: `main` at `69ec9c8` (PR #17 merged) + real-publisher opportunity catalog branch `agent/gemini/18-real-publisher-catalog`
 - Normative contest baseline: Open Agentic Web MVP Profile 0.2, pinned upstream commit `fd872b9221aeb8ff762b75a5badbf84b23c133cc`
 - Scope: audited source, automated unit/schema tests, real Chromium multi-origin browser tests (`pnpm test:browser`), and live Cloudflare Pages HTTPS staging smoke verification (`live-https-smoke.yml`). A funded no-key default inference router and submission video/screenshots remain external items.
 
