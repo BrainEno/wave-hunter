@@ -2,25 +2,40 @@ import assert from 'node:assert/strict';
 
 const expectedSha = process.env.EXPECTED_SHA;
 const expectedBranch = process.env.EXPECTED_BRANCH;
+const productionBranch = process.env.PRODUCTION_BRANCH;
 
 assert.match(expectedSha ?? '', /^[0-9a-f]{40}$/i);
-assert.equal(expectedBranch, 'agent/gemini/17-open-agentic-web-interop');
+assert.ok(expectedBranch, 'EXPECTED_BRANCH must be provided');
+assert.ok(productionBranch, 'PRODUCTION_BRANCH must be provided');
 
-const appOrigin = 'https://wavehunter-preview.pages.dev';
+const branchSlug =
+  expectedBranch === productionBranch
+    ? ''
+    : expectedBranch.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+assert.ok(
+  branchSlug.length <= 63,
+  `Cloudflare Pages preview alias is too long for branch: ${expectedBranch}`,
+);
+
+const originFor = (projectName) =>
+  `https://${branchSlug ? `${branchSlug}.` : ''}${projectName}.pages.dev`;
+
+const appOrigin = originFor('wavehunter-preview');
 const services = [
   {
     name: 'Lantern Grove',
-    origin: 'https://wh-lantern-grove-preview.pages.dev',
+    origin: originFor('wh-lantern-grove-preview'),
     networkFile: 'fictional_publisher.network.json',
   },
   {
     name: 'Briarwood',
-    origin: 'https://wh-briarwood-preview.pages.dev',
+    origin: originFor('wh-briarwood-preview'),
     networkFile: 'briarwood_speculative.network.json',
   },
   {
     name: 'Copper Harbor',
-    origin: 'https://wh-copper-harbor-preview.pages.dev',
+    origin: originFor('wh-copper-harbor-preview'),
     networkFile: 'copper_harbor_poetry.network.json',
   },
 ];
@@ -136,4 +151,6 @@ for (const service of services) {
   await verifyPublisher(service);
 }
 
-console.log(`PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`);
+console.log(
+  `PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`,
+);
