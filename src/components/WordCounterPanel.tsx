@@ -8,6 +8,7 @@
  */
 
 import { useMemo, useState } from 'react';
+import { useI18n } from '../i18n/I18nContext';
 import { countManuscriptLocally } from '../privacy/wordCounter';
 
 interface WordCounterPanelProps {
@@ -19,6 +20,7 @@ export function WordCounterPanel({
   onApplyWordCount,
   activeWordCount,
 }: WordCounterPanelProps): React.ReactElement {
+  const { locale, t } = useI18n();
   const [draft, setDraft] = useState('');
   const [appliedNotice, setAppliedNotice] = useState<number | null>(null);
 
@@ -42,14 +44,11 @@ export function WordCounterPanel({
     >
       <div className="panel__head">
         <div>
-          <h2 id="word-counter-heading">Local Manuscript Word Counter</h2>
-          <p className="panel__subtitle">
-            Paste fiction or poetry to compute exact submission counts in your browser. Only the
-            numeric word count is ever passed to local eligibility or scheduler checks.
-          </p>
+          <h2 id="word-counter-heading">{t('wordCounter.title')}</h2>
+          <p className="panel__subtitle">{t('wordCounter.privacyBanner')}</p>
         </div>
         <span className="privacy-pill" data-testid="privacy-pill">
-          Local only · Never leaves browser
+          {locale === 'zh-CN' ? '纯本地运行 · 绝不离开浏览器' : 'Local only · Never leaves browser'}
         </span>
       </div>
 

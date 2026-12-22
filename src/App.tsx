@@ -35,6 +35,12 @@ import { BatchScreenerPanel } from './components/BatchScreenerPanel';
 import { ComparePanel } from './components/ComparePanel';
 import { CatalogAuditPanel } from './components/CatalogAuditPanel';
 import { AgentTranslatorPanel } from './components/AgentTranslatorPanel';
+import { ConformancePanel } from './components/ConformancePanel';
+import { RightsAnalyzerPanel } from './components/rights/RightsAnalyzerPanel';
+import { SubmissionPreflightPanel } from './components/templates/SubmissionPreflightPanel';
+import { SubmissionTrackerPanel } from './components/tracker/SubmissionTrackerPanel';
+import { loadTrackerState, persistTrackerState } from './tracker/storage';
+import type { TrackerState } from './tracker/types';
 import { useI18n } from './i18n/I18nContext';
 import { MAX_COMPARE_ITEMS } from './compare/opportunityComparator';
 import {
@@ -61,9 +67,13 @@ type WorkspaceTab =
   | 'compare'
   | 'eligibility'
   | 'scheduler'
+  | 'tracker'
+  | 'rights'
+  | 'preflight'
   | 'audit'
   | 'nodes'
-  | 'translator';
+  | 'translator'
+  | 'conformance';
 
 function queryToSearchParams(query: CatalogQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -92,7 +102,13 @@ export function App(): React.ReactElement {
     undefined,
   );
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  const [trackerState, setTrackerState] = useState<TrackerState>(() => loadTrackerState());
   const asOfIso = useMemo(() => new Date().toISOString(), []);
+
+  const handleTrackerStateChange = useCallback((next: TrackerState) => {
+    setTrackerState(next);
+    persistTrackerState(next);
+  }, []);
 
   const sharedAuthorAttributes = useMemo(
     () => buildAuthorWorkAttributes(sharedAuthorProfile, checkerWordCount),
@@ -367,6 +383,36 @@ export function App(): React.ReactElement {
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'tracker'}
+              className={`tab-btn ${activeTab === 'tracker' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('tracker')}
+              data-testid="tab-tracker"
+            >
+              {t('tab.tracker')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'rights'}
+              className={`tab-btn ${activeTab === 'rights' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('rights')}
+              data-testid="tab-rights"
+            >
+              {t('tab.rights')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'preflight'}
+              className={`tab-btn ${activeTab === 'preflight' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('preflight')}
+              data-testid="tab-preflight"
+            >
+              {t('tab.preflight')}
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'audit'}
               className={`tab-btn ${activeTab === 'audit' ? 'tab-btn--active' : ''}`}
               onClick={() => setActiveTab('audit')}
@@ -393,6 +439,16 @@ export function App(): React.ReactElement {
               data-testid="tab-translator"
             >
               {t('tab.translator')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'conformance'}
+              className={`tab-btn ${activeTab === 'conformance' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('conformance')}
+              data-testid="tab-conformance"
+            >
+              {t('tab.conformance')}
             </button>
           </nav>
 
@@ -550,6 +606,45 @@ export function App(): React.ReactElement {
               <AgentTranslatorPanel
                 opportunities={activeCatalog.opportunities}
                 initialOpportunityId={translatorOpportunityId}
+              />
+            </div>
+          )}
+
+          {activeTab === 'tracker' && (
+            <div className="workspace-stack">
+              <SubmissionTrackerPanel
+                opportunities={activeCatalog.opportunities}
+                trackerState={trackerState}
+                onTrackerStateChange={handleTrackerStateChange}
+                defaultWordCount={checkerWordCount}
+                asOfIso={asOfIso}
+              />
+            </div>
+          )}
+
+          {activeTab === 'rights' && (
+            <div className="workspace-stack">
+              <RightsAnalyzerPanel opportunities={activeCatalog.opportunities} />
+            </div>
+          )}
+
+          {activeTab === 'preflight' && (
+            <div className="workspace-stack">
+              <SubmissionPreflightPanel
+                opportunities={activeCatalog.opportunities}
+                trackerState={trackerState}
+                defaultWordCount={checkerWordCount}
+                asOfIso={asOfIso}
+              />
+            </div>
+          )}
+
+          {activeTab === 'conformance' && (
+            <div className="workspace-stack">
+              <ConformancePanel
+                opportunities={activeCatalog.opportunities}
+                catalogKind={catalogSource}
+                trackerState={trackerState}
               />
             </div>
           )}
