@@ -7,6 +7,7 @@
 
 import { CONFORMANCE_EN, CONFORMANCE_ZH } from './messages/conformance';
 import { CORE_EN, CORE_ZH } from './messages/core';
+import { DESIGN_EN, DESIGN_ZH } from './messages/design';
 import { PREFLIGHT_EN, PREFLIGHT_ZH } from './messages/preflight';
 import { RIGHTS_EN, RIGHTS_ZH } from './messages/rights';
 import { TRACKER_EN, TRACKER_ZH } from './messages/tracker';
@@ -20,6 +21,7 @@ export const EN_MESSAGES = {
   ...RIGHTS_EN,
   ...PREFLIGHT_EN,
   ...CONFORMANCE_EN,
+  ...DESIGN_EN,
 } as const;
 
 export type MessageKey = keyof typeof EN_MESSAGES;
@@ -31,6 +33,7 @@ export const ZH_CN_MESSAGES: Readonly<Record<MessageKey, string>> = {
   ...RIGHTS_ZH,
   ...PREFLIGHT_ZH,
   ...CONFORMANCE_ZH,
+  ...DESIGN_ZH,
 };
 
 export function translateMessage(locale: Locale, key: MessageKey): string {

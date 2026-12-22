@@ -50,6 +50,26 @@ import {
   type SharedAuthorProfileDraft,
 } from './batch/authorProfile';
 import { AgentWorkbench } from './agent/AgentWorkbench';
+import { CatalogQuickTable } from './components/discovery/CatalogQuickTable';
+import { CatalogViewToolbar } from './components/discovery/CatalogViewToolbar';
+import {
+  applyCatalogViewTransforms,
+  countQuickFilterMatches,
+  type CatalogQuickFilterId,
+  type CatalogSortMode,
+  type CatalogViewMode,
+} from './components/discovery/catalogViewLogic';
+import { MagazineGridView } from './components/discovery/MagazineGridView';
+import { CommandPalette } from './components/shell/CommandPalette';
+import { DesignSystemShowcaseDrawer } from './components/shell/DesignSystemShowcaseDrawer';
+import type { WorkspaceTab } from './components/shell/navigationConfig';
+import { PrintMonographHeader } from './design-system/patterns/PrintMonographHeader';
+import { ShortcutsModal } from './components/shell/ShortcutsModal';
+import { StudioFooter } from './components/shell/StudioFooter';
+import { StudioMasthead } from './components/shell/StudioMasthead';
+import { StudioOverviewStrip } from './components/shell/StudioOverviewStrip';
+import { WorkspaceSidebarNav } from './components/shell/WorkspaceSidebarNav';
+import { useTheme } from './design-system/theme/ThemeContext';
 
 type CatalogState =
   | { readonly kind: 'loading' }
@@ -61,19 +81,6 @@ type CatalogState =
   | { readonly kind: 'error'; readonly message: string };
 
 type CatalogSource = 'real' | 'synthetic';
-type WorkspaceTab =
-  | 'discovery'
-  | 'batch'
-  | 'compare'
-  | 'eligibility'
-  | 'scheduler'
-  | 'tracker'
-  | 'rights'
-  | 'preflight'
-  | 'audit'
-  | 'nodes'
-  | 'translator'
-  | 'conformance';
 
 function queryToSearchParams(query: CatalogQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -86,7 +93,8 @@ function queryToSearchParams(query: CatalogQuery): URLSearchParams {
 }
 
 export function App(): React.ReactElement {
-  const { locale, setLocale, t, getLocalizedOpportunity } = useI18n();
+  const { locale, t, getLocalizedOpportunity } = useI18n();
+  const { cycleTheme } = useTheme();
   const [catalogState, setCatalogState] = useState<CatalogState>({ kind: 'loading' });
   const [catalogSource, setCatalogSource] = useState<CatalogSource>('real');
   const [query, setQuery] = useState<CatalogQuery>(DEFAULT_QUERY);
@@ -103,7 +111,41 @@ export function App(): React.ReactElement {
   );
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [trackerState, setTrackerState] = useState<TrackerState>(() => loadTrackerState());
+  const [commandOpen, setCommandOpen] = useState(false);
+  const [designDrawerOpen, setDesignDrawerOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [catalogViewMode, setCatalogViewMode] = useState<CatalogViewMode>('split');
+  const [quickFilters, setQuickFilters] = useState<readonly CatalogQuickFilterId[]>([]);
+  const [sortMode, setSortMode] = useState<CatalogSortMode>('default');
   const asOfIso = useMemo(() => new Date().toISOString(), []);
+
+  useEffect(() => {
+    const onGlobalKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setCommandOpen((prev) => !prev);
+        return;
+      }
+      if (event.altKey && event.key.toLowerCase() === 't') {
+        event.preventDefault();
+        cycleTheme();
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      const isEditable =
+        target !== null &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (!isEditable && event.key === '?') {
+        event.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKeyDown);
+    return () => window.removeEventListener('keydown', onGlobalKeyDown);
+  }, [cycleTheme]);
 
   const handleTrackerStateChange = useCallback((next: TrackerState) => {
     setTrackerState(next);
@@ -207,6 +249,24 @@ export function App(): React.ReactElement {
     });
   }, [activeCatalog, query, locale, getLocalizedOpportunity]);
 
+  const quickFilterCounts = useMemo(() => countQuickFilterMatches(opportunities), [opportunities]);
+
+  const displayedOpportunities = useMemo(
+    () => applyCatalogViewTransforms(opportunities, quickFilters, sortMode),
+    [opportunities, quickFilters, sortMode],
+  );
+
+  const handleToggleQuickFilter = useCallback((id: CatalogQuickFilterId) => {
+    setQuickFilters((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  }, []);
+
+  const handleSelectAndInspect = useCallback((id: string) => {
+    setSelectedId(id);
+    setCatalogViewMode('split');
+  }, []);
+
   const realEntries = useMemo(() => {
     if (catalogState.kind !== 'ready') return [];
     return buildRealCheckableEntries(catalogState.realCatalog.opportunities);
@@ -260,44 +320,27 @@ export function App(): React.ReactElement {
     setActiveTab('translator');
   }, []);
 
+  const handleJumpToPublisher = useCallback((id: string) => {
+    setActiveTab('discovery');
+    setSelectedId(id);
+  }, []);
+
+  const activeSubmissionCount = useMemo(
+    () =>
+      trackerState.submissions.filter(
+        (s) =>
+          s.status === 'submitted' || s.status === 'under_review' || s.status === 'shortlisted',
+      ).length,
+    [trackerState.submissions],
+  );
+
   return (
     <div className="app">
-      <header className="app__header">
-        <div className="app__title-row">
-          <div>
-            <h1>WaveHunter</h1>
-            <p className="app__tagline">{t('app.tagline')}</p>
-          </div>
-          <div className="app__header-controls">
-            <div
-              className="lang-switcher"
-              role="group"
-              aria-label={t('lang.label')}
-              data-testid="language-switcher"
-            >
-              <button
-                type="button"
-                className={`lang-switcher__btn ${locale === 'en' ? 'lang-switcher__btn--active' : ''}`}
-                aria-pressed={locale === 'en'}
-                onClick={() => setLocale('en')}
-                data-testid="lang-toggle-en"
-              >
-                {t('lang.en')}
-              </button>
-              <button
-                type="button"
-                className={`lang-switcher__btn ${locale === 'zh-CN' ? 'lang-switcher__btn--active' : ''}`}
-                aria-pressed={locale === 'zh-CN'}
-                onClick={() => setLocale('zh-CN')}
-                data-testid="lang-toggle-zh"
-              >
-                {t('lang.zh')}
-              </button>
-            </div>
-            <span className="privacy-pill">{t('app.protocolPill')}</span>
-          </div>
-        </div>
-      </header>
+      <StudioMasthead
+        onOpenCommandPalette={() => setCommandOpen(true)}
+        onOpenDesignSystem={() => setDesignDrawerOpen(true)}
+        onOpenShortcuts={() => setShortcutsOpen(true)}
+      />
 
       {catalogState.kind === 'ready' && catalogSource === 'real' && (
         <RealCatalogBanner
@@ -329,327 +372,288 @@ export function App(): React.ReactElement {
 
       {catalogState.kind === 'ready' && activeCatalog !== undefined && (
         <main className="app__main">
-          <nav className="workspace-tabs" aria-label="WaveHunter workspace sections" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'discovery'}
-              className={`tab-btn ${activeTab === 'discovery' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('discovery')}
-              data-testid="tab-discovery"
-            >
-              {t('tab.discovery')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'batch'}
-              className={`tab-btn ${activeTab === 'batch' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('batch')}
-              data-testid="tab-batch"
-            >
-              {t('tab.batch')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'compare'}
-              className={`tab-btn ${activeTab === 'compare' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('compare')}
-              data-testid="tab-compare"
-            >
-              {t('tab.compare')} ({compareIds.length})
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'eligibility'}
-              className={`tab-btn ${activeTab === 'eligibility' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('eligibility')}
-              data-testid="tab-eligibility"
-            >
-              {t('tab.eligibility')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'scheduler'}
-              className={`tab-btn ${activeTab === 'scheduler' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('scheduler')}
-              data-testid="tab-scheduler"
-            >
-              {t('tab.scheduler')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'tracker'}
-              className={`tab-btn ${activeTab === 'tracker' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('tracker')}
-              data-testid="tab-tracker"
-            >
-              {t('tab.tracker')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'rights'}
-              className={`tab-btn ${activeTab === 'rights' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('rights')}
-              data-testid="tab-rights"
-            >
-              {t('tab.rights')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'preflight'}
-              className={`tab-btn ${activeTab === 'preflight' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('preflight')}
-              data-testid="tab-preflight"
-            >
-              {t('tab.preflight')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'audit'}
-              className={`tab-btn ${activeTab === 'audit' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('audit')}
-              data-testid="tab-audit"
-            >
-              {t('tab.audit')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'nodes'}
-              className={`tab-btn ${activeTab === 'nodes' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('nodes')}
-              data-testid="tab-nodes"
-            >
-              {t('tab.nodes')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'translator'}
-              className={`tab-btn ${activeTab === 'translator' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('translator')}
-              data-testid="tab-translator"
-            >
-              {t('tab.translator')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeTab === 'conformance'}
-              className={`tab-btn ${activeTab === 'conformance' ? 'tab-btn--active' : ''}`}
-              onClick={() => setActiveTab('conformance')}
-              data-testid="tab-conformance"
-            >
-              {t('tab.conformance')}
-            </button>
-          </nav>
+          <PrintMonographHeader
+            kicker="WAVEHUNTER · ATELIER PRESS ARCHIVAL FOLIO"
+            title="WaveHunter Literary Submission Dossier"
+            metadata={[
+              { label: 'Active Workspace', value: activeTab },
+              {
+                label: 'Catalog Source',
+                value:
+                  catalogSource === 'real' ? 'Verified Real Catalog' : 'Synthetic Demo Fixtures',
+              },
+              { label: 'Markets Loaded', value: String(activeCatalog.opportunities.length) },
+            ]}
+          />
+          <StudioOverviewStrip
+            opportunities={activeCatalog.opportunities}
+            trackerState={trackerState}
+          />
 
-          {activeTab === 'discovery' && (
-            <>
-              <div
-                className="workspace-tabs"
-                role="group"
-                aria-label="Catalog data source"
-                data-testid="catalog-source-toggle"
-              >
-                <button
-                  type="button"
-                  aria-pressed={catalogSource === 'real'}
-                  className={`tab-btn ${catalogSource === 'real' ? 'tab-btn--active' : ''}`}
-                  onClick={() => handleSwitchCatalogSource('real')}
-                  data-testid="catalog-source-real"
-                >
-                  {t('catalog.realPublishers')} ({catalogState.realCatalog.opportunities.length})
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={catalogSource === 'synthetic'}
-                  className={`tab-btn ${catalogSource === 'synthetic' ? 'tab-btn--active' : ''}`}
-                  onClick={() => handleSwitchCatalogSource('synthetic')}
-                  data-testid="catalog-source-synthetic"
-                >
-                  {t('catalog.syntheticDemo')} ({catalogState.demoCatalog.opportunities.length})
-                </button>
-              </div>
-              <FilterBar query={query} onChange={setQuery} />
-              <div className="app__results">
-                <div className="app__list">
-                  <p className="app__count" data-testid="catalog-result-count">
-                    {opportunities.length}{' '}
-                    {opportunities.length === 1
-                      ? t('catalog.resultSingle')
-                      : t('catalog.resultPlural')}
-                  </p>
-                  {opportunities.length === 0 ? (
-                    <p className="app__empty">{t('catalog.emptySearch')}</p>
+          <div className="studio-workspace">
+            <WorkspaceSidebarNav
+              activeTab={activeTab}
+              onSelectTab={setActiveTab}
+              compareCount={compareIds.length}
+              activeSubmissionCount={activeSubmissionCount}
+            />
+
+            <div className="studio-workspace__stage">
+              {activeTab === 'discovery' && (
+                <>
+                  <div
+                    className="workspace-tabs"
+                    role="group"
+                    aria-label="Catalog data source"
+                    data-testid="catalog-source-toggle"
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={catalogSource === 'real'}
+                      className={`tab-btn ${catalogSource === 'real' ? 'tab-btn--active' : ''}`}
+                      onClick={() => handleSwitchCatalogSource('real')}
+                      data-testid="catalog-source-real"
+                    >
+                      {t('catalog.realPublishers')} ({catalogState.realCatalog.opportunities.length}
+                      )
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={catalogSource === 'synthetic'}
+                      className={`tab-btn ${catalogSource === 'synthetic' ? 'tab-btn--active' : ''}`}
+                      onClick={() => handleSwitchCatalogSource('synthetic')}
+                      data-testid="catalog-source-synthetic"
+                    >
+                      {t('catalog.syntheticDemo')} ({catalogState.demoCatalog.opportunities.length})
+                    </button>
+                  </div>
+                  <FilterBar query={query} onChange={setQuery} />
+                  <CatalogViewToolbar
+                    viewMode={catalogViewMode}
+                    onViewModeChange={setCatalogViewMode}
+                    activeQuickFilters={quickFilters}
+                    onToggleQuickFilter={handleToggleQuickFilter}
+                    onClearQuickFilters={() => setQuickFilters([])}
+                    quickFilterCounts={quickFilterCounts}
+                    sortMode={sortMode}
+                    onSortModeChange={setSortMode}
+                  />
+                  {catalogViewMode === 'grid' ? (
+                    displayedOpportunities.length === 0 ? (
+                      <p className="app__empty">{t('catalog.emptySearch')}</p>
+                    ) : (
+                      <MagazineGridView
+                        opportunities={displayedOpportunities}
+                        selectedId={selectedId}
+                        onSelect={handleSelectAndInspect}
+                        onCheckEligibility={handleCheckOpportunity}
+                        onTranslateWithAgent={handleTranslateOpportunity}
+                      />
+                    )
+                  ) : catalogViewMode === 'table' ? (
+                    displayedOpportunities.length === 0 ? (
+                      <p className="app__empty">{t('catalog.emptySearch')}</p>
+                    ) : (
+                      <CatalogQuickTable
+                        opportunities={displayedOpportunities}
+                        selectedId={selectedId}
+                        onSelect={handleSelectAndInspect}
+                      />
+                    )
                   ) : (
-                    <ul className="app__cards">
-                      {opportunities.map((opportunity) => (
-                        <li key={opportunity.id}>
-                          <OpportunityCard
-                            opportunity={opportunity}
-                            selected={selectedId === opportunity.id}
-                            onSelect={handleSelect}
+                    <div className="app__results">
+                      <div className="app__list">
+                        <p className="app__count" data-testid="catalog-result-count">
+                          {displayedOpportunities.length}{' '}
+                          {displayedOpportunities.length === 1
+                            ? t('catalog.resultSingle')
+                            : t('catalog.resultPlural')}
+                        </p>
+                        {displayedOpportunities.length === 0 ? (
+                          <p className="app__empty">{t('catalog.emptySearch')}</p>
+                        ) : (
+                          <ul className="app__cards">
+                            {displayedOpportunities.map((opportunity) => (
+                              <li key={opportunity.id}>
+                                <OpportunityCard
+                                  opportunity={opportunity}
+                                  selected={selectedId === opportunity.id}
+                                  onSelect={handleSelect}
+                                  provenanceKind={activeCatalog.provenance.kind}
+                                />
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                      <div className="app__detail">
+                        {selected === undefined ? (
+                          <p className="app__empty">{t('catalog.selectPrompt')}</p>
+                        ) : (
+                          <OpportunityDetail
+                            opportunity={selected}
+                            onClose={() => setSelectedId(null)}
+                            onCheckEligibility={handleCheckOpportunity}
+                            onTranslateWithAgent={handleTranslateOpportunity}
                             provenanceKind={activeCatalog.provenance.kind}
                           />
-                        </li>
-                      ))}
-                    </ul>
+                        )}
+                      </div>
+                    </div>
                   )}
+                </>
+              )}
+
+              {activeTab === 'batch' && (
+                <div className="workspace-stack">
+                  <BatchScreenerPanel
+                    entries={activeSourceEntries}
+                    catalogLabel={
+                      catalogSource === 'real' ? 'Real Publishers' : 'Synthetic Demo Fixtures'
+                    }
+                    wordCount={checkerWordCount}
+                    onWordCountChange={setCheckerWordCount}
+                    authorProfile={sharedAuthorProfile}
+                    onAuthorProfileChange={setSharedAuthorProfile}
+                    asOfIso={asOfIso}
+                    compareIds={compareIds}
+                    onToggleCompareId={handleToggleCompareId}
+                    onOpenCompare={() => setActiveTab('compare')}
+                    onInspectSingle={handleCheckOpportunity}
+                  />
                 </div>
-                <div className="app__detail">
-                  {selected === undefined ? (
-                    <p className="app__empty">{t('catalog.selectPrompt')}</p>
-                  ) : (
-                    <OpportunityDetail
-                      opportunity={selected}
-                      onClose={() => setSelectedId(null)}
-                      onCheckEligibility={handleCheckOpportunity}
-                      onTranslateWithAgent={handleTranslateOpportunity}
-                      provenanceKind={activeCatalog.provenance.kind}
-                    />
-                  )}
+              )}
+
+              {activeTab === 'compare' && (
+                <div className="workspace-stack">
+                  <ComparePanel
+                    entries={activeSourceEntries}
+                    selectedIds={compareIds}
+                    onToggleId={handleToggleCompareId}
+                    onClearSelection={() => setCompareIds([])}
+                    asOfIso={asOfIso}
+                    author={sharedAuthorAttributes}
+                    maxEvidenceAgeDays={sharedMaxEvidenceAgeDays}
+                    onEditAuthorProfile={() => setActiveTab('batch')}
+                  />
                 </div>
-              </div>
-            </>
-          )}
+              )}
 
-          {activeTab === 'batch' && (
-            <div className="workspace-stack">
-              <BatchScreenerPanel
-                entries={activeSourceEntries}
-                catalogLabel={
-                  catalogSource === 'real' ? 'Real Publishers' : 'Synthetic Demo Fixtures'
-                }
-                wordCount={checkerWordCount}
-                onWordCountChange={setCheckerWordCount}
-                authorProfile={sharedAuthorProfile}
-                onAuthorProfileChange={setSharedAuthorProfile}
-                asOfIso={asOfIso}
-                compareIds={compareIds}
-                onToggleCompareId={handleToggleCompareId}
-                onOpenCompare={() => setActiveTab('compare')}
-                onInspectSingle={handleCheckOpportunity}
-              />
-            </div>
-          )}
+              {activeTab === 'eligibility' && (
+                <div className="workspace-stack">
+                  <WordCounterPanel
+                    activeWordCount={checkerWordCount}
+                    onApplyWordCount={setCheckerWordCount}
+                  />
+                  <EligibilityPanel
+                    entries={checkableEntries}
+                    selectedOpportunityId={checkerOpportunityId}
+                    onSelectOpportunityId={setCheckerOpportunityId}
+                    wordCount={checkerWordCount}
+                    onWordCountChange={setCheckerWordCount}
+                    asOfIso={asOfIso}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'compare' && (
-            <div className="workspace-stack">
-              <ComparePanel
-                entries={activeSourceEntries}
-                selectedIds={compareIds}
-                onToggleId={handleToggleCompareId}
-                onClearSelection={() => setCompareIds([])}
-                asOfIso={asOfIso}
-                author={sharedAuthorAttributes}
-                maxEvidenceAgeDays={sharedMaxEvidenceAgeDays}
-                onEditAuthorProfile={() => setActiveTab('batch')}
-              />
-            </div>
-          )}
+              {activeTab === 'scheduler' && (
+                <div className="workspace-stack">
+                  <SchedulerPanel
+                    entries={checkableEntries}
+                    wordCount={checkerWordCount}
+                    asOfIso={asOfIso}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'eligibility' && (
-            <div className="workspace-stack">
-              <WordCounterPanel
-                activeWordCount={checkerWordCount}
-                onApplyWordCount={setCheckerWordCount}
-              />
-              <EligibilityPanel
-                entries={checkableEntries}
-                selectedOpportunityId={checkerOpportunityId}
-                onSelectOpportunityId={setCheckerOpportunityId}
-                wordCount={checkerWordCount}
-                onWordCountChange={setCheckerWordCount}
-                asOfIso={asOfIso}
-              />
-            </div>
-          )}
+              {activeTab === 'audit' && (
+                <div className="workspace-stack">
+                  <CatalogAuditPanel
+                    catalog={activeCatalog}
+                    entries={activeSourceEntries}
+                    asOfIso={asOfIso}
+                    author={sharedAuthorAttributes}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'scheduler' && (
-            <div className="workspace-stack">
-              <SchedulerPanel
-                entries={checkableEntries}
-                wordCount={checkerWordCount}
-                asOfIso={asOfIso}
-              />
-            </div>
-          )}
+              {activeTab === 'nodes' && (
+                <div className="workspace-stack">
+                  <PublisherNodePanel />
+                </div>
+              )}
 
-          {activeTab === 'audit' && (
-            <div className="workspace-stack">
-              <CatalogAuditPanel
-                catalog={activeCatalog}
-                entries={activeSourceEntries}
-                asOfIso={asOfIso}
-                author={sharedAuthorAttributes}
-              />
-            </div>
-          )}
+              {activeTab === 'translator' && (
+                <div className="workspace-stack">
+                  <AgentTranslatorPanel
+                    opportunities={activeCatalog.opportunities}
+                    initialOpportunityId={translatorOpportunityId}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'nodes' && (
-            <div className="workspace-stack">
-              <PublisherNodePanel />
-            </div>
-          )}
+              {activeTab === 'tracker' && (
+                <div className="workspace-stack">
+                  <SubmissionTrackerPanel
+                    opportunities={activeCatalog.opportunities}
+                    trackerState={trackerState}
+                    onTrackerStateChange={handleTrackerStateChange}
+                    defaultWordCount={checkerWordCount}
+                    asOfIso={asOfIso}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'translator' && (
-            <div className="workspace-stack">
-              <AgentTranslatorPanel
-                opportunities={activeCatalog.opportunities}
-                initialOpportunityId={translatorOpportunityId}
-              />
-            </div>
-          )}
+              {activeTab === 'rights' && (
+                <div className="workspace-stack">
+                  <RightsAnalyzerPanel opportunities={activeCatalog.opportunities} />
+                </div>
+              )}
 
-          {activeTab === 'tracker' && (
-            <div className="workspace-stack">
-              <SubmissionTrackerPanel
-                opportunities={activeCatalog.opportunities}
-                trackerState={trackerState}
-                onTrackerStateChange={handleTrackerStateChange}
-                defaultWordCount={checkerWordCount}
-                asOfIso={asOfIso}
-              />
-            </div>
-          )}
+              {activeTab === 'preflight' && (
+                <div className="workspace-stack">
+                  <SubmissionPreflightPanel
+                    opportunities={activeCatalog.opportunities}
+                    trackerState={trackerState}
+                    defaultWordCount={checkerWordCount}
+                    asOfIso={asOfIso}
+                  />
+                </div>
+              )}
 
-          {activeTab === 'rights' && (
-            <div className="workspace-stack">
-              <RightsAnalyzerPanel opportunities={activeCatalog.opportunities} />
+              {activeTab === 'conformance' && (
+                <div className="workspace-stack">
+                  <ConformancePanel
+                    opportunities={activeCatalog.opportunities}
+                    catalogKind={catalogSource}
+                    trackerState={trackerState}
+                  />
+                </div>
+              )}
             </div>
-          )}
-
-          {activeTab === 'preflight' && (
-            <div className="workspace-stack">
-              <SubmissionPreflightPanel
-                opportunities={activeCatalog.opportunities}
-                trackerState={trackerState}
-                defaultWordCount={checkerWordCount}
-                asOfIso={asOfIso}
-              />
-            </div>
-          )}
-
-          {activeTab === 'conformance' && (
-            <div className="workspace-stack">
-              <ConformancePanel
-                opportunities={activeCatalog.opportunities}
-                catalogKind={catalogSource}
-                trackerState={trackerState}
-              />
-            </div>
-          )}
+          </div>
         </main>
       )}
+
+      <StudioFooter
+        onOpenCommandPalette={() => setCommandOpen(true)}
+        onOpenDesignSystem={() => setDesignDrawerOpen(true)}
+      />
+
+      <CommandPalette
+        open={commandOpen}
+        onClose={() => setCommandOpen(false)}
+        onSelectTab={setActiveTab}
+        onSelectPublisher={handleJumpToPublisher}
+        opportunities={activeCatalog?.opportunities ?? []}
+      />
+
+      <DesignSystemShowcaseDrawer
+        open={designDrawerOpen}
+        onClose={() => setDesignDrawerOpen(false)}
+      />
+
+      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }
