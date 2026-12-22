@@ -1,10 +1,12 @@
 /**
  * WaveHunter discovery and evidence-grounded verification shell.
  *
- * Loads and validates the synthetic demo catalog at startup, mounts the
- * official nsDeploy browser workbench (with WaveHunter security hardening),
- * and provides focused workspace tabs for:
- *   - Discovery (filterable opportunity catalog)
+ * Loads and validates both the curated Real Publisher Opportunity Catalog
+ * (verified against official publisher guidelines) and the strictly separated
+ * synthetic demo catalog at startup, mounts the official nsDeploy browser
+ * workbench (with WaveHunter security hardening), and provides focused
+ * workspace tabs for:
+ *   - Discovery (filterable real-publisher catalog + separate synthetic fixtures)
  *   - Eligibility & Word Count (strictly browser-local counter + deterministic rules)
  *   - Scheduler (conservative budget & simultaneous-submission planner)
  *   - Publisher Nodes (Profile 0.2 static node generator & contract inspector)
@@ -16,7 +18,8 @@ import type { CatalogQuery } from './domain/catalog';
 import { DEFAULT_QUERY, parseCatalogQuery, searchOpportunities } from './domain/catalog';
 import { loadDemoCatalog } from './data/demoCatalog';
 import { buildDemoCheckableEntries } from './data/demoEvidence';
-import { DemoBanner } from './components/Badges';
+import { buildRealCheckableEntries, loadRealCatalog } from './data/realCatalog';
+import { DemoBanner, RealCatalogBanner } from './components/Badges';
 import { FilterBar } from './components/FilterBar';
 import { OpportunityCard } from './components/OpportunityCard';
 import { OpportunityDetail } from './components/OpportunityDetail';
@@ -28,9 +31,14 @@ import { AgentWorkbench } from './agent/AgentWorkbench';
 
 type CatalogState =
   | { readonly kind: 'loading' }
-  | { readonly kind: 'ready'; readonly catalog: OpportunityCatalog }
+  | {
+      readonly kind: 'ready';
+      readonly realCatalog: OpportunityCatalog;
+      readonly demoCatalog: OpportunityCatalog;
+    }
   | { readonly kind: 'error'; readonly message: string };
 
+type CatalogSource = 'real' | 'synthetic';
 type WorkspaceTab = 'discovery' | 'eligibility' | 'scheduler' | 'nodes';
 
 function queryToSearchParams(query: CatalogQuery): URLSearchParams {
@@ -45,6 +53,7 @@ function queryToSearchParams(query: CatalogQuery): URLSearchParams {
 
 export function App(): React.ReactElement {
   const [catalogState, setCatalogState] = useState<CatalogState>({ kind: 'loading' });
+  const [catalogSource, setCatalogSource] = useState<CatalogSource>('real');
   const [query, setQuery] = useState<CatalogQuery>(DEFAULT_QUERY);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -53,15 +62,28 @@ export function App(): React.ReactElement {
   const [checkerOpportunityId, setCheckerOpportunityId] = useState('lantern-grove-fiction-demo');
   const asOfIso = useMemo(() => new Date().toISOString(), []);
 
-  // Load and validate the demo catalog once.
+  // Load and validate both catalogs once; keep real and synthetic records strictly separated.
   useEffect(() => {
-    const result = loadDemoCatalog();
-    if (result.ok) {
-      setCatalogState({ kind: 'ready', catalog: result.value });
+    const realResult = loadRealCatalog();
+    const demoResult = loadDemoCatalog();
+    if (realResult.ok && demoResult.ok) {
+      setCatalogState({
+        kind: 'ready',
+        realCatalog: realResult.value,
+        demoCatalog: demoResult.value,
+      });
     } else {
+      const errors = [
+        ...(realResult.ok
+          ? []
+          : realResult.errors.map((e) => `realCatalog.${e.path}: ${e.message}`)),
+        ...(demoResult.ok
+          ? []
+          : demoResult.errors.map((e) => `demoCatalog.${e.path}: ${e.message}`)),
+      ];
       setCatalogState({
         kind: 'error',
-        message: result.errors.map((e) => `${e.path}: ${e.message}`).join('\n'),
+        message: errors.join('\n'),
       });
     }
   }, []);
@@ -94,23 +116,36 @@ export function App(): React.ReactElement {
     window.history.replaceState(null, '', next);
   }, [query]);
 
+  const activeCatalog = useMemo<OpportunityCatalog | undefined>(() => {
+    if (catalogState.kind !== 'ready') return undefined;
+    return catalogSource === 'real' ? catalogState.realCatalog : catalogState.demoCatalog;
+  }, [catalogState, catalogSource]);
+
   const opportunities = useMemo<Opportunity[]>(() => {
-    if (catalogState.kind !== 'ready') return [];
-    return searchOpportunities(catalogState.catalog.opportunities, query);
-  }, [catalogState, query]);
+    if (activeCatalog === undefined) return [];
+    return searchOpportunities(activeCatalog.opportunities, query);
+  }, [activeCatalog, query]);
 
   const checkableEntries = useMemo(() => {
     if (catalogState.kind !== 'ready') return [];
-    return buildDemoCheckableEntries(catalogState.catalog.opportunities);
+    return [
+      ...buildRealCheckableEntries(catalogState.realCatalog.opportunities),
+      ...buildDemoCheckableEntries(catalogState.demoCatalog.opportunities),
+    ];
   }, [catalogState]);
 
   const selected = useMemo<Opportunity | undefined>(() => {
-    if (catalogState.kind !== 'ready' || selectedId === null) return undefined;
-    return catalogState.catalog.opportunities.find((o) => o.id === selectedId);
-  }, [catalogState, selectedId]);
+    if (activeCatalog === undefined || selectedId === null) return undefined;
+    return activeCatalog.opportunities.find((o) => o.id === selectedId);
+  }, [activeCatalog, selectedId]);
 
   const handleSelect = useCallback((id: string) => {
     setSelectedId((prev) => (prev === id ? null : id));
+  }, []);
+
+  const handleSwitchCatalogSource = useCallback((next: CatalogSource) => {
+    setCatalogSource(next);
+    setSelectedId(null);
   }, []);
 
   const handleCheckOpportunity = useCallback((id: string) => {
@@ -133,8 +168,18 @@ export function App(): React.ReactElement {
         </div>
       </header>
 
-      {catalogState.kind === 'ready' && <DemoBanner note={catalogState.catalog.provenance.note} />}
-      {catalogState.kind === 'ready' && <AgentWorkbench catalog={catalogState.catalog} />}
+      {catalogState.kind === 'ready' && catalogSource === 'real' && (
+        <RealCatalogBanner
+          count={catalogState.realCatalog.opportunities.length}
+          note={catalogState.realCatalog.provenance.note}
+        />
+      )}
+      {catalogState.kind === 'ready' && catalogSource === 'synthetic' && (
+        <DemoBanner note={catalogState.demoCatalog.provenance.note} />
+      )}
+      {catalogState.kind === 'ready' && (
+        <AgentWorkbench catalog={catalogState.demoCatalog} realCatalog={catalogState.realCatalog} />
+      )}
 
       {queryError !== null && (
         <div className="app__error" role="alert">
@@ -151,7 +196,7 @@ export function App(): React.ReactElement {
         </div>
       )}
 
-      {catalogState.kind === 'ready' && (
+      {catalogState.kind === 'ready' && activeCatalog !== undefined && (
         <main className="app__main">
           <nav className="workspace-tabs" aria-label="WaveHunter workspace sections" role="tablist">
             <button
@@ -198,11 +243,37 @@ export function App(): React.ReactElement {
 
           {activeTab === 'discovery' && (
             <>
+              <div
+                className="workspace-tabs"
+                role="group"
+                aria-label="Catalog data source"
+                data-testid="catalog-source-toggle"
+              >
+                <button
+                  type="button"
+                  aria-pressed={catalogSource === 'real'}
+                  className={`tab-btn ${catalogSource === 'real' ? 'tab-btn--active' : ''}`}
+                  onClick={() => handleSwitchCatalogSource('real')}
+                  data-testid="catalog-source-real"
+                >
+                  Real Publishers ({catalogState.realCatalog.opportunities.length})
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={catalogSource === 'synthetic'}
+                  className={`tab-btn ${catalogSource === 'synthetic' ? 'tab-btn--active' : ''}`}
+                  onClick={() => handleSwitchCatalogSource('synthetic')}
+                  data-testid="catalog-source-synthetic"
+                >
+                  Synthetic Demo Fixtures ({catalogState.demoCatalog.opportunities.length})
+                </button>
+              </div>
               <FilterBar query={query} onChange={setQuery} />
               <div className="app__results">
                 <div className="app__list">
-                  <p className="app__count">
-                    {opportunities.length} opportunity{opportunities.length === 1 ? '' : 'ies'}
+                  <p className="app__count" data-testid="catalog-result-count">
+                    {opportunities.length}{' '}
+                    {opportunities.length === 1 ? 'opportunity' : 'opportunities'}
                   </p>
                   {opportunities.length === 0 ? (
                     <p className="app__empty">No opportunities match the current filters.</p>
@@ -214,6 +285,7 @@ export function App(): React.ReactElement {
                             opportunity={opportunity}
                             selected={selectedId === opportunity.id}
                             onSelect={handleSelect}
+                            provenanceKind={activeCatalog.provenance.kind}
                           />
                         </li>
                       ))}
@@ -228,6 +300,7 @@ export function App(): React.ReactElement {
                       opportunity={selected}
                       onClose={() => setSelectedId(null)}
                       onCheckEligibility={handleCheckOpportunity}
+                      provenanceKind={activeCatalog.provenance.kind}
                     />
                   )}
                 </div>

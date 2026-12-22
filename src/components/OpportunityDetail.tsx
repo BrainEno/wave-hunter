@@ -1,6 +1,6 @@
 /** Full opportunity detail view with explicit unknown/stale states. */
 
-import type { Opportunity } from '../domain/opportunity';
+import type { CatalogProvenance, Opportunity } from '../domain/opportunity';
 import {
   UNKNOWN_LABEL,
   formatAiPolicy,
@@ -11,16 +11,18 @@ import {
   formatType,
   formatWordCount,
 } from './format';
-import { StatusBadge, VerificationBadge } from './Badges';
+import { ProvenanceBadge, StatusBadge, VerificationBadge } from './Badges';
 
 interface OpportunityDetailProps {
   readonly opportunity: Opportunity;
+  readonly provenanceKind?: CatalogProvenance['kind'];
   readonly onClose: () => void;
   readonly onCheckEligibility?: (opportunityId: string) => void;
 }
 
 export function OpportunityDetail({
   opportunity,
+  provenanceKind,
   onClose,
   onCheckEligibility,
 }: OpportunityDetailProps): React.ReactElement {
@@ -51,6 +53,7 @@ export function OpportunityDetail({
       </div>
 
       <div className="detail__badges">
+        {provenanceKind !== undefined && <ProvenanceBadge kind={provenanceKind} />}
         <StatusBadge status={opportunity.status} />
         <VerificationBadge verification={opportunity.verificationStatus} />
         <span className="detail__verified">

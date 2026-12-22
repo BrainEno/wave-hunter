@@ -36,6 +36,7 @@ import type { ConsentRequestInfo, ConsentUiDecision } from './security/consentLe
 
 interface AgentWorkbenchProps {
   readonly catalog: OpportunityCatalog;
+  readonly realCatalog?: OpportunityCatalog;
   readonly initialAsOf?: string;
 }
 
@@ -183,7 +184,11 @@ interface PendingAsk {
   readonly resolve: (decision: ConsentUiDecision) => void;
 }
 
-export function AgentWorkbench({ catalog, initialAsOf }: AgentWorkbenchProps): React.ReactElement {
+export function AgentWorkbench({
+  catalog,
+  realCatalog,
+  initialAsOf,
+}: AgentWorkbenchProps): React.ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const securityRef = useRef<HardenedRuntime | null>(null);
   const coreStoreRef = useRef<MutableCoreActionStore | null>(null);
@@ -263,9 +268,14 @@ export function AgentWorkbench({ catalog, initialAsOf }: AgentWorkbenchProps): R
               if (pendingAskRef.current === null) showNextPendingAsk();
             }),
         });
-        const coreStore = createRuntimeCoreActionStore(catalog);
+        const coreStore = createRuntimeCoreActionStore(catalog, realCatalog);
         coreStoreRef.current = coreStore;
-        registeredActionRefsRef.current = registerWaveHunterActions(runtime, catalog, coreStore);
+        registeredActionRefsRef.current = registerWaveHunterActions(
+          runtime,
+          catalog,
+          coreStore,
+          realCatalog,
+        );
         host.querySelector('.ns-inputbar')?.setAttribute('hidden', '');
         if (!cancelled) {
           setWorkbench({
@@ -288,7 +298,7 @@ export function AgentWorkbench({ catalog, initialAsOf }: AgentWorkbenchProps): R
     return () => {
       cancelled = true;
     };
-  }, [catalog, expanded, workbench.status]);
+  }, [catalog, expanded, realCatalog, workbench.status]);
 
   /**
    * Show the next queued consent prompt (if any). Called after each answer;

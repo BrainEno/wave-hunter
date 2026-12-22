@@ -3,6 +3,7 @@ import { failure, success, type ValidationResult } from '../domain/validation';
 import type { EligibilityEvidence } from '../eligibility/engine';
 import type { SchedulerEvidence } from '../scheduler/scheduler';
 import { buildDemoCheckableEntries } from '../data/demoEvidence';
+import { buildRealCheckableEntries } from '../data/realCatalog';
 import { CORE_ACTIONS, type CoreActionContext } from './coreActions';
 import { SITE_ACTIONS } from './siteActions';
 import type {
@@ -31,14 +32,19 @@ export interface ExecutedCoreActionResult<TOutput> {
  * peer opportunities fetched after explicit user consent so `check_eligibility`
  * and `plan_submission_schedule` can run deterministically on remote guidelines too.
  */
-export function createRuntimeCoreActionStore(catalog: OpportunityCatalog): MutableCoreActionStore {
-  const entries = buildDemoCheckableEntries(catalog.opportunities);
+export function createRuntimeCoreActionStore(
+  catalog: OpportunityCatalog,
+  realCatalog?: OpportunityCatalog,
+): MutableCoreActionStore {
+  const realEntries =
+    realCatalog !== undefined ? buildRealCheckableEntries(realCatalog.opportunities) : [];
+  const demoEntries = buildDemoCheckableEntries(catalog.opportunities);
   const opportunities: Opportunity[] = [];
   const seenIds = new Set<string>();
   const eligibilityEvidenceByOpportunity = new Map<string, readonly EligibilityEvidence[]>();
   const schedulerEvidence: SchedulerEvidence[] = [];
 
-  for (const entry of entries) {
+  for (const entry of [...realEntries, ...demoEntries]) {
     if (!seenIds.has(entry.opportunity.id)) {
       seenIds.add(entry.opportunity.id);
       opportunities.push(entry.opportunity);
@@ -199,8 +205,14 @@ export async function executeRegisteredCoreAction<TOutput>(
 export function registerWaveHunterActions(
   runtime: NsdeployRuntime,
   catalog: OpportunityCatalog,
-  store: MutableCoreActionStore = createRuntimeCoreActionStore(catalog),
+  store?: MutableCoreActionStore,
+  realCatalog?: OpportunityCatalog,
 ): readonly string[] {
+  const activeStore = store ?? createRuntimeCoreActionStore(catalog, realCatalog);
+  const discoveryOpportunities =
+    realCatalog !== undefined
+      ? [...realCatalog.opportunities, ...catalog.opportunities]
+      : catalog.opportunities;
   const registered: string[] = [];
 
   for (const action of SITE_ACTIONS) {
@@ -211,7 +223,7 @@ export function registerWaveHunterActions(
       effect: action.effect,
       availability: 'local-only',
       timeoutMs: 10_000,
-      execute: (input) => action.handler(input, catalog.opportunities),
+      execute: (input) => action.handler(input, discoveryOpportunities),
     };
     registered.push(runtime.actions.register(definition));
   }
@@ -224,7 +236,7 @@ export function registerWaveHunterActions(
       effect: action.effect,
       availability: 'local-only',
       timeoutMs: 10_000,
-      execute: (input) => action.handler(input, store.context),
+      execute: (input) => action.handler(input, activeStore.context),
     };
     registered.push(runtime.actions.register(definition));
   }

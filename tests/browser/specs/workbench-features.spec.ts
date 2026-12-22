@@ -139,4 +139,40 @@ test.describe('workbench features under enforcing CSP', () => {
 
     expect(violations).toEqual([]);
   });
+
+  test('loads the curated real-publisher catalog by default and keeps synthetic fixtures separated', async ({
+    page,
+  }) => {
+    await page.goto('/');
+
+    // Default view is the real publisher catalog (25 opportunities), strictly separated from synthetic demos.
+    await expect(page.getByTestId('real-catalog-banner')).toBeVisible();
+    await expect(page.getByTestId('synthetic-demo-banner')).toHaveCount(0);
+    await expect(page.getByTestId('catalog-result-count')).toContainText('25 opportunities');
+    await expect(page.getByTestId('opportunity-card-real-one-story')).toBeVisible();
+
+    // Open a real publisher detail and jump straight to Eligibility.
+    await page.getByTestId('opportunity-card-real-one-story').click();
+    await expect(page.getByRole('button', { name: 'Check eligibility' })).toBeVisible();
+    await page.getByRole('button', { name: 'Check eligibility' }).click();
+    await expect(page.getByTestId('eligibility-word-count')).toHaveValue('2000');
+    // One Story minimum is 3,000 words, so 2,000 words fails minimum-words; 5,000 words passes word/fee/AI rules
+    // while conservatively remaining Needs manual verification because One Story closes on a cap (unknown deadline).
+    await expect(page.getByTestId('rule-minimum-words')).toContainText('fail');
+    await page.getByTestId('eligibility-word-count').fill('5000');
+    await expect(page.getByTestId('rule-minimum-words')).toContainText('pass');
+    await expect(page.getByTestId('rule-maximum-words')).toContainText('pass');
+    await expect(page.getByTestId('rule-fee-budget')).toContainText('pass');
+    await expect(page.getByTestId('eligibility-decision')).toContainText(
+      'Needs manual verification',
+    );
+
+    // Switch back to Discovery and toggle to Synthetic Demo Fixtures — never mixed with real entries.
+    await page.getByTestId('tab-discovery').click();
+    await page.getByTestId('catalog-source-synthetic').click();
+    await expect(page.getByTestId('synthetic-demo-banner')).toBeVisible();
+    await expect(page.getByTestId('real-catalog-banner')).toHaveCount(0);
+    await expect(page.getByTestId('catalog-result-count')).toContainText('8 opportunities');
+    await expect(page.getByTestId('opportunity-card-real-one-story')).toHaveCount(0);
+  });
 });
