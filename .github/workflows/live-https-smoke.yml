@@ -32,4 +32,4 @@ jobs:
         env:
           EXPECTED_SHA: ${{ github.sha }}
           EXPECTED_BRANCH: ${{ github.ref_name }}
-          PRODUCTION_BRANCH: agent/gemini/17-open-agentic-web-interop
+          PRODUCTION_BRANCH: main
