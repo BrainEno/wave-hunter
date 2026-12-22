@@ -10,6 +10,7 @@ export interface ConsentInfo {
 }
 
 export interface RuntimeNetwork {
+  readonly name?: string;
   setLink(reference: string, target: string): void;
 }
 
@@ -25,12 +26,40 @@ export interface RuntimeRunResult {
   readonly presentation?: unknown;
 }
 
+export interface RuntimeActionReceipt {
+  readonly action: string;
+  readonly requestId: string;
+  readonly status: 'succeeded' | 'unknown' | 'not_started';
+  readonly result?: unknown;
+  readonly error?: string;
+}
+
+export interface RuntimeActionRegistry {
+  prepare(
+    component: {
+      readonly kind: 'action';
+      readonly id: string;
+      readonly action: string;
+      readonly label?: string;
+      readonly arguments?: Readonly<Record<string, unknown>>;
+    },
+    values?: Readonly<Record<string, unknown>>,
+  ): readonly unknown[];
+  execute(
+    plan: readonly unknown[],
+    confirm: (preview: readonly unknown[]) => boolean | Promise<boolean>,
+    invocationId: string,
+  ): Promise<readonly RuntimeActionReceipt[] | null>;
+}
+
 export interface RuntimeEngine {
   readonly top: RuntimeTop | null;
   /** The router the engine selected at load time (user override wins). */
   readonly userRouter?: { readonly baseUrl: string; readonly mock: boolean };
   /** Origins the upstream engine validated for links (used to map host→origin). */
   readonly runtimeAllowedPeers?: ReadonlySet<string>;
+  /** Upstream ActionRegistry instance hosting registered browser capabilities. */
+  readonly actions?: RuntimeActionRegistry;
   /**
    * Upstream compiled-peer cache. WaveHunter clears it before every consented
    * peer run so the peer manifest is re-fetched and re-verified (identity,
@@ -41,7 +70,10 @@ export interface RuntimeEngine {
   onConsent: ((info: ConsentInfo) => Promise<ConsentDecision>) | null;
   requestConsent(info: ConsentInfo): Promise<ConsentDecision>;
   resetHistory(): void;
-  runTurn(userText: string): Promise<RuntimeRunResult>;
+  runTurn(
+    userText: string,
+    options?: { readonly slyData?: Readonly<Record<string, unknown>> },
+  ): Promise<RuntimeRunResult>;
   submitActions(input: {
     readonly turnId: string;
     readonly componentId: string;

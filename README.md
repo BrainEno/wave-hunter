@@ -6,18 +6,27 @@ WaveHunter helps independent writers verify whether literary submission opportun
 
 ## Challenge MVP
 
-- English-language fiction and poetry.
+- English-language fiction and poetry (including speculative fiction).
 - Official-source evidence for every material rule.
-- Deterministic eligibility and conflict checks: pass, fail, unknown.
+- Deterministic eligibility and conflict checks: `pass`, `fail`, `unknown`.
 - Submission scheduling using simultaneous-submission rules, open windows, fees, and evidenced response times.
-- Static publisher nodes that can publish machine-readable guidelines.
+- Static publisher nodes that publish machine-readable manifests, networks, and `guidelines.json`.
 - Manuscript text stays in the browser; word count is calculated locally.
 
 No accounts, Career Memory, manuscript uploads, deep analysis, form filling, automatic submission, database, queue, Redis, Kafka, or microservices.
 
 ## Current status
 
-`main` currently contains the documentation and architecture baseline. Application implementation is under review in open PRs #7, #8, and #9; these branches are not yet merged or deployed. Their source code and local tests do not establish end-to-end Open Agentic Web conformance. See the [roadmap](docs/ROADMAP.md), [compliance checklist](docs/OPEN_AGENTIC_WEB_COMPLIANCE.md), and [latest gap analysis](docs/OPEN_AGENTIC_WEB_GAP_ANALYSIS.md) for the verified status and remaining blockers.
+WaveHunter is now an integrated Vite/React application using the pinned upstream `nsdeploy/runtime` browser bundle (`public/runtime/`, Apache-2.0) with a genuine two-agent network (`wave_hunter_assistant` delegating to internal helper `publisher_evidence_normalizer`), four registered deterministic browser actions (`search_opportunities`, `get_opportunity`, `check_eligibility`, `plan_submission_schedule`), and three static fictional publisher nodes (`lantern-grove`, `briarwood`, `copper-harbor`).
+
+Verification layers are tracked separately:
+
+- **Implemented in source**: two-agent network (`public/wave_hunter.network.json`), manifest (`public/agent-manifest.json`), four deterministic runtime actions (`src/agent/runtimeActions.ts`), origin trust/consent/fetch-guard/provenance security layer (`src/agent/security/`), speculative-fiction writer workflow UI (`src/agent/AgentWorkbench.tsx`), local word counter, eligibility engine, scheduler, and publisher-node generator (`src/publisherNode/`).
+- **Covered by automated unit/schema tests (`pnpm test`, `pnpm nodes:check`)**: domain validation, JSON Schema contracts, deterministic eligibility/scheduling, recursive manuscript-privacy guards, security modules, runtime action registration, and publisher-node artifact generation.
+- **Verified in a real Chromium browser (`pnpm test:browser`)**: multi-origin localhost interoperability across six distinct HTTP origins (app `:4173`, Lantern Grove `:4611`, test LLM router `:4612`, attacker `:4613`, Briarwood `:4614`, Copper Harbor `:4615`), proving internal two-agent delegation, CRUSE-confirmed deterministic `check_eligibility`, explicit consent allow/deny/revoke/identity-swap, redirect fail-closed, router isolation, BYOK key isolation, private-context `slyData` filtering, CORS failure, malformed/unexpected/unsupported payloads, invalid networks, missing agent refs, cycle detection, and budget exhaustion.
+- **Verified on public HTTPS hosting**: **Not yet verified.** Production HTTPS hosting credentials and a funded no-key default inference router are not available in this repository; see [Publisher Node Deployment Guide](docs/PUBLISHER_NODE_DEPLOYMENT.md) for the exact static HTTPS deployment steps required by the maintainer.
+
+See the [roadmap](docs/ROADMAP.md), [compliance checklist](docs/OPEN_AGENTIC_WEB_COMPLIANCE.md), [gap analysis](docs/OPEN_AGENTIC_WEB_GAP_ANALYSIS.md), and [runtime integration notes](docs/NSDEPLOY_RUNTIME.md) for full details and remaining blockers.
 
 ## Normative challenge specification
 

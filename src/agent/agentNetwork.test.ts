@@ -16,7 +16,12 @@ describe('published agent manifest', () => {
     expect(result.value.brand).toBe('WaveHunter Opportunity Discovery');
     expect(result.value.networks[0]?.name).toBe('wave_hunter');
     expect(result.value.networks[0]?.front_man).toBe('wave_hunter_assistant');
-    expect(result.value.actions?.agentTools).toEqual(['search_opportunities', 'get_opportunity']);
+    expect(result.value.actions?.agentTools).toEqual([
+      'search_opportunities',
+      'get_opportunity',
+      'check_eligibility',
+      'plan_submission_schedule',
+    ]);
   });
 
   it('rejects a manifest with duplicate network names', () => {
@@ -74,10 +79,19 @@ describe('published agent network definition', () => {
     if (!result.ok) return;
     expect(result.value.llm_config.model_name).toBe('alibaba/qwen3.8-flash');
     expect(result.value.tools.some((t) => t.name === 'wave_hunter_assistant')).toBe(true);
+    expect(result.value.tools.some((t) => t.name === 'publisher_evidence_normalizer')).toBe(true);
+    const assistant = result.value.tools.find((t) => t.name === 'wave_hunter_assistant');
+    expect(assistant?.tools).toContain('publisher_evidence_normalizer');
     expect(result.value.link_slots?.['fictional_publisher']?.callers).toEqual([
       'wave_hunter_assistant',
     ]);
-    expect(result.value.tools.filter((tool) => tool.function !== undefined)).toHaveLength(1);
+    expect(result.value.link_slots?.['briarwood_speculative']?.callers).toEqual([
+      'wave_hunter_assistant',
+    ]);
+    expect(result.value.link_slots?.['copper_harbor_poetry']?.callers).toEqual([
+      'wave_hunter_assistant',
+    ]);
+    expect(result.value.tools.filter((tool) => tool.function !== undefined)).toHaveLength(2);
   });
 
   it('rejects a network whose front agent is missing from the tools list', () => {
