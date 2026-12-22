@@ -35,6 +35,12 @@ import { BatchScreenerPanel } from './components/BatchScreenerPanel';
 import { ComparePanel } from './components/ComparePanel';
 import { CatalogAuditPanel } from './components/CatalogAuditPanel';
 import { MAX_COMPARE_ITEMS } from './compare/opportunityComparator';
+import {
+  buildAuthorWorkAttributes,
+  DEFAULT_SHARED_AUTHOR_PROFILE,
+  parseMaxEvidenceAgeDays,
+  type SharedAuthorProfileDraft,
+} from './batch/authorProfile';
 import { AgentWorkbench } from './agent/AgentWorkbench';
 
 type CatalogState =
@@ -68,9 +74,21 @@ export function App(): React.ReactElement {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('discovery');
   const [checkerWordCount, setCheckerWordCount] = useState<number | null>(2000);
+  const [sharedAuthorProfile, setSharedAuthorProfile] = useState<SharedAuthorProfileDraft>(
+    DEFAULT_SHARED_AUTHOR_PROFILE,
+  );
   const [checkerOpportunityId, setCheckerOpportunityId] = useState('lantern-grove-fiction-demo');
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const asOfIso = useMemo(() => new Date().toISOString(), []);
+
+  const sharedAuthorAttributes = useMemo(
+    () => buildAuthorWorkAttributes(sharedAuthorProfile, checkerWordCount),
+    [sharedAuthorProfile, checkerWordCount],
+  );
+  const sharedMaxEvidenceAgeDays = useMemo(
+    () => parseMaxEvidenceAgeDays(sharedAuthorProfile.maxEvidenceAgeDays, 90),
+    [sharedAuthorProfile.maxEvidenceAgeDays],
+  );
 
   // Load and validate both catalogs once; keep real and synthetic records strictly separated.
   useEffect(() => {
@@ -378,6 +396,8 @@ export function App(): React.ReactElement {
                 }
                 wordCount={checkerWordCount}
                 onWordCountChange={setCheckerWordCount}
+                authorProfile={sharedAuthorProfile}
+                onAuthorProfileChange={setSharedAuthorProfile}
                 asOfIso={asOfIso}
                 compareIds={compareIds}
                 onToggleCompareId={handleToggleCompareId}
@@ -395,7 +415,9 @@ export function App(): React.ReactElement {
                 onToggleId={handleToggleCompareId}
                 onClearSelection={() => setCompareIds([])}
                 asOfIso={asOfIso}
-                wordCount={checkerWordCount}
+                author={sharedAuthorAttributes}
+                maxEvidenceAgeDays={sharedMaxEvidenceAgeDays}
+                onEditAuthorProfile={() => setActiveTab('batch')}
               />
             </div>
           )}
@@ -433,6 +455,7 @@ export function App(): React.ReactElement {
                 catalog={activeCatalog}
                 entries={activeSourceEntries}
                 asOfIso={asOfIso}
+                author={sharedAuthorAttributes}
               />
             </div>
           )}

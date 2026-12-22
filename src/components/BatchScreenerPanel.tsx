@@ -10,7 +10,13 @@
 
 import { useMemo, useState } from 'react';
 import { GENRES, type Genre, type OpportunityStatus } from '../domain/opportunity';
-import type { AuthorWorkAttributes, EligibilityDecision } from '../eligibility/engine';
+import type { EligibilityDecision } from '../eligibility/engine';
+import {
+  buildAuthorWorkAttributes,
+  parseMaxEvidenceAgeDays,
+  type SharedAuthorProfileDraft,
+  type TriBoolString,
+} from '../batch/authorProfile';
 import {
   evaluateBatchEligibility,
   type BatchCheckableEntry,
@@ -24,19 +30,13 @@ interface BatchScreenerPanelProps {
   readonly catalogLabel: string;
   readonly wordCount: number | null;
   readonly onWordCountChange: (value: number | null) => void;
+  readonly authorProfile: SharedAuthorProfileDraft;
+  readonly onAuthorProfileChange: (next: SharedAuthorProfileDraft) => void;
   readonly asOfIso: string;
   readonly compareIds: readonly string[];
   readonly onToggleCompareId: (id: string) => void;
   readonly onOpenCompare: () => void;
   readonly onInspectSingle: (id: string) => void;
-}
-
-type TriBool = 'unknown' | 'true' | 'false';
-
-function parseTriBool(value: TriBool): boolean | null {
-  if (value === 'true') return true;
-  if (value === 'false') return false;
-  return null;
 }
 
 function decisionBadgeClass(decision: EligibilityDecision): string {
@@ -56,21 +56,29 @@ export function BatchScreenerPanel({
   catalogLabel,
   wordCount,
   onWordCountChange,
+  authorProfile,
+  onAuthorProfileChange,
   asOfIso,
   compareIds,
   onToggleCompareId,
   onOpenCompare,
   onInspectSingle,
 }: BatchScreenerPanelProps): React.ReactElement {
-  const [genre, setGenre] = useState<Genre>('fiction');
-  const [language, setLanguage] = useState('en');
-  const [published, setPublished] = useState<TriBool>('false');
-  const [simultaneous, setSimultaneous] = useState<TriBool>('true');
-  const [maxFeeAmount, setMaxFeeAmount] = useState('5');
-  const [maxFeeCurrency, setMaxFeeCurrency] = useState('USD');
-  const [aiUse, setAiUse] = useState<'none' | 'used' | 'unknown'>('none');
-  const [rightsInput, setRightsInput] = useState('');
-  const [maxEvidenceAgeDays, setMaxEvidenceAgeDays] = useState('90');
+  const {
+    genre,
+    language,
+    published,
+    simultaneous,
+    maxFeeAmount,
+    maxFeeCurrency,
+    aiUse,
+    rightsInput,
+    maxEvidenceAgeDays,
+  } = authorProfile;
+
+  const updateProfile = (patch: Partial<SharedAuthorProfileDraft>) => {
+    onAuthorProfileChange({ ...authorProfile, ...patch });
+  };
 
   const [decisionFilter, setDecisionFilter] = useState<BatchDecisionFilter>('all');
   const [statusFilter, setStatusFilter] = useState<'all' | OpportunityStatus>('all');
@@ -80,40 +88,12 @@ export function BatchScreenerPanel({
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [exportFormat, setExportFormat] = useState<DossierFormat | null>(null);
 
-  const author = useMemo<AuthorWorkAttributes>(() => {
-    const parsedFee = Number.parseFloat(maxFeeAmount);
-    const feeBudget =
-      Number.isFinite(parsedFee) && parsedFee >= 0 && /^[A-Za-z]{3}$/.test(maxFeeCurrency.trim())
-        ? { amount: parsedFee, currency: maxFeeCurrency.trim().toUpperCase() }
-        : null;
-    const rights = rightsInput
-      .split(',')
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-    return {
-      genre,
-      language: language.trim() || 'en',
-      wordCount,
-      published: parseTriBool(published),
-      simultaneousSubmissionsAllowed: parseTriBool(simultaneous),
-      maximumFee: feeBudget,
-      aiUse,
-      rightsConstraints: rights,
-    };
-  }, [
-    genre,
-    language,
-    wordCount,
-    published,
-    simultaneous,
-    maxFeeAmount,
-    maxFeeCurrency,
-    aiUse,
-    rightsInput,
-  ]);
+  const author = useMemo(
+    () => buildAuthorWorkAttributes(authorProfile, wordCount),
+    [authorProfile, wordCount],
+  );
 
-  const parsedAge = Number.parseInt(maxEvidenceAgeDays, 10);
-  const effectiveAge = Number.isInteger(parsedAge) && parsedAge >= 0 ? parsedAge : 90;
+  const effectiveAge = parseMaxEvidenceAgeDays(maxEvidenceAgeDays, 90);
 
   const batchResult = useMemo(
     () =>
@@ -188,7 +168,7 @@ export function BatchScreenerPanel({
           <span>Genre</span>
           <select
             value={genre}
-            onChange={(e) => setGenre(e.target.value as Genre)}
+            onChange={(e) => updateProfile({ genre: e.target.value as Genre })}
             data-testid="batch-genre"
           >
             {GENRES.map((g) => (
@@ -204,7 +184,7 @@ export function BatchScreenerPanel({
           <input
             type="text"
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            onChange={(e) => updateProfile({ language: e.target.value })}
             data-testid="batch-language"
           />
         </label>
@@ -229,7 +209,10 @@ export function BatchScreenerPanel({
 
         <label className="field">
           <span>Previously published?</span>
-          <select value={published} onChange={(e) => setPublished(e.target.value as TriBool)}>
+          <select
+            value={published}
+            onChange={(e) => updateProfile({ published: e.target.value as TriBoolString })}
+          >
             <option value="false">No (unpublished)</option>
             <option value="true">Yes (reprint)</option>
             <option value="unknown">Unknown</option>
@@ -238,7 +221,10 @@ export function BatchScreenerPanel({
 
         <label className="field">
           <span>Simultaneous submissions?</span>
-          <select value={simultaneous} onChange={(e) => setSimultaneous(e.target.value as TriBool)}>
+          <select
+            value={simultaneous}
+            onChange={(e) => updateProfile({ simultaneous: e.target.value as TriBoolString })}
+          >
             <option value="true">Yes</option>
             <option value="false">No</option>
             <option value="unknown">Unknown</option>
@@ -253,14 +239,14 @@ export function BatchScreenerPanel({
               min={0}
               step="0.5"
               value={maxFeeAmount}
-              onChange={(e) => setMaxFeeAmount(e.target.value)}
+              onChange={(e) => updateProfile({ maxFeeAmount: e.target.value })}
               data-testid="batch-max-fee"
             />
             <input
               type="text"
               maxLength={3}
               value={maxFeeCurrency}
-              onChange={(e) => setMaxFeeCurrency(e.target.value.toUpperCase())}
+              onChange={(e) => updateProfile({ maxFeeCurrency: e.target.value.toUpperCase() })}
               aria-label="Currency code"
             />
           </div>
@@ -270,7 +256,9 @@ export function BatchScreenerPanel({
           <span>AI assistance</span>
           <select
             value={aiUse}
-            onChange={(e) => setAiUse(e.target.value as 'none' | 'used' | 'unknown')}
+            onChange={(e) =>
+              updateProfile({ aiUse: e.target.value as 'none' | 'used' | 'unknown' })
+            }
             data-testid="batch-ai-use"
           >
             <option value="none">None</option>
@@ -285,7 +273,7 @@ export function BatchScreenerPanel({
             type="text"
             placeholder="e.g. first-serial, audio-rights"
             value={rightsInput}
-            onChange={(e) => setRightsInput(e.target.value)}
+            onChange={(e) => updateProfile({ rightsInput: e.target.value })}
             data-testid="batch-rights"
           />
         </label>
@@ -296,7 +284,7 @@ export function BatchScreenerPanel({
             type="number"
             min={0}
             value={maxEvidenceAgeDays}
-            onChange={(e) => setMaxEvidenceAgeDays(e.target.value)}
+            onChange={(e) => updateProfile({ maxEvidenceAgeDays: e.target.value })}
           />
         </label>
       </div>

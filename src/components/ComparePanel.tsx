@@ -9,6 +9,8 @@
 
 import { useMemo, useState } from 'react';
 import type { BatchCheckableEntry } from '../batch/batchEvaluator';
+import type { AuthorWorkAttributes } from '../eligibility/engine';
+import { formatAuthorProfileSummary } from '../batch/authorProfile';
 import {
   compareOpportunities,
   MAX_COMPARE_ITEMS,
@@ -22,7 +24,9 @@ interface ComparePanelProps {
   readonly onToggleId: (id: string) => void;
   readonly onClearSelection: () => void;
   readonly asOfIso: string;
-  readonly wordCount: number | null;
+  readonly author: AuthorWorkAttributes;
+  readonly maxEvidenceAgeDays: number;
+  readonly onEditAuthorProfile: () => void;
 }
 
 export function ComparePanel({
@@ -31,7 +35,9 @@ export function ComparePanel({
   onToggleId,
   onClearSelection,
   asOfIso,
-  wordCount,
+  author,
+  maxEvidenceAgeDays,
+  onEditAuthorProfile,
 }: ComparePanelProps): React.ReactElement {
   const [onlyDifferences, setOnlyDifferences] = useState(false);
   const [exportFormat, setExportFormat] = useState<DossierFormat | null>(null);
@@ -44,24 +50,20 @@ export function ComparePanel({
     [entries, selectedIds],
   );
 
+  const profileSummary = useMemo(
+    () => formatAuthorProfileSummary(author, maxEvidenceAgeDays),
+    [author, maxEvidenceAgeDays],
+  );
+
   const comparison = useMemo(() => {
     if (selectedEntries.length < MIN_COMPARE_ITEMS) return null;
     return compareOpportunities({
       entries: selectedEntries,
       asOf: asOfIso,
-      maxEvidenceAgeDays: 90,
-      author: {
-        genre: 'fiction',
-        language: 'en',
-        wordCount,
-        published: false,
-        simultaneousSubmissionsAllowed: true,
-        maximumFee: { amount: 5, currency: 'USD' },
-        aiUse: 'none',
-        rightsConstraints: [],
-      },
+      maxEvidenceAgeDays,
+      author,
     });
-  }, [selectedEntries, asOfIso, wordCount]);
+  }, [selectedEntries, asOfIso, maxEvidenceAgeDays, author]);
 
   const exported = useMemo(() => {
     if (exportFormat === null || comparison === null || !comparison.ok) return null;
@@ -86,6 +88,14 @@ export function ComparePanel({
           <button
             type="button"
             className="btn btn--secondary"
+            onClick={onEditAuthorProfile}
+            data-testid="compare-edit-profile"
+          >
+            Edit shared author profile
+          </button>
+          <button
+            type="button"
+            className="btn btn--secondary"
             onClick={onClearSelection}
             disabled={selectedIds.length === 0}
           >
@@ -93,6 +103,21 @@ export function ComparePanel({
           </button>
         </div>
       </header>
+
+      <div className="compare-profile-strip" data-testid="compare-author-profile">
+        <div className="compare-profile-strip__title">
+          <strong>Active Author Profile (shared with Batch Screener):</strong> Eligibility Verdict
+          below evaluates every selected publication against these explicit parameters.
+        </div>
+        <dl className="compare-profile-strip__grid">
+          {profileSummary.map((item) => (
+            <div key={item.label} className="compare-profile-strip__item">
+              <dt>{item.label}</dt>
+              <dd>{item.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
 
       <div className="compare-picker" data-testid="compare-picker">
         {entries.map((entry) => {
