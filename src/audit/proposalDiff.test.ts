@@ -427,3 +427,349 @@ describe('Real CLI Process Execution (`scripts/apply-catalog-proposal.mjs`)', ()
     }
   });
 });
+
+describe('Strict Field-Type Validation, Multi-Field Isolation & Disputed Resolution', () => {
+  function makeValidProposalForField(
+    opportunityId: string,
+    claimField:
+      | 'status'
+      | 'deadline'
+      | 'wordCount'
+      | 'fee'
+      | 'simultaneousSubmissions'
+      | 'previouslyPublished'
+      | 'aiPolicy'
+      | 'rights'
+      | 'genres'
+      | 'languages',
+    excerpt: string,
+    sourceUrl: string,
+    proposedValue?: unknown,
+  ): Record<string, unknown> {
+    const { catalog, entries } = loadReal();
+    const entry = entries.find((e) => e.opportunity.id === opportunityId)!;
+    const state = inspectOpportunityFieldStates(entry, AS_OF, 90).find(
+      (f) => f.claimField === claimField,
+    )!;
+    const action = state.verificationStatus === 'missing' ? 'add' : 'replace';
+    const res = buildCatalogUpdateProposal({
+      catalogKind: catalog.provenance.kind,
+      entries,
+      asOf: AS_OF,
+      maxEvidenceAgeDays: 90,
+      drafts: [
+        {
+          opportunityId,
+          claimField,
+          action,
+          sourceUrl,
+          excerpt,
+          sourceType: 'official_guidelines',
+          verifiedAt: AS_OF,
+          targetStatus: 'verified',
+          reason: `Re-verified ${claimField}.`,
+          confirmedByUser: true,
+          ...(proposedValue !== undefined ? { proposedValue } : {}),
+        },
+      ],
+    });
+    if (!res.ok)
+      throw new Error(
+        `Expected valid base proposal for ${claimField}: ${JSON.stringify(res.errors)}`,
+      );
+    return JSON.parse(serializeUpdateProposalJson(res.value)) as Record<string, unknown>;
+  }
+
+  function tamperProposedValue(base: Record<string, unknown>, badValue: unknown): string {
+    const copy = structuredClone(base);
+    const change = (copy['changes'] as Record<string, unknown>[])[0]!;
+    (change['proposedEvidence'] as Record<string, unknown>)['value'] = badValue;
+    return JSON.stringify(copy);
+  }
+
+  it('rejects every invalid field value type (never generates a diff)', () => {
+    const oneStoryUrl = 'https://www.one-story.com/about/submit/';
+    const uncannyUrl = 'https://www.uncannymagazine.com/submissions/';
+
+    // 1. fee: string instead of SubmissionFee object
+    const feeBase = makeValidProposalForField(
+      'real-one-story',
+      'fee',
+      'There is no fee to submit to One Story.',
+      oneStoryUrl,
+    );
+    expect(
+      generateCatalogProposalDiff({
+        rawProposalJson: tamperProposedValue(feeBase, '$3 USD'),
+        realCatalogSource: REAL_CATALOG_SOURCE,
+      }).ok,
+    ).toBe(false);
+
+    // 2. wordCount: wrong structure (missing max, min > max, string)
+    const wcBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'wordCount',
+      'Speculative fiction stories between 750 and 10,000 words.',
+      uncannyUrl,
+    );
+    for (const badWc of [
+      '750-10000 words',
+      { kind: 'known', min: 750 },
+      { kind: 'known', min: 9000, max: 5000 },
+      { kind: 'known', min: -10, max: 5000 },
+    ]) {
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: tamperProposedValue(wcBase, badWc),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    // 3. deadline: invalid date (Feb 30, non-leap Feb 29, bad timezone, string)
+    const dlBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'deadline',
+      'Reading period closes March 31, 2027.',
+      uncannyUrl,
+      { kind: 'known', at: '2027-03-31T23:59:00Z', timezone: 'America/New_York' },
+    );
+    for (const badDl of [
+      '2027-03-31',
+      { kind: 'known', at: '2026-02-30T23:59:00Z', timezone: 'America/New_York' },
+      { kind: 'known', at: '2025-02-29T23:59:00Z', timezone: 'America/New_York' },
+      { kind: 'known', at: '2027-03-31T23:59:00Z', timezone: 'Mars/Olympus_Mons' },
+    ]) {
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: tamperProposedValue(dlBase, badDl),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    // 4. status: unknown enum value
+    const statusBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'status',
+      'Uncanny Magazine is currently closed to submissions.',
+      uncannyUrl,
+    );
+    expect(
+      generateCatalogProposalDiff({
+        rawProposalJson: tamperProposedValue(statusBase, 'accepting'),
+        realCatalogSource: REAL_CATALOG_SOURCE,
+      }).ok,
+    ).toBe(false);
+
+    // 5. genres & languages: non-array or unknown genre
+    const genresBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'genres',
+      'Accepts speculative fiction stories.',
+      uncannyUrl,
+    );
+    for (const badGenres of ['fiction', [], ['romance']]) {
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: tamperProposedValue(genresBase, badGenres),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    const langBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'languages',
+      'Submissions must be written in English.',
+      uncannyUrl,
+      ['en'],
+    );
+    for (const badLang of ['en', [], ['']]) {
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: tamperProposedValue(langBase, badLang),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    // 6. aiPolicy: wrong structure (string or missing sourceUrl on disallowed)
+    const aiBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'aiPolicy',
+      'Does not accept AI-generated submissions.',
+      uncannyUrl,
+    );
+    for (const badAi of ['disallowed', { status: 'disallowed' }, { status: 'banned' }]) {
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: tamperProposedValue(aiBase, badAi),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    // 7. previouslyPublished: raw boolean instead of TriState<boolean>
+    const prevPubBase = makeValidProposalForField(
+      'real-uncanny-magazine',
+      'previouslyPublished',
+      'Accepts only original unpublished stories.',
+      uncannyUrl,
+    );
+    expect(
+      generateCatalogProposalDiff({
+        rawProposalJson: tamperProposedValue(prevPubBase, false),
+        realCatalogSource: REAL_CATALOG_SOURCE,
+      }).ok,
+    ).toBe(false);
+
+    // 8. rights: missing unavailableRights or plain string
+    const rightsBase = makeValidProposalForField(
+      'real-one-story',
+      'rights',
+      'One Story buys First North American Serial Rights.',
+      oneStoryUrl,
+    );
+    for (const badRights of [
+      { summary: 'First North American Serial Rights.' },
+      { summary: 'First North American Serial Rights.', unavailableRights: [] },
+      'First North American Serial Rights.',
+    ]) {
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: tamperProposedValue(rightsBase, badRights),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    // 9. Nonexistent ISO date & hostless HTTPS URL & nested manuscript key in value
+    const badDate = structuredClone(feeBase);
+    const badDateCh = (badDate['changes'] as Record<string, unknown>[])[0]!;
+    badDateCh['verifiedAt'] = '2025-02-29T12:00:00Z';
+    (badDateCh['proposedEvidence'] as Record<string, unknown>)['verifiedAt'] =
+      '2025-02-29T12:00:00Z';
+    expect(
+      generateCatalogProposalDiff({
+        rawProposalJson: JSON.stringify(badDate),
+        realCatalogSource: REAL_CATALOG_SOURCE,
+      }).ok,
+    ).toBe(false);
+
+    for (const badUrl of ['https://', 'https:///submit', 'https://invalid']) {
+      const badUrlProp = structuredClone(feeBase);
+      const ch = (badUrlProp['changes'] as Record<string, unknown>[])[0]!;
+      (ch['proposedEvidence'] as Record<string, unknown>)['sourceUrl'] = badUrl;
+      expect(
+        generateCatalogProposalDiff({
+          rawProposalJson: JSON.stringify(badUrlProp),
+          realCatalogSource: REAL_CATALOG_SOURCE,
+        }).ok,
+      ).toBe(false);
+    }
+
+    expect(
+      generateCatalogProposalDiff({
+        rawProposalJson: tamperProposedValue(feeBase, {
+          kind: 'known',
+          amount: 0,
+          currency: 'USD',
+          manuscript: 'secret manuscript text',
+        }),
+        realCatalogSource: REAL_CATALOG_SOURCE,
+      }).ok,
+    ).toBe(false);
+  });
+
+  it('handles multi-field simultaneous update on one opportunity + disputed->verified resolution cleanly and passes `git apply --check`', () => {
+    const { catalog, entries } = loadReal();
+    const res = buildCatalogUpdateProposal({
+      catalogKind: catalog.provenance.kind,
+      entries,
+      asOf: AS_OF,
+      maxEvidenceAgeDays: 90,
+      drafts: [
+        {
+          opportunityId: 'real-uncanny-magazine',
+          claimField: 'fee',
+          action: 'add',
+          sourceUrl: 'https://www.uncannymagazine.com/submissions/',
+          excerpt: 'Uncanny Magazine charges no submission fee.',
+          sourceType: 'official_guidelines',
+          verifiedAt: AS_OF,
+          targetStatus: 'verified',
+          reason: 'Confirmed zero reading fee.',
+          confirmedByUser: true,
+          proposedValue: { kind: 'known', amount: 0, currency: 'USD' },
+        },
+        {
+          opportunityId: 'real-uncanny-magazine',
+          claimField: 'deadline',
+          action: 'add',
+          sourceUrl: 'https://www.uncannymagazine.com/submissions/',
+          excerpt: 'Submissions reading period closes March 31, 2027.',
+          sourceType: 'official_guidelines',
+          verifiedAt: AS_OF,
+          targetStatus: 'verified',
+          reason: 'Confirmed next reading period deadline.',
+          confirmedByUser: true,
+          proposedValue: {
+            kind: 'known',
+            at: '2027-03-31T23:59:00Z',
+            timezone: 'America/New_York',
+          },
+        },
+        {
+          opportunityId: 'real-electric-literature',
+          claimField: 'wordCount',
+          action: 'replace',
+          sourceUrl: 'https://electricliterature.submittable.com/',
+          excerpt: 'Recommended Reading accepts stories between 2,000 and 10,000 words.',
+          sourceType: 'official_submission_page',
+          verifiedAt: AS_OF,
+          targetStatus: 'verified',
+          reason: 'Resolved word count conflict on official Submittable page.',
+          conflictResolutionNote:
+            'Volunteer Reader note updated on official portal to match the 2,000-10,000 word guideline.',
+          confirmedByUser: true,
+          proposedValue: { kind: 'known', min: 2000, max: 10000 },
+        },
+      ],
+    });
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    const diffRes = generateCatalogProposalDiff({
+      rawProposalJson: serializeUpdateProposalJson(res.value),
+      realCatalogSource: REAL_CATALOG_SOURCE,
+    });
+    expect(diffRes.ok).toBe(true);
+    if (!diffRes.ok) return;
+
+    // Disputed record transitioned cleanly to verified and recorded conflict resolution
+    expect(diffRes.unifiedDiff).toContain("-      verificationStatus: 'disputed',");
+    expect(diffRes.unifiedDiff).toContain("+      verificationStatus: 'verified',");
+    expect(diffRes.unifiedDiff).toContain('Manual conflict resolution via Catalog Update Proposal');
+
+    // Both fee and deadline updated on real-uncanny-magazine without touching other fields/opps
+    expect(diffRes.unifiedDiff).toContain(
+      "+      fee: { amount: 0, currency: 'USD', kind: 'known' },",
+    );
+    expect(diffRes.unifiedDiff).toContain('2027-03-31T23:59:00Z');
+    expect(diffRes.unifiedDiff).not.toContain('real-apex-magazine');
+
+    // Verify patch applies cleanly with real git apply --check
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wavehunter-multi-'));
+    const patchPath = path.join(tmpDir, 'multi.patch');
+    try {
+      fs.writeFileSync(patchPath, diffRes.unifiedDiff, 'utf8');
+      execFileSync('git', ['apply', '--check', patchPath], {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      });
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});

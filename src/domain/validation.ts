@@ -36,6 +36,7 @@ import {
   GENRES,
   OPPORTUNITY_STATUSES,
   OPPORTUNITY_TYPES,
+  SIMULTANEOUS_SUBMISSION_POLICIES,
   VERIFICATION_STATUSES,
 } from './opportunity';
 
@@ -791,4 +792,259 @@ export function validateOpportunities(input: unknown): ValidationResult<Opportun
     return failure<Opportunity[]>(errors);
   }
   return success(out);
+}
+
+/* ------------------------------------------------------------------ *
+ * Strict field-level validators (reused by reverification & CLI)     *
+ * ------------------------------------------------------------------ */
+
+const STRICT_HOSTNAME_LABEL = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+
+/**
+ * Validate a strict official HTTPS URL carrying a valid multi-label domain
+ * hostname (rejects `https://`, `https:///path`, missing hostnames, bare
+ * non-domain labels, and embedded whitespace).
+ */
+export function isStrictHttpsUrl(value: string): boolean {
+  if (typeof value !== 'string' || value.length === 0 || /\s/.test(value)) {
+    return false;
+  }
+  const parsed = parseHttpUrl(value);
+  if (parsed === undefined || parsed.protocol !== 'https:') {
+    return false;
+  }
+  const host = parsed.hostname;
+  if (host.length === 0 || host.length > 253 || host.startsWith('.') || host.endsWith('.')) {
+    return false;
+  }
+  const labels = host.split('.');
+  if (labels.length < 2) {
+    return false;
+  }
+  return labels.every((label) => STRICT_HOSTNAME_LABEL.test(label));
+}
+
+export type OpportunityClaimFieldName =
+  | 'status'
+  | 'deadline'
+  | 'wordCount'
+  | 'fee'
+  | 'simultaneousSubmissions'
+  | 'previouslyPublished'
+  | 'aiPolicy'
+  | 'rights'
+  | 'genres'
+  | 'languages';
+
+function rejectUnexpectedKeys(
+  record: Record<string, unknown>,
+  allowedKeys: readonly string[],
+  basePath: string,
+  sink: ErrorSink,
+): boolean {
+  const allowed = new Set(allowedKeys);
+  let ok = true;
+  for (const key of Object.keys(record)) {
+    if (!allowed.has(key)) {
+      fail(
+        `${basePath}.${key}`,
+        `Unexpected property ${JSON.stringify(key)} is not allowed.`,
+        sink,
+      );
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+/**
+ * Strictly validate a single opportunity claim field value against the
+ * canonical WaveHunter domain types and parsers (fail-closed on unknown
+ * keys, wrong types, invalid enums, invalid ISO instants, invalid IANA
+ * timezones, invalid URLs, or degraded rights strings).
+ */
+export function validateOpportunityFieldValue(
+  field: OpportunityClaimFieldName,
+  value: unknown,
+  options: { readonly requireStructuredRights?: boolean } = {},
+): ValidationResult<unknown> {
+  const errors: ErrorSink = [];
+  const requireStructuredRights = options.requireStructuredRights ?? true;
+
+  switch (field) {
+    case 'status': {
+      const parsed = readEnum({ status: value }, 'status', OPPORTUNITY_STATUSES, errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'simultaneousSubmissions': {
+      const parsed = readEnum(
+        { simultaneousSubmissions: value },
+        'simultaneousSubmissions',
+        SIMULTANEOUS_SUBMISSION_POLICIES,
+        errors,
+      );
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'deadline': {
+      if (!isRecord(value)) {
+        return failure([
+          {
+            path: 'deadline',
+            message: `Expected a deadline object but received ${describe(value)}.`,
+          },
+        ]);
+      }
+      const allowed = value['kind'] === 'unknown' ? ['kind'] : ['kind', 'at', 'timezone'];
+      rejectUnexpectedKeys(value, allowed, 'deadline', errors);
+      const parsed = parseDeadline(value, errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'wordCount': {
+      if (!isRecord(value)) {
+        return failure([
+          {
+            path: 'wordCount',
+            message: `Expected a wordCount object but received ${describe(value)}.`,
+          },
+        ]);
+      }
+      const allowed = value['kind'] === 'unknown' ? ['kind'] : ['kind', 'min', 'max'];
+      rejectUnexpectedKeys(value, allowed, 'wordCount', errors);
+      if (value['kind'] === 'known') {
+        if (!('min' in value)) {
+          fail(
+            'wordCount.min',
+            'Known wordCount must explicitly include "min" (number or null).',
+            errors,
+          );
+        }
+        if (!('max' in value)) {
+          fail(
+            'wordCount.max',
+            'Known wordCount must explicitly include "max" (number or null).',
+            errors,
+          );
+        }
+      }
+      const parsed = parseWordCount(value, errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'fee': {
+      if (!isRecord(value)) {
+        return failure([
+          { path: 'fee', message: `Expected a fee object but received ${describe(value)}.` },
+        ]);
+      }
+      const allowed = value['kind'] === 'unknown' ? ['kind'] : ['kind', 'amount', 'currency'];
+      rejectUnexpectedKeys(value, allowed, 'fee', errors);
+      if (
+        value['kind'] === 'known' &&
+        (typeof value['currency'] !== 'string' || !/^[A-Z]{3}$/.test(value['currency']))
+      ) {
+        fail(
+          'fee.currency',
+          'Expected a 3-letter uppercase ISO-4217 currency code (e.g. "USD").',
+          errors,
+        );
+      }
+      const parsed = parseFee(value, errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'previouslyPublished': {
+      if (!isRecord(value)) {
+        return failure([
+          {
+            path: 'previouslyPublished',
+            message: `Expected a previouslyPublished object but received ${describe(value)}.`,
+          },
+        ]);
+      }
+      const allowed = value['kind'] === 'unknown' ? ['kind'] : ['kind', 'value'];
+      rejectUnexpectedKeys(value, allowed, 'previouslyPublished', errors);
+      const parsed = parseTriState(value, errors, 'previouslyPublished');
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'aiPolicy': {
+      if (!isRecord(value)) {
+        return failure([
+          {
+            path: 'aiPolicy',
+            message: `Expected an aiPolicy object but received ${describe(value)}.`,
+          },
+        ]);
+      }
+      rejectUnexpectedKeys(value, ['status', 'summary', 'sourceUrl'], 'aiPolicy', errors);
+      if (
+        value['summary'] !== undefined &&
+        (typeof value['summary'] !== 'string' || value['summary'].trim().length === 0)
+      ) {
+        fail('aiPolicy.summary', 'Expected a non-empty summary string when provided.', errors);
+      }
+      if (
+        value['sourceUrl'] !== undefined &&
+        (typeof value['sourceUrl'] !== 'string' || !isStrictHttpsUrl(value['sourceUrl']))
+      ) {
+        fail(
+          'aiPolicy.sourceUrl',
+          'Expected a valid HTTPS URL with a valid domain hostname.',
+          errors,
+        );
+      }
+      const parsed = parseAiPolicy(value, errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      return success(parsed);
+    }
+    case 'genres': {
+      const parsed = readGenreArray({ genres: value }, 'genres', errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      if (parsed.length === 0) {
+        return failure([{ path: 'genres', message: 'Expected a non-empty array of genres.' }]);
+      }
+      return success(parsed);
+    }
+    case 'languages': {
+      const parsed = readStringArray({ languages: value }, 'languages', errors);
+      if (parsed === undefined || errors.length > 0) return failure(errors);
+      if (parsed.length === 0) {
+        return failure([
+          { path: 'languages', message: 'Expected a non-empty array of languages.' },
+        ]);
+      }
+      return success(parsed);
+    }
+    case 'rights': {
+      if (!requireStructuredRights && typeof value === 'string' && value.trim().length > 0) {
+        return success(value);
+      }
+      if (!isRecord(value)) {
+        return failure([
+          {
+            path: 'rights',
+            message:
+              'Rights value must be a structured { summary, unavailableRights } object (cannot degrade to a plain string).',
+          },
+        ]);
+      }
+      rejectUnexpectedKeys(value, ['summary', 'unavailableRights'], 'rights', errors);
+      const summary = readNonEmptyString(value, 'summary', errors);
+      const unavailableRights = readStringArray(value, 'unavailableRights', errors);
+      if (unavailableRights !== undefined && unavailableRights.length === 0) {
+        fail(
+          'rights.unavailableRights',
+          'Structured rights must include at least one unavailableRights entry.',
+          errors,
+        );
+      }
+      if (summary === undefined || unavailableRights === undefined || errors.length > 0) {
+        return failure(errors);
+      }
+      return success({ summary, unavailableRights });
+    }
+  }
 }

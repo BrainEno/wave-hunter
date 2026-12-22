@@ -295,4 +295,149 @@ describe('CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA (Ajv Draft 2020-12)', () => {
       'disputed';
     expect(validate({ ...base, changes: [disputedNoNote] })).toBe(false);
   });
+
+  it('rejects field-level type mismatches, impossible ISO dates, hostless HTTPS URLs, and nested manuscript keys', () => {
+    const { catalog, entries } = loadReal();
+    const baseRes = buildCatalogUpdateProposal({
+      catalogKind: catalog.provenance.kind,
+      entries,
+      asOf: AS_OF,
+      maxEvidenceAgeDays: 90,
+      drafts: [
+        {
+          opportunityId: 'real-one-story',
+          claimField: 'fee',
+          action: 'replace',
+          sourceUrl: 'https://www.one-story.com/about/submit/',
+          excerpt: 'There is no fee to submit to One Story.',
+          sourceType: 'official_guidelines',
+          verifiedAt: AS_OF,
+          targetStatus: 'verified',
+          reason: 'Routine refresh.',
+          confirmedByUser: true,
+        },
+      ],
+    });
+    expect(baseRes.ok).toBe(true);
+    if (!baseRes.ok) return;
+    const base = JSON.parse(serializeUpdateProposalJson(baseRes.value)) as Record<string, unknown>;
+    const baseChange = (base['changes'] as Record<string, unknown>[])[0]!;
+
+    const withProposedValue = (
+      claimField: string,
+      prevValue: unknown,
+      propValue: unknown,
+    ): Record<string, unknown> => {
+      const ch = structuredClone(baseChange);
+      ch['claimField'] = claimField;
+      (ch['previousEvidence'] as Record<string, unknown>)['value'] = prevValue;
+      (ch['proposedEvidence'] as Record<string, unknown>)['value'] = propValue;
+      return { ...base, changes: [ch] };
+    };
+
+    // fee as string instead of SubmissionFee object
+    expect(
+      withProposedValue('fee', { kind: 'known', amount: 0, currency: 'USD' }, '$3 USD'),
+    ).toBeTruthy();
+    expect(
+      validate(withProposedValue('fee', { kind: 'known', amount: 0, currency: 'USD' }, '$3 USD')),
+    ).toBe(false);
+
+    // wordCount wrong structure (missing max, or string)
+    expect(
+      validate(
+        withProposedValue(
+          'wordCount',
+          { kind: 'known', min: 3000, max: 8000 },
+          { kind: 'known', min: 1000 },
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      validate(
+        withProposedValue('wordCount', { kind: 'known', min: 3000, max: 8000 }, '5000 words'),
+      ),
+    ).toBe(false);
+
+    // deadline invalid date (Feb 30) or wrong type
+    expect(
+      validate(
+        withProposedValue(
+          'deadline',
+          { kind: 'unknown' },
+          {
+            kind: 'known',
+            at: '2026-02-30T23:59:00Z',
+            timezone: 'America/New_York',
+          },
+        ),
+      ),
+    ).toBe(false);
+    expect(validate(withProposedValue('deadline', { kind: 'unknown' }, '2026-12-31'))).toBe(false);
+
+    // status unknown enum value
+    expect(validate(withProposedValue('status', 'open', 'accepting'))).toBe(false);
+
+    // genres and languages non-array
+    expect(validate(withProposedValue('genres', ['fiction'], 'fiction'))).toBe(false);
+    expect(validate(withProposedValue('languages', ['en'], 'en'))).toBe(false);
+
+    // aiPolicy wrong structure (string, or concrete policy missing sourceUrl)
+    expect(validate(withProposedValue('aiPolicy', { status: 'unknown' }, 'disallowed'))).toBe(
+      false,
+    );
+    expect(
+      validate(withProposedValue('aiPolicy', { status: 'unknown' }, { status: 'disallowed' })),
+    ).toBe(false);
+
+    // previouslyPublished wrong structure (raw boolean instead of TriState)
+    expect(
+      validate(withProposedValue('previouslyPublished', { kind: 'known', value: false }, false)),
+    ).toBe(false);
+
+    // rights missing unavailableRights or degraded to plain string
+    expect(
+      validate(
+        withProposedValue(
+          'rights',
+          { summary: 'First serial rights.', unavailableRights: ['first-serial'] },
+          { summary: 'First serial rights.' },
+        ),
+      ),
+    ).toBe(false);
+    expect(
+      validate(
+        withProposedValue(
+          'rights',
+          { summary: 'First serial rights.', unavailableRights: ['first-serial'] },
+          'First serial rights only',
+        ),
+      ),
+    ).toBe(false);
+
+    // Impossible ISO 8601 date in verifiedAt / createdAt
+    const badDateChange = structuredClone(baseChange);
+    badDateChange['verifiedAt'] = '2026-02-30T12:00:00Z';
+    (badDateChange['proposedEvidence'] as Record<string, unknown>)['verifiedAt'] =
+      '2026-02-30T12:00:00Z';
+    expect(validate({ ...base, changes: [badDateChange] })).toBe(false);
+
+    // HTTPS URL missing valid hostname
+    for (const badUrl of ['https://', 'https:///submissions', 'https://invalid', 'https://.com']) {
+      const badUrlChange = structuredClone(baseChange);
+      (badUrlChange['proposedEvidence'] as Record<string, unknown>)['sourceUrl'] = badUrl;
+      expect(validate({ ...base, changes: [badUrlChange] })).toBe(false);
+    }
+
+    // Forbidden manuscript key nested inside proposedEvidence.value
+    expect(
+      validate(
+        withProposedValue(
+          'fee',
+          { kind: 'known', amount: 0, currency: 'USD' },
+          { kind: 'known', amount: 0, currency: 'USD', manuscript: 'leaked story text' },
+        ),
+      ),
+    ).toBe(false);
+  });
 });

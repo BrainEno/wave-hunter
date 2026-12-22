@@ -18,9 +18,11 @@ import {
   loadRealCatalog,
   normalizeRealRightsValue,
 } from '../data/realCatalog';
+import { validateCatalog, validateOpportunityFieldValue } from '../domain/validation';
 import { assertNoManuscriptInExport } from '../export/dossierExporter';
 import type { AuditError } from './catalogAuditor';
 import {
+  inspectOpportunityFieldStates,
   REVERIFIABLE_CLAIM_FIELDS,
   validateCatalogUpdateProposal,
   type CatalogUpdateProposal,
@@ -236,6 +238,12 @@ function formatSourceEvidenceBlock(
   ) {
     throw new Error('Cannot format SourceEvidence block without proposedEvidence.');
   }
+  const verificationMethod =
+    change.previousStatus === 'disputed' &&
+    change.proposedStatus === 'verified' &&
+    change.conflictResolutionNote !== undefined
+      ? `Manual conflict resolution via Catalog Update Proposal: ${change.conflictResolutionNote}`
+      : 'Manual field-level reverification via Catalog Update Proposal';
   const inner = `${itemIndent}  `;
   const lines = [
     `${itemIndent}{`,
@@ -245,7 +253,7 @@ function formatSourceEvidenceBlock(
     `${inner}retrievedAt: ${escapeTsString(prop.retrievedAt ?? change.verifiedAt)},`,
     `${inner}publishedOrUpdatedAt: ${escapeTsString(change.verifiedAt)},`,
     `${inner}claimFields: [${escapeTsString(rawField)}],`,
-    `${inner}verificationMethod: 'Manual field-level reverification via Catalog Update Proposal',`,
+    `${inner}verificationMethod: ${escapeTsString(verificationMethod)},`,
     `${inner}excerpt: ${escapeTsString(prop.excerpt)},`,
     `${itemIndent}}`,
   ];
@@ -258,13 +266,30 @@ interface TextSpanEdit {
   readonly replacement: string;
 }
 
-function applySpanEdits(sourceText: string, edits: readonly TextSpanEdit[]): string {
-  const sorted = [...edits].sort((a, b) => b.start - a.start || b.end - a.end);
+function applySpanEdits(
+  sourceText: string,
+  edits: readonly TextSpanEdit[],
+): { readonly ok: true; readonly text: string } | { readonly ok: false; readonly error: string } {
+  const ascending = [...edits].sort((a, b) => a.start - b.start || a.end - b.end);
+  for (let i = 0; i < ascending.length; i += 1) {
+    const curr = ascending[i]!;
+    if (curr.start < 0 || curr.end < curr.start || curr.end > sourceText.length) {
+      return { ok: false, error: `Invalid AST text span [${curr.start}, ${curr.end}].` };
+    }
+    const next = ascending[i + 1];
+    if (next !== undefined && curr.end > next.start) {
+      return {
+        ok: false,
+        error: `Overlapping AST text edits detected at [${curr.start}, ${curr.end}] and [${next.start}, ${next.end}].`,
+      };
+    }
+  }
+  const descending = [...ascending].reverse();
   let out = sourceText;
-  for (const edit of sorted) {
+  for (const edit of descending) {
     out = out.slice(0, edit.start) + edit.replacement + out.slice(edit.end);
   }
-  return out;
+  return { ok: true, text: out };
 }
 
 function extractCatalogValueForChange(
@@ -273,25 +298,30 @@ function extractCatalogValueForChange(
   if (change.proposedEvidence === null) {
     return { ok: true, value: undefined };
   }
-  if (change.claimField === 'rights') {
-    const val = change.proposedEvidence.value;
-    if (
-      typeof val === 'object' &&
-      val !== null &&
-      !Array.isArray(val) &&
-      typeof (val as Record<string, unknown>)['summary'] === 'string'
-    ) {
-      return { ok: true, value: (val as Record<string, unknown>)['summary'] };
-    }
-    if (typeof val === 'string' && val.trim() !== '') {
-      return { ok: true, value: val };
-    }
+
+  const fieldCheck = validateOpportunityFieldValue(
+    change.claimField,
+    change.proposedEvidence.value,
+    {
+      requireStructuredRights: true,
+    },
+  );
+  if (!fieldCheck.ok) {
     return {
       ok: false,
-      error: 'Rights update proposal must include a non-empty summary string.',
+      error: fieldCheck.errors.map((err) => `${err.path}: ${err.message}`).join('; '),
     };
   }
-  return { ok: true, value: change.proposedEvidence.value };
+
+  if (change.claimField === 'rights') {
+    const structured = fieldCheck.value as {
+      readonly summary: string;
+      readonly unavailableRights: readonly string[];
+    };
+    return { ok: true, value: structured.summary };
+  }
+
+  return { ok: true, value: fieldCheck.value };
 }
 
 /**
@@ -490,6 +520,7 @@ export function transformRealCatalogSource(
 
     const finalEvidenceBlocks = [...keptEvidenceTexts, ...newEvidenceBlocks];
 
+    let targetRecordVerificationStatus: string | null = null;
     if (finalEvidenceBlocks.length === 0 && revokeNeedsStatusDowngrade !== null) {
       const inner = `${itemIndent}  `;
       const rev = revokeNeedsStatusDowngrade;
@@ -507,13 +538,36 @@ export function transformRealCatalogSource(
           `${itemIndent}}`,
         ].join('\n'),
       );
+      targetRecordVerificationStatus = rev.proposedStatus;
+    } else if (sortedChanges.some((c) => c.proposedStatus === 'disputed')) {
+      targetRecordVerificationStatus = 'disputed';
+    } else if (
+      entry.opportunity.verificationStatus === 'disputed' &&
+      sortedChanges.some((c) => c.previousStatus === 'disputed' && c.proposedStatus === 'verified')
+    ) {
+      const currentFieldStates = inspectOpportunityFieldStates(entry, proposal.asOf, 90);
+      const remainingDisputed = currentFieldStates.filter((fs) => {
+        if (fs.verificationStatus !== 'disputed') return false;
+        const resolvedByChange = sortedChanges.find(
+          (c) => c.claimField === fs.claimField && c.proposedStatus === 'verified',
+        );
+        return resolvedByChange === undefined;
+      });
+      if (remainingDisputed.length === 0) {
+        targetRecordVerificationStatus = 'verified';
+      }
+    }
 
+    if (
+      targetRecordVerificationStatus !== null &&
+      targetRecordVerificationStatus !== entry.opportunity.verificationStatus
+    ) {
       const verStatusProp = findProperty(oppNode, 'verificationStatus');
       if (verStatusProp !== undefined) {
         edits.push({
           start: verStatusProp.initializer.getStart(sourceFile),
           end: verStatusProp.initializer.getEnd(),
-          replacement: escapeTsString(rev.proposedStatus),
+          replacement: escapeTsString(targetRecordVerificationStatus),
         });
       }
     }
@@ -530,7 +584,243 @@ export function transformRealCatalogSource(
     return { ok: false, errors };
   }
 
-  return { ok: true, updatedSource: applySpanEdits(normalizedSource, edits) };
+  const applied = applySpanEdits(normalizedSource, edits);
+  if (!applied.ok) {
+    return {
+      ok: false,
+      errors: [{ path: DEFAULT_REAL_CATALOG_REL_PATH, message: applied.error }],
+    };
+  }
+
+  const integrity = verifyTransformedRealCatalog(applied.text, proposal, entries);
+  if (!integrity.ok) {
+    return { ok: false, errors: integrity.errors };
+  }
+
+  return { ok: true, updatedSource: applied.text };
+}
+
+function collectTopLevelStringConstants(sourceFile: ts.SourceFile): ReadonlyMap<string, string> {
+  const constants = new Map<string, string>();
+  for (const stmt of sourceFile.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (
+        ts.isIdentifier(decl.name) &&
+        decl.initializer !== undefined &&
+        ts.isStringLiteral(decl.initializer)
+      ) {
+        constants.set(decl.name.text, decl.initializer.text);
+      }
+    }
+  }
+  return constants;
+}
+
+function evalAstExpression(
+  node: ts.Expression,
+  constants: ReadonlyMap<string, string>,
+): { readonly ok: true; readonly value: unknown } | { readonly ok: false; readonly error: string } {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+    return { ok: true, value: node.text };
+  }
+  if (ts.isNumericLiteral(node)) {
+    return { ok: true, value: Number(node.text) };
+  }
+  if (node.kind === ts.SyntaxKind.TrueKeyword) return { ok: true, value: true };
+  if (node.kind === ts.SyntaxKind.FalseKeyword) return { ok: true, value: false };
+  if (node.kind === ts.SyntaxKind.NullKeyword) return { ok: true, value: null };
+  if (
+    ts.isPrefixUnaryExpression(node) &&
+    node.operator === ts.SyntaxKind.MinusToken &&
+    ts.isNumericLiteral(node.operand)
+  ) {
+    return { ok: true, value: -Number(node.operand.text) };
+  }
+  if (ts.isIdentifier(node)) {
+    const constantVal = constants.get(node.text);
+    if (constantVal !== undefined) return { ok: true, value: constantVal };
+    return { ok: false, error: `Unsupported identifier "${node.text}" in REAL_CATALOG_RAW AST.` };
+  }
+  if (ts.isArrayLiteralExpression(node)) {
+    const out: unknown[] = [];
+    for (const elem of node.elements) {
+      const res = evalAstExpression(elem, constants);
+      if (!res.ok) return res;
+      out.push(res.value);
+    }
+    return { ok: true, value: out };
+  }
+  if (ts.isObjectLiteralExpression(node)) {
+    const out: Record<string, unknown> = {};
+    for (const prop of node.properties) {
+      if (!ts.isPropertyAssignment(prop)) {
+        return { ok: false, error: 'Unsupported non-property-assignment in REAL_CATALOG_RAW AST.' };
+      }
+      const key = getPropertyName(prop);
+      if (key === null) {
+        return { ok: false, error: 'Unsupported computed property name in REAL_CATALOG_RAW AST.' };
+      }
+      const res = evalAstExpression(prop.initializer, constants);
+      if (!res.ok) return res;
+      out[key] = res.value;
+    }
+    return { ok: true, value: out };
+  }
+  return {
+    ok: false,
+    error: `Unsupported AST expression kind (${ts.SyntaxKind[node.kind]}) in REAL_CATALOG_RAW.`,
+  };
+}
+
+/**
+ * Post-transform integrity gate:
+ * 1. Verifies `updatedSource` parses cleanly with zero TypeScript syntax errors.
+ * 2. Evaluates `REAL_CATALOG_RAW` purely from AST nodes and runs the canonical
+ *    `validateCatalog()` domain validator.
+ * 3. Confirms zero opportunities were deleted, untouched opportunities are
+ *    byte-for-byte identical, and untouched fields on modified opportunities
+ *    were preserved.
+ */
+function verifyTransformedRealCatalog(
+  updatedSource: string,
+  proposal: CatalogUpdateProposal,
+  baselineEntries: readonly BatchCheckableEntry[],
+): { readonly ok: true } | { readonly ok: false; readonly errors: readonly AuditError[] } {
+  const parsedFile = ts.createSourceFile(
+    DEFAULT_REAL_CATALOG_REL_PATH,
+    updatedSource,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const parseDiagnostics = (
+    parsedFile as ts.SourceFile & { readonly parseDiagnostics?: readonly ts.Diagnostic[] }
+  ).parseDiagnostics;
+  if (parseDiagnostics !== undefined && parseDiagnostics.length > 0) {
+    return {
+      ok: false,
+      errors: parseDiagnostics.map((d) => ({
+        path: `${DEFAULT_REAL_CATALOG_REL_PATH}.syntax`,
+        message: ts.flattenDiagnosticMessageText(d.messageText, '\n'),
+      })),
+    };
+  }
+
+  let rawCatalogInit: ts.Expression | undefined;
+  for (const stmt of parsedFile.statements) {
+    if (!ts.isVariableStatement(stmt)) continue;
+    for (const decl of stmt.declarationList.declarations) {
+      if (ts.isIdentifier(decl.name) && decl.name.text === 'REAL_CATALOG_RAW') {
+        rawCatalogInit = decl.initializer;
+      }
+    }
+  }
+  if (rawCatalogInit === undefined) {
+    return {
+      ok: false,
+      errors: [
+        {
+          path: DEFAULT_REAL_CATALOG_REL_PATH,
+          message: 'Post-transform check failed: REAL_CATALOG_RAW declaration missing.',
+        },
+      ],
+    };
+  }
+
+  const constants = collectTopLevelStringConstants(parsedFile);
+  const evalResult = evalAstExpression(rawCatalogInit, constants);
+  if (!evalResult.ok) {
+    return {
+      ok: false,
+      errors: [{ path: DEFAULT_REAL_CATALOG_REL_PATH, message: evalResult.error }],
+    };
+  }
+
+  const catalogCheck = validateCatalog(evalResult.value);
+  if (!catalogCheck.ok) {
+    return {
+      ok: false,
+      errors: catalogCheck.errors.map((err) => ({
+        path: `postTransform.${err.path}`,
+        message: err.message,
+      })),
+    };
+  }
+
+  const updatedOpps = catalogCheck.value.opportunities;
+  if (updatedOpps.length !== baselineEntries.length) {
+    return {
+      ok: false,
+      errors: [
+        {
+          path: 'postTransform.opportunities',
+          message: `Opportunity count changed unexpectedly (${baselineEntries.length} -> ${updatedOpps.length}).`,
+        },
+      ],
+    };
+  }
+
+  const touchedByOpp = new Map<string, Set<string>>();
+  for (const change of proposal.changes) {
+    const set = touchedByOpp.get(change.opportunityId) ?? new Set<string>();
+    set.add(mapClaimFieldToCatalogProperty(change.claimField));
+    touchedByOpp.set(change.opportunityId, set);
+  }
+
+  const errors: AuditError[] = [];
+  for (let i = 0; i < baselineEntries.length; i += 1) {
+    const before = baselineEntries[i]!.opportunity;
+    const after = updatedOpps[i]!;
+    if (before.id !== after.id) {
+      errors.push({
+        path: `postTransform.opportunities[${i}].id`,
+        message: `Opportunity order/id mismatch: expected "${before.id}", got "${after.id}".`,
+      });
+      continue;
+    }
+
+    const touchedFields = touchedByOpp.get(before.id);
+    if (touchedFields === undefined) {
+      if (JSON.stringify(before) !== JSON.stringify(after)) {
+        errors.push({
+          path: `postTransform.${before.id}`,
+          message: `Untouched opportunity "${before.id}" was unexpectedly modified.`,
+        });
+      }
+      continue;
+    }
+
+    const allDataFields = [
+      'publisher',
+      'title',
+      'opportunityType',
+      'status',
+      'genres',
+      'languages',
+      'deadline',
+      'wordCount',
+      'fee',
+      'simultaneousSubmissions',
+      'previouslyPublished',
+      'aiPolicy',
+      'rightsSummary',
+      'officialSubmissionUrl',
+      'lastVerifiedAt',
+      'submissionRequirementsSummary',
+    ] as const;
+
+    for (const field of allDataFields) {
+      if (touchedFields.has(field)) continue;
+      if (JSON.stringify(before[field]) !== JSON.stringify(after[field])) {
+        errors.push({
+          path: `postTransform.${before.id}.${field}`,
+          message: `Untouched field "${field}" on "${before.id}" was unexpectedly modified.`,
+        });
+      }
+    }
+  }
+
+  return errors.length === 0 ? { ok: true } : { ok: false, errors };
 }
 
 /**

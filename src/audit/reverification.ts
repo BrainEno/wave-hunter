@@ -17,8 +17,19 @@ import type {
   SourceType,
   VerificationStatus,
 } from '../domain/opportunity';
-import { SOURCE_TYPES, VERIFICATION_STATUSES } from '../domain/opportunity';
-import { isIsoInstant, parseHttpUrl } from '../domain/validation';
+import {
+  AI_POLICY_STATUSES,
+  GENRES,
+  OPPORTUNITY_STATUSES,
+  SIMULTANEOUS_SUBMISSION_POLICIES,
+  SOURCE_TYPES,
+  VERIFICATION_STATUSES,
+} from '../domain/opportunity';
+import {
+  isIsoInstant,
+  isStrictHttpsUrl,
+  validateOpportunityFieldValue,
+} from '../domain/validation';
 import type { BatchCheckableEntry } from '../batch/batchEvaluator';
 import type { EligibilityEvidence } from '../eligibility/engine';
 import type { ScheduleEvidenceField, SchedulerEvidence } from '../scheduler/scheduler';
@@ -165,11 +176,183 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
   $defs: {
     isoInstant: {
       type: 'string',
-      pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|[+-]\\d{2}:\\d{2})$',
+      pattern:
+        '^\\d{4}-((0[13578]|1[02])-(0[1-9]|[12]\\d|3[01])|(0[469]|11)-(0[1-9]|[12]\\d|30)|02-(0[1-9]|1\\d|2[0-9]))T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d{1,3})?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)$',
     },
     httpsUrl: {
       type: 'string',
-      pattern: '^https://[^\\s]+$',
+      pattern:
+        '^https://([A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+)(?::\\d{1,5})?(?:/[^\\s]*)?$',
+    },
+    statusValue: {
+      type: 'string',
+      enum: [...OPPORTUNITY_STATUSES],
+    },
+    deadlineValue: {
+      oneOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind'],
+          properties: {
+            kind: { const: 'unknown' },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'at', 'timezone'],
+          properties: {
+            kind: { const: 'known' },
+            at: { $ref: '#/$defs/isoInstant' },
+            timezone: { type: 'string', minLength: 1 },
+          },
+        },
+      ],
+    },
+    wordCountValue: {
+      oneOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind'],
+          properties: {
+            kind: { const: 'unknown' },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'min', 'max'],
+          properties: {
+            kind: { const: 'known' },
+            min: { anyOf: [{ type: 'number', minimum: 0 }, { type: 'null' }] },
+            max: { anyOf: [{ type: 'number', minimum: 0 }, { type: 'null' }] },
+          },
+        },
+      ],
+    },
+    feeValue: {
+      oneOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind'],
+          properties: {
+            kind: { const: 'unknown' },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'amount', 'currency'],
+          properties: {
+            kind: { const: 'known' },
+            amount: { type: 'number', minimum: 0 },
+            currency: { type: 'string', pattern: '^[A-Z]{3}$' },
+          },
+        },
+      ],
+    },
+    simultaneousSubmissionsValue: {
+      type: 'string',
+      enum: [...SIMULTANEOUS_SUBMISSION_POLICIES],
+    },
+    previouslyPublishedValue: {
+      oneOf: [
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind'],
+          properties: {
+            kind: { const: 'unknown' },
+          },
+        },
+        {
+          type: 'object',
+          additionalProperties: false,
+          required: ['kind', 'value'],
+          properties: {
+            kind: { const: 'known' },
+            value: { type: 'boolean' },
+          },
+        },
+      ],
+    },
+    aiPolicyValue: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['status'],
+      properties: {
+        status: { type: 'string', enum: [...AI_POLICY_STATUSES] },
+        summary: { type: 'string', minLength: 1 },
+        sourceUrl: { $ref: '#/$defs/httpsUrl' },
+      },
+      allOf: [
+        {
+          if: { properties: { status: { enum: ['allowed', 'disallowed', 'conditional'] } } },
+          then: {
+            required: ['sourceUrl'],
+            properties: {
+              sourceUrl: { $ref: '#/$defs/httpsUrl' },
+            },
+          },
+        },
+      ],
+    },
+    rightsStructuredValue: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['summary', 'unavailableRights'],
+      properties: {
+        summary: { type: 'string', minLength: 1 },
+        unavailableRights: {
+          type: 'array',
+          minItems: 1,
+          items: { type: 'string', minLength: 1 },
+        },
+      },
+    },
+    rightsPreviousValue: {
+      oneOf: [{ $ref: '#/$defs/rightsStructuredValue' }, { type: 'string', minLength: 1 }],
+    },
+    genresValue: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', enum: [...GENRES] },
+    },
+    languagesValue: {
+      type: 'array',
+      minItems: 1,
+      items: { type: 'string', minLength: 1 },
+    },
+    anyPreviousFieldValue: {
+      anyOf: [
+        { $ref: '#/$defs/statusValue' },
+        { $ref: '#/$defs/deadlineValue' },
+        { $ref: '#/$defs/wordCountValue' },
+        { $ref: '#/$defs/feeValue' },
+        { $ref: '#/$defs/simultaneousSubmissionsValue' },
+        { $ref: '#/$defs/previouslyPublishedValue' },
+        { $ref: '#/$defs/aiPolicyValue' },
+        { $ref: '#/$defs/rightsPreviousValue' },
+        { $ref: '#/$defs/genresValue' },
+        { $ref: '#/$defs/languagesValue' },
+      ],
+    },
+    anyProposedFieldValue: {
+      anyOf: [
+        { $ref: '#/$defs/statusValue' },
+        { $ref: '#/$defs/deadlineValue' },
+        { $ref: '#/$defs/wordCountValue' },
+        { $ref: '#/$defs/feeValue' },
+        { $ref: '#/$defs/simultaneousSubmissionsValue' },
+        { $ref: '#/$defs/previouslyPublishedValue' },
+        { $ref: '#/$defs/aiPolicyValue' },
+        { $ref: '#/$defs/rightsStructuredValue' },
+        { $ref: '#/$defs/genresValue' },
+        { $ref: '#/$defs/languagesValue' },
+      ],
     },
     missingEvidenceSnapshot: {
       type: 'object',
@@ -184,7 +367,7 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
         'verificationStatus',
       ],
       properties: {
-        value: {},
+        value: { $ref: '#/$defs/anyPreviousFieldValue' },
         sourceUrl: { type: 'null' },
         excerpt: { type: 'null' },
         retrievedAt: { type: 'null' },
@@ -206,7 +389,7 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
         'verificationStatus',
       ],
       properties: {
-        value: {},
+        value: { $ref: '#/$defs/anyPreviousFieldValue' },
         sourceUrl: { anyOf: [{ $ref: '#/$defs/httpsUrl' }, { type: 'null' }] },
         excerpt: {
           anyOf: [{ type: 'string', minLength: 1, maxLength: 500 }, { type: 'null' }],
@@ -232,7 +415,7 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
         'verificationStatus',
       ],
       properties: {
-        value: {},
+        value: { $ref: '#/$defs/anyProposedFieldValue' },
         sourceUrl: { $ref: '#/$defs/httpsUrl' },
         excerpt: { type: 'string', minLength: 1, maxLength: 500 },
         retrievedAt: { $ref: '#/$defs/isoInstant' },
@@ -351,6 +534,206 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
               },
             },
           },
+          {
+            if: { properties: { claimField: { const: 'status' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/statusValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/statusValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'deadline' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/deadlineValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/deadlineValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'wordCount' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/wordCountValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/wordCountValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'fee' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/feeValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/feeValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'simultaneousSubmissions' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/simultaneousSubmissionsValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/simultaneousSubmissionsValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'previouslyPublished' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/previouslyPublishedValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/previouslyPublishedValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'aiPolicy' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/aiPolicyValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/aiPolicyValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'rights' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/rightsPreviousValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/rightsStructuredValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'genres' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/genresValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/genresValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            if: { properties: { claimField: { const: 'languages' } } },
+            then: {
+              properties: {
+                previousEvidence: {
+                  type: 'object',
+                  properties: { value: { $ref: '#/$defs/languagesValue' } },
+                },
+                proposedEvidence: {
+                  anyOf: [
+                    { type: 'null' },
+                    {
+                      type: 'object',
+                      properties: { value: { $ref: '#/$defs/languagesValue' } },
+                    },
+                  ],
+                },
+              },
+            },
+          },
         ],
       },
     },
@@ -415,8 +798,7 @@ function isSourceType(value: unknown): value is SourceType {
 }
 
 function isHttpsUrl(raw: string): boolean {
-  const parsed = parseHttpUrl(raw);
-  return parsed !== undefined && parsed.protocol === 'https:';
+  return isStrictHttpsUrl(raw);
 }
 
 function classifyFieldFreshness(
@@ -782,21 +1164,33 @@ export function buildCatalogUpdateProposal(input: {
     let resolvedValue: unknown =
       draft.proposedValue !== undefined ? draft.proposedValue : currentState.currentValue;
 
-    if (
-      draft.action !== 'revoke' &&
-      draft.claimField === 'rights' &&
-      draft.targetStatus === 'verified'
-    ) {
-      const normalized = normalizeRealRightsValue(entry.opportunity, draft.excerpt);
-      if (normalized === undefined) {
-        errors.push({
-          path: `${draft.claimField}.excerpt`,
-          message:
-            'Rights excerpt must explicitly state concrete publication/serial rights to restore verified structured rights.',
-        });
+    if (draft.action !== 'revoke') {
+      if (draft.claimField === 'rights' && draft.targetStatus === 'verified') {
+        const normalized = normalizeRealRightsValue(entry.opportunity, draft.excerpt);
+        if (normalized === undefined) {
+          errors.push({
+            path: `${draft.claimField}.excerpt`,
+            message:
+              'Rights excerpt must explicitly state concrete publication/serial rights to restore verified structured rights.',
+          });
+          continue;
+        }
+        resolvedValue = draft.proposedValue !== undefined ? draft.proposedValue : normalized;
+      }
+
+      const valueCheck = validateOpportunityFieldValue(draft.claimField, resolvedValue, {
+        requireStructuredRights: true,
+      });
+      if (!valueCheck.ok) {
+        errors.push(
+          ...valueCheck.errors.map((err) => ({
+            path: `${draft.opportunityId}.${err.path}`,
+            message: err.message,
+          })),
+        );
         continue;
       }
-      resolvedValue = normalized;
+      resolvedValue = valueCheck.value;
     }
 
     const proposedEvidence: FieldEvidenceSnapshot | null =
@@ -892,6 +1286,22 @@ export function validateCatalogUpdateProposal(
     };
   }
 
+  const ALLOWED_ROOT_KEYS = new Set([
+    'schema',
+    'proposalId',
+    'catalogKind',
+    'createdAt',
+    'asOf',
+    'appliedToStaticCatalog',
+    'manuscriptTextIncluded',
+    'changes',
+  ]);
+  for (const key of Object.keys(raw)) {
+    if (!ALLOWED_ROOT_KEYS.has(key)) {
+      errors.push({ path: key, message: `Unexpected root property "${key}" is not allowed.` });
+    }
+  }
+
   if (raw['schema'] !== 'wavehunter-catalog-update-proposal/v1') {
     errors.push({
       path: 'schema',
@@ -936,11 +1346,43 @@ export function validateCatalogUpdateProposal(
   const validatedChanges: FieldUpdateProposalItem[] = [];
   const seenKeys = new Set<string>();
 
+  const ALLOWED_CHANGE_KEYS = new Set([
+    'opportunityId',
+    'claimField',
+    'action',
+    'previousEvidence',
+    'proposedEvidence',
+    'previousStatus',
+    'proposedStatus',
+    'verifiedAt',
+    'reason',
+    'conflictResolutionNote',
+    'confirmedByUser',
+  ]);
+  const ALLOWED_SNAPSHOT_KEYS = new Set([
+    'value',
+    'sourceUrl',
+    'excerpt',
+    'retrievedAt',
+    'verifiedAt',
+    'sourceType',
+    'verificationStatus',
+  ]);
+
   rawChanges.forEach((item, index) => {
     const path = `changes[${index}]`;
     if (!isRecord(item)) {
       errors.push({ path, message: 'Expected a change object.' });
       return;
+    }
+    for (const key of Object.keys(item)) {
+      if (!ALLOWED_CHANGE_KEYS.has(key)) {
+        errors.push({
+          path: `${path}.${key}`,
+          message: `Unexpected change property "${key}" is not allowed.`,
+        });
+        return;
+      }
     }
 
     const opportunityId = item['opportunityId'];
@@ -1024,10 +1466,35 @@ export function validateCatalogUpdateProposal(
     }
 
     const prevEv = item['previousEvidence'];
-    if (
-      !isRecord(prevEv) ||
-      !equalSnapshot(prevEv as unknown as FieldEvidenceSnapshot, actualState.snapshot)
-    ) {
+    if (!isRecord(prevEv)) {
+      errors.push({
+        path: `${path}.previousEvidence`,
+        message: 'Expected a previousEvidence snapshot object.',
+      });
+      return;
+    }
+    for (const key of Object.keys(prevEv)) {
+      if (!ALLOWED_SNAPSHOT_KEYS.has(key)) {
+        errors.push({
+          path: `${path}.previousEvidence.${key}`,
+          message: `Unexpected previousEvidence property "${key}" is not allowed.`,
+        });
+        return;
+      }
+    }
+    const prevValueCheck = validateOpportunityFieldValue(claimField, prevEv['value'], {
+      requireStructuredRights: false,
+    });
+    if (!prevValueCheck.ok) {
+      errors.push(
+        ...prevValueCheck.errors.map((err) => ({
+          path: `${path}.previousEvidence.value.${err.path}`,
+          message: err.message,
+        })),
+      );
+      return;
+    }
+    if (!equalSnapshot(prevEv as unknown as FieldEvidenceSnapshot, actualState.snapshot)) {
       errors.push({
         path: `${path}.previousEvidence`,
         message:
@@ -1054,6 +1521,15 @@ export function validateCatalogUpdateProposal(
         });
         return;
       }
+      for (const key of Object.keys(propEv)) {
+        if (!ALLOWED_SNAPSHOT_KEYS.has(key)) {
+          errors.push({
+            path: `${path}.proposedEvidence.${key}`,
+            message: `Unexpected proposedEvidence property "${key}" is not allowed.`,
+          });
+          return;
+        }
+      }
       const pUrl = propEv['sourceUrl'];
       const pExcerpt = propEv['excerpt'];
       const pSourceType = propEv['sourceType'];
@@ -1062,17 +1538,35 @@ export function validateCatalogUpdateProposal(
       const pStatus = propEv['verificationStatus'];
       if (
         typeof pUrl !== 'string' ||
+        !isStrictHttpsUrl(pUrl) ||
         typeof pExcerpt !== 'string' ||
+        pExcerpt.trim().length === 0 ||
+        pExcerpt.length > 500 ||
         !isSourceType(pSourceType) ||
         typeof pVerifiedAt !== 'string' ||
+        !isIsoInstant(pVerifiedAt) ||
         pVerifiedAt !== verifiedAt ||
-        (pRetrievedAt !== null && typeof pRetrievedAt !== 'string') ||
+        typeof pRetrievedAt !== 'string' ||
+        !isIsoInstant(pRetrievedAt) ||
         pStatus !== proposedStatus
       ) {
         errors.push({
           path: `${path}.proposedEvidence`,
-          message: 'Malformed proposedEvidence fields or timestamp/status mismatch.',
+          message: 'Malformed proposedEvidence fields, invalid URL/timestamp, or status mismatch.',
         });
+        return;
+      }
+
+      const propValueCheck = validateOpportunityFieldValue(claimField, propEv['value'], {
+        requireStructuredRights: true,
+      });
+      if (!propValueCheck.ok) {
+        errors.push(
+          ...propValueCheck.errors.map((err) => ({
+            path: `${path}.proposedEvidence.value.${err.path}`,
+            message: err.message,
+          })),
+        );
         return;
       }
 
@@ -1100,28 +1594,11 @@ export function validateCatalogUpdateProposal(
         return;
       }
 
-      if (claimField === 'rights' && proposedStatus === 'verified') {
-        const rightsObj = propEv['value'];
-        if (
-          !isRecord(rightsObj) ||
-          typeof rightsObj['summary'] !== 'string' ||
-          !Array.isArray(rightsObj['unavailableRights']) ||
-          rightsObj['unavailableRights'].length === 0
-        ) {
-          errors.push({
-            path: `${path}.proposedEvidence.value`,
-            message:
-              'Verified rights evidence must carry structured { summary, unavailableRights }.',
-          });
-          return;
-        }
-      }
-
       normalizedProposedEvidence = {
-        value: propEv['value'],
+        value: propValueCheck.value,
         sourceUrl: pUrl,
         excerpt: pExcerpt,
-        retrievedAt: typeof pRetrievedAt === 'string' ? pRetrievedAt : pVerifiedAt,
+        retrievedAt: pRetrievedAt,
         verifiedAt: pVerifiedAt,
         sourceType: pSourceType,
         verificationStatus: proposedStatus,
