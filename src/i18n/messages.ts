@@ -103,7 +103,7 @@ export const EN_MESSAGES = {
   // Agent Translator Panel
   'translator.title': 'Agent-Powered Literary Translation Hub',
   'translator.subtitle':
-    'Built for non-English writers targeting English-language literary markets. Built-in curated Chinese glosses work offline immediately; connect your own Agent (BYOK router or any external AI agent) to re-translate any opportunity or external submission page using our literary publishing glossary — without ever uploading your manuscript.',
+    'Built for non-English writers targeting English-language literary markets. Built-in curated Chinese glosses work offline immediately; optionally connect your own Agent (BYOK router or external copy-paste bridge) to translate public publisher guidelines using our literary publishing glossary. WaveHunter never reads or uploads your manuscript from the Word Counter; for the External Page Assistant, you must explicitly confirm the pasted text is public guidelines before sending.',
   'translator.modeCatalog': 'Catalog Opportunity Translation',
   'translator.modeExternal': 'External Submission Page Assistant',
   'translator.selectOpp': 'Select opportunity to translate',
@@ -129,6 +129,14 @@ export const EN_MESSAGES = {
     'Paste official English submission guidelines text (never manuscript text)',
   'translator.externalCopyPrompt': 'Copy External Page Translation Prompt',
   'translator.externalRunByok': 'Translate External Guidelines via my Agent',
+  'translator.externalConfirmTitle': 'Pre-Send Privacy Confirmation Required',
+  'translator.externalConfirmNotice':
+    'Once confirmed, the pasted text below will be sent to your configured BYOK Agent endpoint. WaveHunter cannot automatically detect whether pasted text contains personal manuscript prose — please inspect the preview before sending.',
+  'translator.externalPreviewLabel': 'Exact text preview to be sent:',
+  'translator.externalConfirmCheckbox':
+    'I confirm the pasted text above contains only public publisher submission guidelines (not personal manuscript text) and approve sending it to my configured BYOK Agent endpoint.',
+  'translator.externalConfirmRequired':
+    'Check the confirmation box above after inspecting the preview to enable sending to your BYOK Agent.',
   'translator.externalResultTitle': 'Agent Translation Output',
   'translator.savedCount': 'Saved User-Agent translations:',
   'translator.clearAll': 'Clear all Agent overrides',
@@ -260,6 +268,14 @@ export const ZH_CN_MESSAGES: Readonly<Record<MessageKey, string>> = {
   'translator.externalTextLabel': '粘贴外部英文官方投稿指南原文（切勿粘贴你的手稿正文）',
   'translator.externalCopyPrompt': '复制外部投稿页翻译 Prompt',
   'translator.externalRunByok': '用我的 Agent 翻译该外部投稿页',
+  'translator.externalConfirmTitle': '发送前隐私确认（必选）',
+  'translator.externalConfirmNotice':
+    '勾选确认并点击发送后，下方粘贴的文本将被发送至你配置的 BYOK Agent 服务。WaveHunter 无法自动识别任意粘贴文本中是否混入个人手稿正文，请务必先核对下方待发送预览。',
+  'translator.externalPreviewLabel': '即将发送的文本预览：',
+  'translator.externalConfirmCheckbox':
+    '我确认上方粘贴的仅为公开出版商投稿指南（而非个人手稿正文），并同意将其发送至我配置的 BYOK Agent 端点。',
+  'translator.externalConfirmRequired':
+    '请先检查待发送文本预览并勾选上方确认框，方可向 BYOK Agent 发起请求。',
   'translator.externalResultTitle': 'Agent 翻译与规则解读结果',
   'translator.savedCount': '已本地保存的用户 Agent 译文数：',
   'translator.clearAll': '清空全部 Agent 自定义译文',

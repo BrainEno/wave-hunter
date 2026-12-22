@@ -13,7 +13,8 @@ WaveHunter helps independent writers — including non-English writers targeting
 - Deterministic eligibility and conflict checks: `pass`, `fail`, `unknown`.
 - Submission scheduling using simultaneous-submission rules, open windows, fees, and evidenced response times.
 - Static publisher nodes that publish machine-readable manifests, networks, and `guidelines.json`.
-- Manuscript text stays in the browser; word count is calculated locally.
+- Manuscript text entered into the local Word Counter stays strictly in the browser; word count is calculated locally and never uploaded.
+- Optional **Agent-Powered Literary Translation Hub**: built-in curated Chinese glosses work offline; if you use the optional External Submission Page BYOK translator, WaveHunter requires explicit per-text pre-send confirmation with a text preview before sending pasted guidelines to your own configured BYOK endpoint (WaveHunter cannot automatically detect manuscript prose in arbitrary pasted text).
 
 No accounts, Career Memory, manuscript uploads, deep analysis, form filling, automatic submission, database, queue, Redis, Kafka, or microservices.
 

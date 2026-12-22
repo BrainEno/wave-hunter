@@ -1566,3 +1566,32 @@ body {
   cursor: pointer;
   font-size: 14px;
 }
+
+.translator-confirm-box {
+  border: 1px solid #d97706;
+  background: #fffbeb;
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.translator-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.translator-confirm-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.translator-confirm-check input[type='checkbox'] {
+  margin-top: 3px;
+}

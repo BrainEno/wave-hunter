@@ -2,15 +2,19 @@
 
 > **Language:** **English** | [简体中文](TRUST_AND_PRIVACY.zh-CN.md)
 
-## Manuscript content
+## Manuscript content and user-pasted external guidelines
 
-The challenge MVP does not accept manuscript uploads and does not need manuscript text.
+WaveHunter distinguishes strictly between **application-handled data** and **user-pasted external text**:
 
-- Manuscript body stays in the user's browser.
-- Calculate word count locally.
-- Never send manuscript text in MCP arguments, peer delegation requests, prompts, logs, analytics, traces, or remote storage.
-- Send only the minimum user-approved metadata required for a check.
-- Do not collect excerpts, synopses, themes, style descriptions, or other creative content.
+- **Application-handled manuscript data (Word Counter, Eligibility, Scheduler, Catalog):**
+  - Manuscript body stays in the user's browser; word count is calculated locally.
+  - WaveHunter never sends manuscript text from the Word Counter or app state in MCP arguments, peer delegation requests, catalog prompts, logs, analytics, traces, or remote storage.
+  - Only minimum user-approved metadata (genre, word count, publication status, etc.) is used for checks.
+- **User-pasted external submission guidelines (optional External Page BYOK Assistant):**
+  - If you choose to paste external English submission guidelines and send them to your own BYOK Agent endpoint, WaveHunter requires an explicit **pre-send confirmation** tied to the exact pasted text fingerprint and target endpoint, alongside an inspectable text preview.
+  - Any edit to the pasted text or endpoint immediately invalidates prior confirmation; no `fetch` call is made without active confirmation.
+  - WaveHunter cannot reliably auto-detect whether arbitrary pasted text contains personal manuscript prose; the user is responsible for verifying the preview before confirming transmission.
+  - Pasted text and API keys are never written to `localStorage`, `sessionStorage`, URLs, or console logs, and network error messages are sanitized.
 
 Profile 0.2 denies private-context fields across network boundaries by default, but ordinary delegated request text is not automatically treated as private context. Therefore, never place manuscript text in peer request text in the first place.
 

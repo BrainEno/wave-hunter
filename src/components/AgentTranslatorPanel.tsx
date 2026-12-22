@@ -19,7 +19,9 @@ import { useI18n } from '../i18n/I18nContext';
 import {
   buildAgentTranslationPrompt,
   buildExternalPageTranslationPrompt,
+  callByokAgentForExternalGuidelines,
   callByokAgentForText,
+  computeTextFingerprint,
   extractJsonObjectFromAgentReply,
   packageToTranslationEntry,
   validateOpportunityTranslationPackage,
@@ -68,8 +70,29 @@ export function AgentTranslatorPanel({
   // External Submission Page Assistant state
   const [externalUrl, setExternalUrl] = useState<string>('');
   const [externalText, setExternalText] = useState<string>('');
+  const [confirmedExternalFingerprint, setConfirmedExternalFingerprint] = useState<string | null>(
+    null,
+  );
+  const [confirmedExternalEndpoint, setConfirmedExternalEndpoint] = useState<string | null>(null);
   const [externalResult, setExternalResult] = useState<string>('');
   const [externalError, setExternalError] = useState<string | null>(null);
+
+  const currentExternalFingerprint = useMemo(
+    () => (externalText.trim() !== '' ? computeTextFingerprint(externalText) : null),
+    [externalText],
+  );
+
+  const isExternalSendConfirmed =
+    currentExternalFingerprint !== null &&
+    confirmedExternalFingerprint === currentExternalFingerprint &&
+    confirmedExternalEndpoint === routerUrl.trim();
+
+  const externalTextPreview = useMemo(() => {
+    const trimmed = externalText.trim();
+    if (trimmed === '') return '';
+    if (trimmed.length <= 280) return trimmed;
+    return `${trimmed.slice(0, 180)} … [${trimmed.length} chars total] … ${trimmed.slice(-80)}`;
+  }, [externalText]);
 
   useEffect(() => {
     if (
@@ -145,7 +168,7 @@ export function AgentTranslatorPanel({
       return;
     }
 
-    const validation = validateOpportunityTranslationPackage(parsed, selectedOpportunity.id);
+    const validation = validateOpportunityTranslationPackage(parsed, selectedOpportunity);
     if (!validation.ok) {
       setStatusMessage({
         kind: 'error',
@@ -184,16 +207,26 @@ export function AgentTranslatorPanel({
   }
 
   async function handleRunExternalByok(): Promise<void> {
-    if (externalPrompt === '') return;
+    if (externalText.trim() === '') return;
+    if (!isExternalSendConfirmed || currentExternalFingerprint === null) {
+      setExternalError(t('translator.externalConfirmRequired'));
+      return;
+    }
     setIsRunningByok(true);
     setExternalError(null);
     setExternalResult('');
     try {
-      const response = await callByokAgentForText({
+      const response = await callByokAgentForExternalGuidelines({
         endpointUrl: routerUrl,
         model: modelName,
         apiKey,
-        prompt: externalPrompt,
+        rawGuidelinesText: externalText,
+        sourceUrl: externalUrl,
+        consent: {
+          confirmedPublicGuidelines: true,
+          confirmedTextFingerprint: confirmedExternalFingerprint ?? '',
+          confirmedEndpointUrl: confirmedExternalEndpoint ?? '',
+        },
       });
       if (!response.ok) {
         setExternalError(response.error);
@@ -431,11 +464,51 @@ export function AgentTranslatorPanel({
               className="translator-textarea"
               rows={8}
               value={externalText}
-              onChange={(e) => setExternalText(e.target.value)}
+              onChange={(e) => {
+                setExternalText(e.target.value);
+                // Any edit invalidates prior confirmation immediately.
+                setConfirmedExternalFingerprint(null);
+                setConfirmedExternalEndpoint(null);
+                setExternalError(null);
+              }}
               placeholder="Paste the official English submission guidelines page here..."
               data-testid="translator-external-text"
             />
           </label>
+
+          {externalText.trim() !== '' && (
+            <div className="translator-confirm-box" data-testid="external-byok-confirm-box">
+              <strong>{t('translator.externalConfirmTitle')}</strong>
+              <p className="panel__subtitle">
+                {t('translator.externalConfirmNotice')} (<code>{routerUrl.trim() || '—'}</code>)
+              </p>
+              <div className="translator-preview" data-testid="external-byok-preview">
+                <span className="field__label">
+                  {t('translator.externalPreviewLabel')} ({externalText.trim().length}{' '}
+                  {locale === 'zh-CN' ? '字符' : 'chars'})
+                </span>
+                <pre className="translator-pre">{externalTextPreview}</pre>
+              </div>
+              <label className="translator-confirm-check">
+                <input
+                  type="checkbox"
+                  checked={isExternalSendConfirmed}
+                  onChange={(e) => {
+                    if (e.target.checked && currentExternalFingerprint !== null) {
+                      setConfirmedExternalFingerprint(currentExternalFingerprint);
+                      setConfirmedExternalEndpoint(routerUrl.trim());
+                      setExternalError(null);
+                    } else {
+                      setConfirmedExternalFingerprint(null);
+                      setConfirmedExternalEndpoint(null);
+                    }
+                  }}
+                  data-testid="external-byok-confirm-checkbox"
+                />
+                <span>{t('translator.externalConfirmCheckbox')}</span>
+              </label>
+            </div>
+          )}
 
           <div className="translator-actions">
             <button
@@ -452,7 +525,7 @@ export function AgentTranslatorPanel({
             <button
               type="button"
               className="btn btn--primary"
-              disabled={externalPrompt === '' || isRunningByok}
+              disabled={externalPrompt === '' || !isExternalSendConfirmed || isRunningByok}
               onClick={() => void handleRunExternalByok()}
               data-testid="translator-external-run"
             >
