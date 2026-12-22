@@ -18,6 +18,7 @@ import { CURATED_CATALOG_ZH } from './catalogZh';
 import { formatGlossaryForAgentPrompt, LITERARY_TRANSLATION_GLOSSARY } from './glossary';
 import { resolveLocalizedOpportunity } from './I18nContext';
 import { EN_MESSAGES, ZH_CN_MESSAGES, translateMessage } from './messages';
+import type { OpportunityTranslationEntry } from './types';
 import {
   OPPORTUNITY_TRANSLATION_JSON_SCHEMA,
   OPPORTUNITY_TRANSLATION_SCHEMA_VERSION,
@@ -55,6 +56,27 @@ describe('WaveHunter i18n message dictionaries', () => {
 
     expect(translateMessage('en', 'tab.translator')).toBe('Agent Translator');
     expect(translateMessage('zh-CN', 'tab.translator')).toBe('Agent 翻译助手');
+  });
+
+  it('keeps EN and zh-CN translator privacy disclosures accurate and consistent', () => {
+    const enSub = EN_MESSAGES['translator.subtitle'];
+    const zhSub = ZH_CN_MESSAGES['translator.subtitle'];
+
+    // Must not claim absolute "never uploads manuscript" across the entire Translator Hub
+    expect(zhSub).not.toContain('全程绝不上传你的手稿正文');
+
+    // Both locales must clearly distinguish local Word Counter vs. user-pasted External Assistant + memory-only Authorization header
+    expect(enSub).toContain('Word Counter');
+    expect(enSub).toContain('External Submission Page Assistant');
+    expect(enSub).toContain('cannot automatically detect');
+    expect(enSub).toContain('Authorization');
+    expect(enSub).toContain('localStorage');
+
+    expect(zhSub).toContain('Word Counter');
+    expect(zhSub).toContain('外部投稿指南翻译助手');
+    expect(zhSub).toContain('无法自动识别');
+    expect(zhSub).toContain('Authorization');
+    expect(zhSub).toContain('localStorage');
   });
 
   it('provides a complete literary publishing glossary', () => {
@@ -104,15 +126,20 @@ describe('Curated zh-CN catalog translations', () => {
     }
   });
 
-  it('resolves localized views and detects stale User-Agent overrides', () => {
+  it('falls back safely when User-Agent translation is stale, preserves saved record, and recovers on fresh re-import', () => {
     const real = loadRealCatalog();
     expect(real.ok).toBe(true);
     if (!real.ok) return;
     const opp = real.value.opportunities[0]!;
+    const curated = CURATED_CATALOG_ZH[opp.id]!;
+    const firstEv = opp.evidence[0]!;
+    const canonicalEnglishTitle = opp.title;
+    const canonicalRights = opp.rightsSummary;
 
     const enView = resolveLocalizedOpportunity(opp, 'en', {});
     expect(enView.sourceKind).toBe('original_en');
-    expect(enView.title).toBe(opp.title);
+    expect(enView.title).toBe(canonicalEnglishTitle);
+    expect(enView.isStale).toBe(false);
 
     const zhCurated = resolveLocalizedOpportunity(opp, 'zh-CN', {});
     expect(zhCurated.sourceKind).toBe('curated_builtin');
@@ -132,19 +159,80 @@ describe('Curated zh-CN catalog translations', () => {
         title: '自定义 Agent 译名',
         submissionRequirementsSummary: '自定义 Agent 投稿摘要',
         rightsSummary: '自定义 Agent 版权摘要',
-        evidenceExcerpts: {},
+        evidenceExcerpts: {
+          [firstEv.sourceId]: '自定义 Agent 证据译文',
+        },
       },
     });
 
+    // 1. Matching fingerprint -> User-Agent translation displays normally
     const zhAgentFresh = resolveLocalizedOpportunity(opp, 'zh-CN', { [opp.id]: freshOverride });
     expect(zhAgentFresh.sourceKind).toBe('user_agent');
     expect(zhAgentFresh.isStale).toBe(false);
     expect(zhAgentFresh.title).toBe('自定义 Agent 译名');
+    expect(zhAgentFresh.rightsSummary).toBe('自定义 Agent 版权摘要');
+    expect(zhAgentFresh.evidenceExcerpts[firstEv.sourceId]).toBe('自定义 Agent 证据译文');
 
-    const staleOverride = { ...freshOverride, sourceFingerprint: 'fp-00000000' };
-    const zhAgentStale = resolveLocalizedOpportunity(opp, 'zh-CN', { [opp.id]: staleOverride });
-    expect(zhAgentStale.sourceKind).toBe('user_agent');
-    expect(zhAgentStale.isStale).toBe(true);
+    // 2. Mismatched fingerprint WITH curated builtin -> falls back to curated ZH, NEVER shows stale text as primary
+    const staleOverride = {
+      ...freshOverride,
+      title: '过期 Agent 译名（不得展示）',
+      submissionRequirementsSummary: '过期投稿要求（不得展示）',
+      rightsSummary: '过期版权条款（不得展示）',
+      evidenceExcerpts: { [firstEv.sourceId]: '过期证据译文（不得展示）' },
+      sourceFingerprint: 'fp-00000000',
+    };
+    const storeWithStale: Record<string, OpportunityTranslationEntry> = {
+      [opp.id]: staleOverride,
+    };
+    const zhAgentStaleCurated = resolveLocalizedOpportunity(opp, 'zh-CN', storeWithStale);
+    expect(zhAgentStaleCurated.sourceKind).toBe('curated_builtin');
+    expect(zhAgentStaleCurated.isStale).toBe(true);
+    expect(zhAgentStaleCurated.staleUserAgent?.translatorAgent).toBe(
+      'Claude-3.7-Sonnet (User Agent)',
+    );
+    expect(zhAgentStaleCurated.title).toBe(curated.title);
+    expect(zhAgentStaleCurated.title).not.toContain('过期 Agent 译名');
+    expect(zhAgentStaleCurated.submissionRequirementsSummary).toBe(
+      curated.submissionRequirementsSummary,
+    );
+    expect(zhAgentStaleCurated.rightsSummary).toBe(curated.rightsSummary);
+    expect(zhAgentStaleCurated.evidenceExcerpts[firstEv.sourceId]).toBe(
+      curated.evidenceExcerpts[firstEv.sourceId],
+    );
+    // Saved stale record must NOT be deleted by fallback resolution
+    expect(storeWithStale[opp.id]).toBe(staleOverride);
+
+    // 3. Mismatched fingerprint WITHOUT curated builtin -> falls back to canonical English original
+    const uncuratedOpp = { ...opp, id: 'custom-uncurated-journal' };
+    const uncuratedStale = {
+      ...staleOverride,
+      opportunityId: uncuratedOpp.id,
+    };
+    const uncuratedStore: Record<string, typeof uncuratedStale> = {
+      [uncuratedOpp.id]: uncuratedStale,
+    };
+    const zhAgentStaleEnglish = resolveLocalizedOpportunity(uncuratedOpp, 'zh-CN', uncuratedStore);
+    expect(zhAgentStaleEnglish.sourceKind).toBe('original_en');
+    expect(zhAgentStaleEnglish.isStale).toBe(true);
+    expect(zhAgentStaleEnglish.title).toBe(uncuratedOpp.title);
+    expect(zhAgentStaleEnglish.submissionRequirementsSummary).toBe(
+      uncuratedOpp.submissionRequirementsSummary,
+    );
+    expect(zhAgentStaleEnglish.rightsSummary).toBe(uncuratedOpp.rightsSummary);
+    expect(zhAgentStaleEnglish.evidenceExcerpts[firstEv.sourceId]).toBe(firstEv.excerpt);
+    expect(uncuratedStore[uncuratedOpp.id]).toBe(uncuratedStale);
+
+    // 4. Re-importing a valid fresh translation restores active user_agent display
+    storeWithStale[opp.id] = freshOverride;
+    const zhRecovered = resolveLocalizedOpportunity(opp, 'zh-CN', storeWithStale);
+    expect(zhRecovered.sourceKind).toBe('user_agent');
+    expect(zhRecovered.isStale).toBe(false);
+    expect(zhRecovered.title).toBe('自定义 Agent 译名');
+
+    // 5. Canonical English opportunity fields remain completely untouched
+    expect(opp.title).toBe(canonicalEnglishTitle);
+    expect(opp.rightsSummary).toBe(canonicalRights);
   });
 });
 

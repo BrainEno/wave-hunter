@@ -11,10 +11,11 @@ WaveHunter distinguishes strictly between **application-handled data** and **use
   - WaveHunter never sends manuscript text from the Word Counter or app state in MCP arguments, peer delegation requests, catalog prompts, logs, analytics, traces, or remote storage.
   - Only minimum user-approved metadata (genre, word count, publication status, etc.) is used for checks.
 - **User-pasted external submission guidelines (optional External Page BYOK Assistant):**
-  - If you choose to paste external English submission guidelines and send them to your own BYOK Agent endpoint, WaveHunter requires an explicit **pre-send confirmation** tied to the exact pasted text fingerprint and target endpoint, alongside an inspectable text preview.
+  - The optional External Submission Page Assistant lets users manually paste text and send it to their own configured BYOK Agent endpoint.
+  - WaveHunter requires an explicit **pre-send confirmation** tied to the exact pasted text fingerprint and target endpoint, alongside an inspectable text preview.
   - Any edit to the pasted text or endpoint immediately invalidates prior confirmation; no `fetch` call is made without active confirmation.
-  - WaveHunter cannot reliably auto-detect whether arbitrary pasted text contains personal manuscript prose; the user is responsible for verifying the preview before confirming transmission.
-  - Pasted text and API keys are never written to `localStorage`, `sessionStorage`, URLs, or console logs, and network error messages are sanitized.
+  - WaveHunter cannot automatically detect whether arbitrary pasted text contains personal manuscript prose; the user must inspect the preview and confirm before sending.
+  - API keys remain in component memory only, are sent strictly via the `Authorization` header, and neither API keys nor pasted text are written to URLs, `localStorage`, `sessionStorage`, or logs; network error messages are sanitized.
 
 Profile 0.2 denies private-context fields across network boundaries by default, but ordinary delegated request text is not automatically treated as private context. Therefore, never place manuscript text in peer request text in the first place.
 

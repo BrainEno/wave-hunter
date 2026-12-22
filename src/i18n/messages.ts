@@ -9,7 +9,7 @@ import type { Locale } from './types';
 export const EN_MESSAGES = {
   // Header & shell
   'app.tagline':
-    'Check the rules. Keep the work yours. Evidence-grounded literary submission checking with local-only manuscript privacy.',
+    'Check the rules. Keep the work yours. Evidence-grounded literary submission checking with local-only Word Counter manuscript privacy.',
   'app.protocolPill': 'Open Agentic Web Profile 0.2',
   'app.loading': 'Loading catalog…',
   'app.catalogError': 'The catalog failed validation and could not be loaded.',
@@ -55,7 +55,7 @@ export const EN_MESSAGES = {
   'badge.curatedTranslation': 'Curated ZH',
   'badge.agentTranslation': 'Agent ZH',
   'badge.originalEn': 'English original',
-  'badge.staleTranslation': 'Translation stale — re-translate recommended',
+  'badge.staleTranslation': 'Saved Agent translation stale (fallback active)',
 
   // FilterBar
   'filter.ariaLabel': 'Opportunity filters',
@@ -99,11 +99,13 @@ export const EN_MESSAGES = {
   'detail.showOriginalEn': 'Show original English',
   'detail.hideOriginalEn': 'Hide original English',
   'detail.originalEnLabel': 'Original English:',
+  'detail.staleFallbackNotice':
+    'Saved Agent translation is outdated (source guidelines changed). Showing the built-in curated translation or English original instead; your saved record is preserved until you re-import a fresh translation or clear it in Agent Translator.',
 
   // Agent Translator Panel
   'translator.title': 'Agent-Powered Literary Translation Hub',
   'translator.subtitle':
-    'Built for non-English writers targeting English-language literary markets. Built-in curated Chinese glosses work offline immediately; optionally connect your own Agent (BYOK router or external copy-paste bridge) to translate public publisher guidelines using our literary publishing glossary. WaveHunter never reads or uploads your manuscript from the Word Counter; for the External Page Assistant, you must explicitly confirm the pasted text is public guidelines before sending.',
+    'Built for non-English writers targeting English-language literary markets. Built-in curated Chinese glosses work offline immediately. WaveHunter never automatically reads manuscript text from the local Word Counter (which is processed strictly in your browser). The optional External Submission Page Assistant lets you paste text and, only after you inspect the preview and explicitly confirm, sends it to your own configured BYOK Agent endpoint. WaveHunter cannot automatically detect whether arbitrary pasted text contains personal manuscript prose; API keys remain in component memory only, are sent via the Authorization header, and are never written to URLs, localStorage, or logs.',
   'translator.modeCatalog': 'Catalog Opportunity Translation',
   'translator.modeExternal': 'External Submission Page Assistant',
   'translator.selectOpp': 'Select opportunity to translate',
@@ -150,7 +152,7 @@ export type MessageKey = keyof typeof EN_MESSAGES;
 export const ZH_CN_MESSAGES: Readonly<Record<MessageKey, string>> = {
   // Header & shell
   'app.tagline':
-    '核对投稿规则，守住作品主权。面向跨语种独立写作者的官方证据驱动投稿核查工具，稿件全文仅留存本地浏览器。',
+    '核对投稿规则，守住作品主权。面向跨语种独立写作者的官方证据驱动投稿核查工具，本地字数统计器中的手稿文本仅在浏览器本地处理。',
   'app.protocolPill': 'Open Agentic Web Profile 0.2',
   'app.loading': '正在加载投稿机会目录…',
   'app.catalogError': '目录校验失败，无法加载。',
@@ -196,7 +198,7 @@ export const ZH_CN_MESSAGES: Readonly<Record<MessageKey, string>> = {
   'badge.curatedTranslation': '内置精校中文',
   'badge.agentTranslation': 'Agent 译文',
   'badge.originalEn': '英文原文',
-  'badge.staleTranslation': '源指南已更新，建议重新翻译',
+  'badge.staleTranslation': 'Agent 译文已过期（已自动回退）',
 
   // FilterBar
   'filter.ariaLabel': '投稿机会筛选器',
@@ -240,11 +242,13 @@ export const ZH_CN_MESSAGES: Readonly<Record<MessageKey, string>> = {
   'detail.showOriginalEn': '展开英文原文对照',
   'detail.hideOriginalEn': '收起英文原文',
   'detail.originalEnLabel': '官方英文原文：',
+  'detail.staleFallbackNotice':
+    '已保存的 Agent 译文已过期（官方源指南已更新），当前已自动回退为内置精校中文或英文原文。旧记录仍保留在本地，你可以在 Agent 翻译助手中重新导入新译文或主动清除。',
 
   // Agent Translator Panel
   'translator.title': 'Agent 驱动的文学投稿翻译中心',
   'translator.subtitle':
-    '专为面向英语国家投稿的非英语母语写作者打造。内置精校中文译文可离线秒开；你也可以随时接入自己的 Agent（BYOK 路由或任意外部 AI Agent），结合文学出版术语表高准确度翻译任意目录条目或外部英文投稿页面——全程绝不上传你的手稿正文。',
+    '专为面向英语国家投稿的非英语母语写作者打造。内置精校中文译文可离线秒开。WaveHunter 不会自动读取本地字数统计器（Word Counter）中的手稿内容，该处文本仅在浏览器本地处理。可选的外部投稿指南翻译助手允许你主动粘贴文本，仅在你检查预览并明确确认后，才会发送到你自行配置的 BYOK Agent 端点。WaveHunter 无法自动识别任意粘贴内容是否包含个人手稿；API Key 仅保留在组件内存中，通过 Authorization 请求头发送，不写入 URL、localStorage 或日志。',
   'translator.modeCatalog': '目录机会 Agent 翻译',
   'translator.modeExternal': '外部投稿页翻译助手',
   'translator.selectOpp': '选择要翻译的投稿机会',

@@ -55,4 +55,9 @@ export interface LocalizedOpportunityView {
   readonly translatorAgent?: string;
   readonly translatedAt?: string;
   readonly isStale: boolean;
+  /** Present when a saved User-Agent translation was skipped because its sourceFingerprint did not match. */
+  readonly staleUserAgent?: {
+    readonly translatorAgent: string;
+    readonly translatedAt: string;
+  };
 }

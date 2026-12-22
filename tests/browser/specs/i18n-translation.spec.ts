@@ -139,7 +139,7 @@ test.describe('Bilingual i18n (EN / 简体中文) & Agent Translator Hub', () =>
     await expect(page.getByTestId('translator-saved-count')).toContainText('0');
   });
 
-  test('starts cleanly with corrupt localStorage entries and recovers only valid entries', async ({
+  test('starts cleanly with corrupt localStorage entries, falls back on stale Agent translation without deleting it, and recovers on fresh re-import', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -156,14 +156,14 @@ test.describe('Bilingual i18n (EN / 简体中文) & Agent Translator Hub', () =>
             'real-uncanny-magazine': {
               opportunityId: 'real-uncanny-magazine',
               locale: 'zh-CN',
-              title: 'Uncanny — 有效恢复译文',
-              submissionRequirementsSummary: '有效摘要',
-              rightsSummary: '有效版权',
-              evidenceExcerpts: { 'ev-uncanny-status': '目前暂停投稿。' },
+              title: '过期 Uncanny 译文（不应作为主内容展示）',
+              submissionRequirementsSummary: '过期摘要（不应展示）',
+              rightsSummary: '过期版权（不应展示）',
+              evidenceExcerpts: { 'ev-uncanny-status': '过期证据（不应展示）' },
               sourceKind: 'user_agent',
-              translatorAgent: 'Recovered-Agent',
+              translatorAgent: 'Stale-Agent',
               translatedAt: '2026-12-22T14:00:00Z',
-              sourceFingerprint: 'fp-12345678',
+              sourceFingerprint: 'fp-00000000',
             },
           },
         }),
@@ -175,13 +175,58 @@ test.describe('Bilingual i18n (EN / 简体中文) & Agent Translator Hub', () =>
     await page.getByTestId('opportunity-card-real-one-story').click();
     await expect(page.getByTestId('detail-title')).toContainText('One Story — 文学短篇小说');
 
-    // Valid real-uncanny-magazine was recovered intact
+    // Stale real-uncanny-magazine MUST fall back to curated ZH (never show stale text) while surfacing stale warning
     await page.getByTestId('opportunity-card-real-uncanny-magazine').click();
-    await expect(page.getByTestId('detail-title')).toContainText('Uncanny — 有效恢复译文');
+    const detailPanel = page.locator('section.detail');
+    await expect(page.getByTestId('detail-title')).not.toContainText('过期 Uncanny 译文');
+    await expect(page.getByTestId('detail-title')).toContainText('Uncanny Magazine');
+    await expect(detailPanel.getByTestId('translation-source-badge')).toContainText('内置精校中文');
+    await expect(detailPanel.getByTestId('translation-stale-badge')).toBeVisible();
+    await expect(page.getByTestId('detail-stale-fallback-notice')).toBeVisible();
+
+    // Saved stale record MUST still be preserved in Agent Translator (not auto-deleted)
+    await page.getByTestId('detail-translate-with-agent').click();
+    await expect(page.getByTestId('translator-saved-count')).toContainText('1');
+    await expect(page.getByTestId('translator-revert-btn')).toBeVisible();
+
+    // Re-importing a fresh valid translation restores active Agent ZH and clears stale badge
+    const promptText = await page.getByTestId('translator-prompt-preview').inputValue();
+    const fpMatch = promptText.match(/"sourceFingerprint":\s*"(fp-[0-9a-f]+)"/);
+    expect(fpMatch).not.toBeNull();
+    const liveFp = fpMatch![1]!;
+    const urlMatch = promptText.match(/"sourceUrl":\s*"([^"]+)"/);
+    expect(urlMatch).not.toBeNull();
+    const canonicalUrl = urlMatch![1]!;
+
+    await page.getByTestId('translator-import-textarea').fill(
+      JSON.stringify({
+        schema: 'wavehunter-opportunity-translation/v1',
+        opportunityId: 'real-uncanny-magazine',
+        locale: 'zh-CN',
+        sourceUrl: canonicalUrl,
+        sourceFingerprint: liveFp,
+        translatorAgent: 'Recovered-Fresh-Agent',
+        translatedAt: '2026-12-22T23:05:00Z',
+        manuscriptTextIncluded: false,
+        translation: {
+          title: 'Uncanny — 最新重新导入译文',
+          submissionRequirementsSummary: '最新投稿摘要',
+          rightsSummary: '最新版权摘要',
+          evidenceExcerpts: {},
+        },
+      }),
+    );
+    await page.getByTestId('translator-import-submit').click();
+    await expect(page.getByTestId('translator-import-success')).toBeVisible();
+
+    await page.getByTestId('tab-discovery').click();
+    await expect(page.getByTestId('detail-title')).toContainText('Uncanny — 最新重新导入译文');
+    await expect(detailPanel.getByTestId('translation-source-badge')).toContainText('Agent 译文');
+    await expect(detailPanel.getByTestId('translation-stale-badge')).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
 
-  test('requires explicit pre-send confirmation for External BYOK and resets on text edit', async ({
+  test('requires explicit pre-send confirmation for External BYOK and resets on text or endpoint edit', async ({
     page,
   }) => {
     let byokRequestCount = 0;
@@ -228,7 +273,20 @@ test.describe('Bilingual i18n (EN / 简体中文) & Agent Translator Hub', () =>
     await expect(page.getByTestId('translator-external-run')).toBeDisabled();
     expect(byokRequestCount).toBe(0);
 
-    // Confirm updated text -> send executes once with Authorization header
+    // Re-confirm, then change BYOK endpoint -> confirmation MUST also invalidate immediately
+    await page.getByTestId('external-byok-confirm-checkbox').check();
+    await expect(page.getByTestId('translator-external-run')).toBeEnabled();
+    await page
+      .getByTestId('translator-byok-url')
+      .fill('http://127.0.0.1:11434/v1/chat/completions');
+    await expect(page.getByTestId('external-byok-confirm-checkbox')).not.toBeChecked();
+    await expect(page.getByTestId('translator-external-run')).toBeDisabled();
+    expect(byokRequestCount).toBe(0);
+
+    // Restore mocked localhost endpoint, confirm updated text -> send executes once with Authorization header
+    await page
+      .getByTestId('translator-byok-url')
+      .fill('http://localhost:11434/v1/chat/completions');
     await page.getByTestId('external-byok-confirm-checkbox').check();
     await page.getByTestId('translator-external-run').click();
 

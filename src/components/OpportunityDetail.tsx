@@ -87,6 +87,12 @@ export function OpportunityDetail({
         </span>
       </div>
 
+      {view.isStale && (
+        <div className="demo-banner" role="status" data-testid="detail-stale-fallback-notice">
+          <p>{t('detail.staleFallbackNotice')}</p>
+        </div>
+      )}
+
       {isTranslated && (
         <div className="detail__bilingual-bar">
           <button

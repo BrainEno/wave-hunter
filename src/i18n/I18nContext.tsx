@@ -47,7 +47,16 @@ export interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-function buildOriginalEnglishView(opportunity: Opportunity): LocalizedOpportunityView {
+function buildOriginalEnglishView(
+  opportunity: Opportunity,
+  staleMeta?: {
+    readonly isStale: true;
+    readonly staleUserAgent: {
+      readonly translatorAgent: string;
+      readonly translatedAt: string;
+    };
+  },
+): LocalizedOpportunityView {
   const excerpts: Record<string, string> = {};
   for (const ev of opportunity.evidence) {
     if (ev.excerpt !== undefined) {
@@ -63,7 +72,46 @@ function buildOriginalEnglishView(opportunity: Opportunity): LocalizedOpportunit
       : {}),
     evidenceExcerpts: excerpts,
     sourceKind: 'original_en',
-    isStale: false,
+    isStale: staleMeta?.isStale ?? false,
+    ...(staleMeta !== undefined ? { staleUserAgent: staleMeta.staleUserAgent } : {}),
+  };
+}
+
+function buildCuratedChineseView(
+  opportunity: Opportunity,
+  curated: OpportunityTranslationEntry,
+  staleMeta?: {
+    readonly isStale: true;
+    readonly staleUserAgent: {
+      readonly translatorAgent: string;
+      readonly translatedAt: string;
+    };
+  },
+): LocalizedOpportunityView {
+  const mergedExcerpts: Record<string, string> = {};
+  for (const ev of opportunity.evidence) {
+    const fromCurated = curated.evidenceExcerpts[ev.sourceId];
+    if (fromCurated !== undefined) {
+      mergedExcerpts[ev.sourceId] = fromCurated;
+    } else if (ev.excerpt !== undefined) {
+      mergedExcerpts[ev.sourceId] = ev.excerpt;
+    }
+  }
+  return {
+    title: curated.title,
+    submissionRequirementsSummary: curated.submissionRequirementsSummary,
+    rightsSummary: curated.rightsSummary,
+    ...(curated.aiPolicySummary !== undefined
+      ? { aiPolicySummary: curated.aiPolicySummary }
+      : opportunity.aiPolicy.summary !== undefined
+        ? { aiPolicySummary: opportunity.aiPolicy.summary }
+        : {}),
+    evidenceExcerpts: mergedExcerpts,
+    sourceKind: 'curated_builtin',
+    translatorAgent: curated.translatorAgent,
+    translatedAt: curated.translatedAt,
+    isStale: staleMeta?.isStale ?? false,
+    ...(staleMeta !== undefined ? { staleUserAgent: staleMeta.staleUserAgent } : {}),
   };
 }
 
@@ -81,9 +129,24 @@ export function resolveLocalizedOpportunity(
 
   if (userAgent !== undefined) {
     const currentFingerprint = computeOpportunitySourceFingerprint(opportunity);
-    const isStale =
-      userAgent.sourceFingerprint !== undefined &&
-      userAgent.sourceFingerprint !== currentFingerprint;
+    const isStale = userAgent.sourceFingerprint !== currentFingerprint;
+
+    if (isStale) {
+      // Never serve stale User-Agent translation text as primary content.
+      // Preserve the saved entry in storage while falling back to curated ZH or English original.
+      const staleMeta = {
+        isStale: true as const,
+        staleUserAgent: {
+          translatorAgent: userAgent.translatorAgent,
+          translatedAt: userAgent.translatedAt,
+        },
+      };
+      if (curated !== undefined) {
+        return buildCuratedChineseView(opportunity, curated, staleMeta);
+      }
+      return buildOriginalEnglishView(opportunity, staleMeta);
+    }
+
     const mergedExcerpts: Record<string, string> = {};
     for (const ev of opportunity.evidence) {
       const fromAgent = userAgent.evidenceExcerpts[ev.sourceId];
@@ -111,35 +174,12 @@ export function resolveLocalizedOpportunity(
       sourceKind: 'user_agent',
       translatorAgent: userAgent.translatorAgent,
       translatedAt: userAgent.translatedAt,
-      isStale,
+      isStale: false,
     };
   }
 
   if (curated !== undefined) {
-    const mergedExcerpts: Record<string, string> = {};
-    for (const ev of opportunity.evidence) {
-      const fromCurated = curated.evidenceExcerpts[ev.sourceId];
-      if (fromCurated !== undefined) {
-        mergedExcerpts[ev.sourceId] = fromCurated;
-      } else if (ev.excerpt !== undefined) {
-        mergedExcerpts[ev.sourceId] = ev.excerpt;
-      }
-    }
-    return {
-      title: curated.title,
-      submissionRequirementsSummary: curated.submissionRequirementsSummary,
-      rightsSummary: curated.rightsSummary,
-      ...(curated.aiPolicySummary !== undefined
-        ? { aiPolicySummary: curated.aiPolicySummary }
-        : opportunity.aiPolicy.summary !== undefined
-          ? { aiPolicySummary: opportunity.aiPolicy.summary }
-          : {}),
-      evidenceExcerpts: mergedExcerpts,
-      sourceKind: 'curated_builtin',
-      translatorAgent: curated.translatorAgent,
-      translatedAt: curated.translatedAt,
-      isStale: false,
-    };
+    return buildCuratedChineseView(opportunity, curated);
   }
 
   return buildOriginalEnglishView(opportunity);
