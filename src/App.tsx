@@ -31,6 +31,10 @@ import { WordCounterPanel } from './components/WordCounterPanel';
 import { EligibilityPanel } from './components/EligibilityPanel';
 import { SchedulerPanel } from './components/SchedulerPanel';
 import { PublisherNodePanel } from './components/PublisherNodePanel';
+import { BatchScreenerPanel } from './components/BatchScreenerPanel';
+import { ComparePanel } from './components/ComparePanel';
+import { CatalogAuditPanel } from './components/CatalogAuditPanel';
+import { MAX_COMPARE_ITEMS } from './compare/opportunityComparator';
 import { AgentWorkbench } from './agent/AgentWorkbench';
 
 type CatalogState =
@@ -43,7 +47,8 @@ type CatalogState =
   | { readonly kind: 'error'; readonly message: string };
 
 type CatalogSource = 'real' | 'synthetic';
-type WorkspaceTab = 'discovery' | 'eligibility' | 'scheduler' | 'nodes';
+type WorkspaceTab =
+  'discovery' | 'batch' | 'compare' | 'eligibility' | 'scheduler' | 'audit' | 'nodes';
 
 function queryToSearchParams(query: CatalogQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -64,6 +69,7 @@ export function App(): React.ReactElement {
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('discovery');
   const [checkerWordCount, setCheckerWordCount] = useState<number | null>(2000);
   const [checkerOpportunityId, setCheckerOpportunityId] = useState('lantern-grove-fiction-demo');
+  const [compareIds, setCompareIds] = useState<string[]>([]);
   const asOfIso = useMemo(() => new Date().toISOString(), []);
 
   // Load and validate both catalogs once; keep real and synthetic records strictly separated.
@@ -130,13 +136,25 @@ export function App(): React.ReactElement {
     return searchOpportunities(activeCatalog.opportunities, query);
   }, [activeCatalog, query]);
 
-  const checkableEntries = useMemo(() => {
+  const realEntries = useMemo(() => {
     if (catalogState.kind !== 'ready') return [];
-    return [
-      ...buildRealCheckableEntries(catalogState.realCatalog.opportunities),
-      ...buildDemoCheckableEntries(catalogState.demoCatalog.opportunities),
-    ];
+    return buildRealCheckableEntries(catalogState.realCatalog.opportunities);
   }, [catalogState]);
+
+  const demoEntries = useMemo(() => {
+    if (catalogState.kind !== 'ready') return [];
+    return buildDemoCheckableEntries(catalogState.demoCatalog.opportunities);
+  }, [catalogState]);
+
+  const checkableEntries = useMemo(
+    () => [...realEntries, ...demoEntries],
+    [realEntries, demoEntries],
+  );
+
+  const activeSourceEntries = useMemo(
+    () => (catalogSource === 'real' ? realEntries : demoEntries),
+    [catalogSource, realEntries, demoEntries],
+  );
 
   const selected = useMemo<Opportunity | undefined>(() => {
     if (activeCatalog === undefined || selectedId === null) return undefined;
@@ -150,6 +168,15 @@ export function App(): React.ReactElement {
   const handleSwitchCatalogSource = useCallback((next: CatalogSource) => {
     setCatalogSource(next);
     setSelectedId(null);
+    setCompareIds([]);
+  }, []);
+
+  const handleToggleCompareId = useCallback((id: string) => {
+    setCompareIds((prev) => {
+      if (prev.includes(id)) return prev.filter((item) => item !== id);
+      if (prev.length >= MAX_COMPARE_ITEMS) return prev;
+      return [...prev, id];
+    });
   }, []);
 
   const handleCheckOpportunity = useCallback((id: string) => {
@@ -216,6 +243,26 @@ export function App(): React.ReactElement {
             <button
               type="button"
               role="tab"
+              aria-selected={activeTab === 'batch'}
+              className={`tab-btn ${activeTab === 'batch' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('batch')}
+              data-testid="tab-batch"
+            >
+              Batch Screener
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'compare'}
+              className={`tab-btn ${activeTab === 'compare' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('compare')}
+              data-testid="tab-compare"
+            >
+              Compare ({compareIds.length})
+            </button>
+            <button
+              type="button"
+              role="tab"
               aria-selected={activeTab === 'eligibility'}
               className={`tab-btn ${activeTab === 'eligibility' ? 'tab-btn--active' : ''}`}
               onClick={() => setActiveTab('eligibility')}
@@ -232,6 +279,16 @@ export function App(): React.ReactElement {
               data-testid="tab-scheduler"
             >
               Scheduler
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'audit'}
+              className={`tab-btn ${activeTab === 'audit' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('audit')}
+              data-testid="tab-audit"
+            >
+              Catalog Audit
             </button>
             <button
               type="button"
@@ -312,6 +369,37 @@ export function App(): React.ReactElement {
             </>
           )}
 
+          {activeTab === 'batch' && (
+            <div className="workspace-stack">
+              <BatchScreenerPanel
+                entries={activeSourceEntries}
+                catalogLabel={
+                  catalogSource === 'real' ? 'Real Publishers' : 'Synthetic Demo Fixtures'
+                }
+                wordCount={checkerWordCount}
+                onWordCountChange={setCheckerWordCount}
+                asOfIso={asOfIso}
+                compareIds={compareIds}
+                onToggleCompareId={handleToggleCompareId}
+                onOpenCompare={() => setActiveTab('compare')}
+                onInspectSingle={handleCheckOpportunity}
+              />
+            </div>
+          )}
+
+          {activeTab === 'compare' && (
+            <div className="workspace-stack">
+              <ComparePanel
+                entries={activeSourceEntries}
+                selectedIds={compareIds}
+                onToggleId={handleToggleCompareId}
+                onClearSelection={() => setCompareIds([])}
+                asOfIso={asOfIso}
+                wordCount={checkerWordCount}
+              />
+            </div>
+          )}
+
           {activeTab === 'eligibility' && (
             <div className="workspace-stack">
               <WordCounterPanel
@@ -334,6 +422,16 @@ export function App(): React.ReactElement {
               <SchedulerPanel
                 entries={checkableEntries}
                 wordCount={checkerWordCount}
+                asOfIso={asOfIso}
+              />
+            </div>
+          )}
+
+          {activeTab === 'audit' && (
+            <div className="workspace-stack">
+              <CatalogAuditPanel
+                catalog={activeCatalog}
+                entries={activeSourceEntries}
                 asOfIso={asOfIso}
               />
             </div>
