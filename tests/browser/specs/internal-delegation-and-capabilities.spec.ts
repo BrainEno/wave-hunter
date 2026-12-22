@@ -6,7 +6,14 @@
  *     the official nsDeploy runtime and gated through CRUSE action confirmation.
  */
 import { expect, test } from '@playwright/test';
-import { installTestModelSetup, loadRuntime, routerRequests, setRouterMode } from '../support';
+import {
+  BRIARWOOD_NETWORK_URL,
+  installTestModelSetup,
+  loadRuntime,
+  routerRequests,
+  runPeerFlow,
+  setRouterMode,
+} from '../support';
 
 test.describe('internal two-agent delegation and deterministic capabilities', () => {
   test.beforeEach(async ({ page, request }) => {
@@ -61,5 +68,47 @@ test.describe('internal two-agent delegation and deterministic capabilities', ()
     expect(text).toContain('check_eligibility');
     expect(text).toContain('succeeded');
     expect(text).toMatch(/eligible|ineligible|needs-manual-verification/);
+  });
+
+  test('fails closed when coordinator skips publisher_evidence_normalizer during peer workflow', async ({
+    page,
+    request,
+  }) => {
+    await setRouterMode('skip-normalizer', request);
+    await loadRuntime(page);
+    await page.getByTestId('evaluation-as-of').fill('2026-12-20T00:00:00.000Z');
+    await runPeerFlow(page, 'allow-once', BRIARWOOD_NETWORK_URL);
+
+    await expect(page.getByTestId('peer-structured-report')).toHaveCount(0);
+    const result = (await page.getByTestId('peer-result').textContent()) ?? '';
+    expect(result).toContain('Internal evidence normalizer failed validation');
+  });
+
+  test('fails closed when publisher_evidence_normalizer returns malformed JSON', async ({
+    page,
+    request,
+  }) => {
+    await setRouterMode('malformed-normalizer', request);
+    await loadRuntime(page);
+    await page.getByTestId('evaluation-as-of').fill('2026-12-20T00:00:00.000Z');
+    await runPeerFlow(page, 'allow-once', BRIARWOOD_NETWORK_URL);
+
+    await expect(page.getByTestId('peer-structured-report')).toHaveCount(0);
+    const result = (await page.getByTestId('peer-result').textContent()) ?? '';
+    expect(result).toContain('Internal evidence normalizer failed validation');
+  });
+
+  test('fails closed when publisher_evidence_normalizer modifies sourceUrl provenance', async ({
+    page,
+    request,
+  }) => {
+    await setRouterMode('corrupt-normalizer', request);
+    await loadRuntime(page);
+    await page.getByTestId('evaluation-as-of').fill('2026-12-20T00:00:00.000Z');
+    await runPeerFlow(page, 'allow-once', BRIARWOOD_NETWORK_URL);
+
+    await expect(page.getByTestId('peer-structured-report')).toHaveCount(0);
+    const result = (await page.getByTestId('peer-result').textContent()) ?? '';
+    expect(result).toContain('Normalized evidence failed lossless verification');
   });
 });

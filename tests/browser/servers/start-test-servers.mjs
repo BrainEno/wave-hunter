@@ -57,7 +57,14 @@ const peerState = { mode: 'normal', requests: [] };
 const briarwoodRequests = [];
 const copperHarborRequests = [];
 const routerState = { mode: 'normal', requests: [] };
-const ROUTER_MODES = ['normal', 'sse-abort', 'budget-loop'];
+const ROUTER_MODES = [
+  'normal',
+  'sse-abort',
+  'budget-loop',
+  'skip-normalizer',
+  'malformed-normalizer',
+  'corrupt-normalizer',
+];
 const attackerRequests = [];
 
 function readJsonFile(path) {
@@ -354,32 +361,65 @@ function normalizeGuidelinesFixture(rawJsonText, fallbackPath) {
   let parsed;
   try {
     parsed = JSON.parse(rawJsonText);
+    if (parsed && typeof parsed.guidelinesJson === 'string') {
+      parsed = JSON.parse(parsed.guidelinesJson);
+    }
+    if (parsed && typeof parsed.text === 'string') {
+      parsed = JSON.parse(parsed.text);
+    }
   } catch {
+    parsed = readJsonFile(fallbackPath);
+  }
+  if (!parsed || !Array.isArray(parsed.evidence)) {
     parsed = readJsonFile(fallbackPath);
   }
   const publicationName = parsed?.publication?.name ?? 'Briarwood Speculative Quarterly';
   const evidence = Array.isArray(parsed?.evidence) ? parsed.evidence : [];
   const unknownFields = [];
   const opp = parsed?.opportunity ?? {};
+  if (opp?.status === 'unknown') unknownFields.push('status');
   if (opp?.deadline?.kind === 'unknown') unknownFields.push('deadline');
+  if (opp?.wordCount?.kind === 'unknown') unknownFields.push('wordCount');
   if (opp?.fee?.kind === 'unknown') unknownFields.push('fee');
-  if (opp?.aiPolicy?.status === 'unknown') unknownFields.push('aiPolicy');
+  if (opp?.simultaneousSubmissions?.kind === 'unknown')
+    unknownFields.push('simultaneousSubmissions');
   if (opp?.previouslyPublished?.kind === 'unknown') unknownFields.push('previouslyPublished');
+  if (opp?.aiPolicy?.status === 'unknown') unknownFields.push('aiPolicy');
+  const normalizedEvidence = evidence.map((item) => ({
+    field: String(item.field ?? 'unknown'),
+    value: item.value ?? null,
+    sourceUrl: String(item.sourceUrl ?? ''),
+    excerpt: String(item.excerpt ?? ''),
+    verifiedAt: String(item.verifiedAt ?? ''),
+    sourceType: String(item.sourceType ?? 'official_guidelines'),
+    verificationStatus: String(item.verificationStatus ?? 'verified'),
+  }));
+  const byField = new Map();
+  for (const entry of normalizedEvidence) {
+    const list = byField.get(entry.field) ?? [];
+    list.push(entry);
+    byField.set(entry.field, list);
+  }
+  const conflicts = [];
+  for (const [field, entries] of byField.entries()) {
+    const distinctValues = [
+      ...new Map(entries.map((entry) => [JSON.stringify(entry.value), entry.value])).values(),
+    ];
+    if (distinctValues.length > 1) {
+      conflicts.push({
+        field,
+        reason: `Conflicting assertions observed for ${field}`,
+        values: distinctValues,
+      });
+    }
+  }
   return {
     publisherName: publicationName,
     peerOrigin: null,
     provenancePreserved: true,
-    normalizedEvidence: evidence.map((item) => ({
-      field: String(item.field ?? 'unknown'),
-      value: item.value ?? null,
-      sourceUrl: String(item.sourceUrl ?? ''),
-      excerpt: String(item.excerpt ?? ''),
-      verifiedAt: String(item.verifiedAt ?? ''),
-      sourceType: String(item.sourceType ?? 'official_guidelines'),
-      verificationStatus: String(item.verificationStatus ?? 'verified'),
-    })),
+    normalizedEvidence,
     unknownFields,
-    conflicts: [],
+    conflicts,
   };
 }
 
@@ -410,7 +450,29 @@ async function handleChatCompletions(req, res) {
 
   // 0. Internal helper agent: publisher_evidence_normalizer
   if (sys.includes('internal publisher evidence normalizer')) {
+    if (routerState.mode === 'malformed-normalizer') {
+      sse(res, {
+        id: 'mock-normalizer-malformed',
+        model,
+        choices: [
+          {
+            index: 0,
+            delta: { content: '{not-valid-json' },
+            finish_reason: 'stop',
+          },
+        ],
+      });
+      res.write('data: [DONE]\n\n');
+      res.end();
+      return;
+    }
     const normalized = normalizeGuidelinesFixture(userText, join(BRIARWOOD_DIR, 'guidelines.json'));
+    if (routerState.mode === 'corrupt-normalizer' && normalized.normalizedEvidence.length > 0) {
+      normalized.normalizedEvidence[0] = {
+        ...normalized.normalizedEvidence[0],
+        sourceUrl: 'https://fabricated.example/tampered-guidelines',
+      };
+    }
     sse(res, {
       id: 'mock-normalizer',
       model,
@@ -617,7 +679,12 @@ async function handleChatCompletions(req, res) {
     const hasNormalizerTool = (body.tools ?? []).some(
       (tool) => tool?.function?.name === 'publisher_evidence_normalizer',
     );
-    if (!failed && normalizerResult === undefined && hasNormalizerTool) {
+    if (
+      !failed &&
+      normalizerResult === undefined &&
+      hasNormalizerTool &&
+      routerState.mode !== 'skip-normalizer'
+    ) {
       const peerContent = String(toolsCalled[0]?.content ?? '{}');
       sse(res, {
         id: 'mock-delegate-normalizer',

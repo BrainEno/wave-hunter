@@ -1,20 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Genre, OpportunityCatalog } from '../domain/opportunity';
+import { isIsoInstant } from '../domain/validation';
 import type { EligibilityReport } from '../eligibility/engine';
 import {
   SPECULATIVE_SHORT_STORY_PROFILE,
   SYNTHETIC_AUTHOR_PROFILE,
-  evaluatePeerGuidelines,
-  parsePeerAgentText,
-  validateNormalizedEvidenceOutput,
+  extractEligibilityEvidenceFromPeerArtifact,
+  extractNormalizedEvidenceFromTrace,
+  extractSchedulerEvidenceFromPeerArtifact,
+  toCoreActionAuthorInput,
   validatePeerGuidelinesArtifact,
+  verifyNormalizedEvidenceAgainstArtifact,
   type NormalizedPublisherEvidence,
   type PeerAuthorProfile,
 } from './peerResult';
-import type { NsdeployRuntime, RuntimeRunResult } from './runtimeContract';
+import type { NsdeployRuntime, RuntimeActionReceipt, RuntimeRunResult } from './runtimeContract';
 import { isRuntimeTraceRecord } from './runtimeContract';
 import {
   createRuntimeCoreActionStore,
+  executeRegisteredCoreAction,
   registerWaveHunterActions,
   type MutableCoreActionStore,
 } from './runtimeActions';
@@ -32,6 +36,7 @@ import type { ConsentRequestInfo, ConsentUiDecision } from './security/consentLe
 
 interface AgentWorkbenchProps {
   readonly catalog: OpportunityCatalog;
+  readonly initialAsOf?: string;
 }
 
 interface WorkbenchState {
@@ -58,7 +63,9 @@ interface PeerState {
   readonly message: string;
   readonly attested?: AttestedEligibilityReport;
   readonly publicationName?: string;
-  readonly helperDelegated?: boolean;
+  readonly normalizedEvidence?: NormalizedPublisherEvidence;
+  readonly actionReceipt?: RuntimeActionReceipt;
+  readonly evaluatedAsOf?: string;
 }
 
 type SupportedPeerSlot = 'fictional_publisher' | 'briarwood_speculative' | 'copper_harbor_poetry';
@@ -176,10 +183,11 @@ interface PendingAsk {
   readonly resolve: (decision: ConsentUiDecision) => void;
 }
 
-export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactElement {
+export function AgentWorkbench({ catalog, initialAsOf }: AgentWorkbenchProps): React.ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const securityRef = useRef<HardenedRuntime | null>(null);
   const coreStoreRef = useRef<MutableCoreActionStore | null>(null);
+  const registeredActionRefsRef = useRef<readonly string[]>([]);
   const pendingAskRef = useRef<PendingAsk | null>(null);
   // Concurrent consent requests are queued, never overwritten: replacing an
   // in-flight prompt would leave its promise unresolved (the runtime would
@@ -195,6 +203,9 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
   });
   const [peerRun, setPeerRun] = useState<PeerState>({ kind: 'idle', message: '' });
   const [peerUrl, setPeerUrl] = useState('');
+  const [evaluationAsOf, setEvaluationAsOf] = useState<string>(
+    () => initialAsOf ?? new Date().toISOString(),
+  );
   const [peerConsentShown, setPeerConsentShown] = useState(false);
   const [actionReceipt, setActionReceipt] = useState('');
   const [pendingAsk, setPendingAsk] = useState<ConsentRequestInfo | null>(null);
@@ -254,7 +265,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         });
         const coreStore = createRuntimeCoreActionStore(catalog);
         coreStoreRef.current = coreStore;
-        registerWaveHunterActions(runtime, catalog, coreStore);
+        registeredActionRefsRef.current = registerWaveHunterActions(runtime, catalog, coreStore);
         host.querySelector('.ns-inputbar')?.setAttribute('hidden', '');
         if (!cancelled) {
           setWorkbench({
@@ -353,37 +364,22 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       runtime.engine.resetHistory();
       const result = await runtime.engine.runTurn(INTERNAL_NORMALIZE_REQUEST);
       const newEvents = runtime.trace.events.slice(initialTraceLength).filter(isRuntimeTraceRecord);
-      const helperRan = newEvents.some(
-        (event) =>
-          event['kind'] === 'agent' &&
-          event['phase'] === 'end' &&
-          event['agent'] === 'publisher_evidence_normalizer',
-      );
-      if (!helperRan) {
+      const extracted = extractNormalizedEvidenceFromTrace(newEvents);
+      if (!extracted.ok) {
         setInternalRun({
           kind: 'error',
           delegatedToHelper: false,
-          message: `The runtime did not record an internal delegation to publisher_evidence_normalizer. Response: ${result.text}`,
-        });
-        return;
-      }
-      const parsedJson = parsePeerAgentText(result.text);
-      const validated = parsedJson.ok
-        ? validateNormalizedEvidenceOutput(parsedJson.value)
-        : undefined;
-      if (validated !== undefined && validated.ok) {
-        setInternalRun({
-          kind: 'done',
-          delegatedToHelper: true,
-          normalized: validated.value,
-          message: `Internal delegation verified: wave_hunter_assistant → publisher_evidence_normalizer (${validated.value.normalizedEvidence.length} evidence items, ${validated.value.unknownFields.length} unknown fields, ${validated.value.conflicts.length} conflicts).\n${JSON.stringify(validated.value, null, 2)}`,
+          message: `Internal evidence normalizer failed validation: ${extracted.errors
+            .map((item) => `${item.path}: ${item.message}`)
+            .join('; ')}. Response: ${result.text}`,
         });
         return;
       }
       setInternalRun({
         kind: 'done',
         delegatedToHelper: true,
-        message: `Internal delegation verified: wave_hunter_assistant → publisher_evidence_normalizer.\n${result.text}`,
+        normalized: extracted.value,
+        message: `Internal delegation verified: wave_hunter_assistant → publisher_evidence_normalizer (${extracted.value.normalizedEvidence.length} evidence items, ${extracted.value.unknownFields.length} unknown fields, ${extracted.value.conflicts.length} conflicts).\n${JSON.stringify(extracted.value, null, 2)}`,
       });
     } catch (error: unknown) {
       setInternalRun({
@@ -430,6 +426,15 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       });
       return;
     }
+    const trimmedAsOf = evaluationAsOf.trim();
+    if (!isIsoInstant(trimmedAsOf)) {
+      setPeerRun({
+        kind: 'error',
+        message:
+          'Evaluation timestamp (asOf) must be a valid ISO 8601 instant with timezone offset (for example, 2026-12-20T00:00:00.000Z).',
+      });
+      return;
+    }
     if (!peerConsentShown) {
       // Step 1: show exactly what will be sent before any network activity.
       setPeerConsentShown(true);
@@ -467,12 +472,6 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
           event['peerOrigin'] === target.host &&
           event['status'] === 'ok',
       );
-      const helperDelegated = newTraceEvents.some(
-        (event) =>
-          event['kind'] === 'agent' &&
-          event['phase'] === 'end' &&
-          event['agent'] === 'publisher_evidence_normalizer',
-      );
       const compositionLimitHit = newTraceEvents.find(
         (event) =>
           event['kind'] === 'composition_limit' ||
@@ -496,6 +495,20 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         return;
       }
 
+      // 1. Capture, parse, and schema-validate the actual structured output
+      //    returned by the internal publisher_evidence_normalizer helper agent.
+      const helperNormalized = extractNormalizedEvidenceFromTrace(newTraceEvents);
+      if (!helperNormalized.ok) {
+        setPeerRun({
+          kind: 'error',
+          message: `Internal evidence normalizer failed validation: ${helperNormalized.errors
+            .map((item) => `${item.path}: ${item.message}`)
+            .join('; ')}`,
+        });
+        return;
+      }
+
+      // 2. Fetch and schema-validate the canonical peer guidelines.json artifact.
       const artifactUrl = new URL('guidelines.json', new URL('./', target.href));
       if (artifactUrl.origin !== target.origin)
         throw new Error('Peer artifact origin changed unexpectedly.');
@@ -521,43 +534,80 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         });
         return;
       }
-      const activeProfile = useWriterProfile ? writerProfile : SYNTHETIC_AUTHOR_PROFILE;
-      const eligibility = evaluatePeerGuidelines(
+
+      // 3. Enforce a lossless validation boundary between helper output and the
+      //    canonical publisher artifact (reject missing, modified, or invented items).
+      const losslessCheck = verifyNormalizedEvidenceAgainstArtifact(
+        helperNormalized.value,
         peerPayload.value,
-        new Date().toISOString(),
-        activeProfile,
       );
-      if (!eligibility.ok) {
+      if (!losslessCheck.ok) {
         setPeerRun({
           kind: 'error',
-          message: `Eligibility evaluation rejected peer data: ${eligibility.errors
+          message: `Normalized evidence failed lossless verification against canonical peer artifact: ${losslessCheck.errors
             .map((item) => `${item.path}: ${item.message}`)
             .join('; ')}`,
         });
         return;
       }
-      // Register the validated remote opportunity in the runtime's deterministic
-      // action store so follow-up check_eligibility actions can reference it.
-      coreStoreRef.current?.registerValidatedPeerOpportunity(
+
+      // 4. Register the validated peer opportunity along with both canonical
+      //    eligibility evidence and validated scheduler evidence (never inventing
+      //    missing fields such as response times).
+      const coreStore = coreStoreRef.current;
+      if (coreStore === null) {
+        setPeerRun({
+          kind: 'error',
+          message: 'Deterministic action store is not initialized.',
+        });
+        return;
+      }
+      coreStore.registerValidatedPeerOpportunity(
         peerPayload.value.opportunity,
-        peerPayload.value.evidence as Parameters<
-          MutableCoreActionStore['registerValidatedPeerOpportunity']
-        >[1],
+        extractEligibilityEvidenceFromPeerArtifact(peerPayload.value),
+        extractSchedulerEvidenceFromPeerArtifact(peerPayload.value),
       );
+
+      // 5. Execute the registered deterministic check_eligibility capability
+      //    through the official nsDeploy ActionRegistry using the explicit asOf.
+      const activeProfile = useWriterProfile ? writerProfile : SYNTHETIC_AUTHOR_PROFILE;
+      const actionExecution = await executeRegisteredCoreAction<EligibilityReport>(
+        runtime,
+        registeredActionRefsRef.current,
+        'check_eligibility',
+        {
+          opportunityId: peerPayload.value.opportunity.id,
+          asOf: trimmedAsOf,
+          maxEvidenceAgeDays: 365,
+          author: toCoreActionAuthorInput(activeProfile),
+        },
+        `peer-eligibility:${result.turnId}`,
+      );
+      if (!actionExecution.ok) {
+        setPeerRun({
+          kind: 'error',
+          message: `Registered check_eligibility action rejected peer evaluation: ${actionExecution.errors
+            .map((item) => `${item.path}: ${item.message}`)
+            .join('; ')}`,
+        });
+        return;
+      }
+      const eligibilityReport = actionExecution.value.output;
+      const eligibilityReceipt = actionExecution.value.receipt;
+
       const attested = stampEligibilityReport(
-        eligibility.value,
+        eligibilityReport,
         artifactResult.artifact.provenance,
       );
-      const helperNote = helperDelegated
-        ? '\nInternal helper agent verified: wave_hunter_assistant → publisher_evidence_normalizer.'
-        : '';
       setPeerRun({
         kind: 'done',
         attested,
         publicationName: peerPayload.value.publication.name,
-        helperDelegated,
-        message: `${result.text}${helperNote}\n\nValidated published peer artifact; deterministic decision: ${eligibility.value.decision}.\n${JSON.stringify(
-          eligibility.value,
+        normalizedEvidence: helperNormalized.value,
+        actionReceipt: eligibilityReceipt,
+        evaluatedAsOf: trimmedAsOf,
+        message: `${result.text}\nInternal helper agent verified: wave_hunter_assistant → publisher_evidence_normalizer (${helperNormalized.value.normalizedEvidence.length} evidence items, ${helperNormalized.value.unknownFields.length} unknown fields, ${helperNormalized.value.conflicts.length} conflicts).\nRegistered action receipt: ${eligibilityReceipt.action} (${eligibilityReceipt.requestId}, ${eligibilityReceipt.status}).\nEvaluated as of: ${trimmedAsOf}\n\nValidated published peer artifact; deterministic decision: ${eligibilityReport.decision}.\n${JSON.stringify(
+          eligibilityReport,
           null,
           2,
         )}\n\n${formatAttestation(attested)}`,
@@ -749,6 +799,19 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
                   autoComplete="off"
                 />
               </label>
+              <label>
+                Evaluation timestamp (<code>asOf</code>, ISO 8601)
+                <input
+                  type="text"
+                  value={evaluationAsOf}
+                  onChange={(event) => {
+                    setEvaluationAsOf(event.currentTarget.value);
+                  }}
+                  placeholder="2026-12-20T00:00:00.000Z"
+                  autoComplete="off"
+                  data-testid="evaluation-as-of"
+                />
+              </label>
               {peerUrl !== '' && peerUrlProblem(peerUrl) !== undefined && (
                 <p className="agent-workbench__peer-error" role="note">
                   {peerUrlProblem(peerUrl)}
@@ -817,13 +880,18 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
               {internalRun.message}
             </pre>
           )}
-          {peerRun.attested !== undefined && (
-            <PeerEligibilitySummary
-              publicationName={peerRun.publicationName ?? peerRun.attested.report.opportunityId}
-              attested={peerRun.attested}
-              helperDelegated={peerRun.helperDelegated === true}
-            />
-          )}
+          {peerRun.attested !== undefined &&
+            peerRun.normalizedEvidence !== undefined &&
+            peerRun.actionReceipt !== undefined &&
+            peerRun.evaluatedAsOf !== undefined && (
+              <PeerEligibilitySummary
+                publicationName={peerRun.publicationName ?? peerRun.attested.report.opportunityId}
+                attested={peerRun.attested}
+                normalizedEvidence={peerRun.normalizedEvidence}
+                actionReceipt={peerRun.actionReceipt}
+                evaluatedAsOf={peerRun.evaluatedAsOf}
+              />
+            )}
           {peerRun.message !== '' && (
             <pre
               className="agent-workbench__result"
@@ -928,13 +996,17 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
 interface PeerEligibilitySummaryProps {
   readonly publicationName: string;
   readonly attested: AttestedEligibilityReport;
-  readonly helperDelegated: boolean;
+  readonly normalizedEvidence: NormalizedPublisherEvidence;
+  readonly actionReceipt: RuntimeActionReceipt;
+  readonly evaluatedAsOf: string;
 }
 
 function PeerEligibilitySummary({
   publicationName,
   attested,
-  helperDelegated,
+  normalizedEvidence,
+  actionReceipt,
+  evaluatedAsOf,
 }: PeerEligibilitySummaryProps): React.ReactElement {
   const report: EligibilityReport = attested.report;
   const passCount = report.rules.filter((rule) => rule.status === 'pass').length;
@@ -949,8 +1021,15 @@ function PeerEligibilitySummary({
       <p>
         Origin: <strong>{attested.provenance.peerOrigin}</strong> ·{' '}
         <strong>{attested.evidenceTrust}</strong> (sha256{' '}
-        <code>{attested.provenance.sha256.slice(0, 12)}…</code>)
-        {helperDelegated && ' · Normalized via internal publisher_evidence_normalizer'}
+        <code>{attested.provenance.sha256.slice(0, 12)}…</code>) · Normalized via internal{' '}
+        <code>publisher_evidence_normalizer</code> (losslessly verified)
+      </p>
+      <p data-testid="peer-evaluated-as-of">
+        Evaluated as of: <code>{evaluatedAsOf}</code>
+      </p>
+      <p data-testid="peer-action-receipt">
+        Registered action receipt: <code>{actionReceipt.action}</code> ·{' '}
+        <code>{actionReceipt.requestId}</code> · <strong>{actionReceipt.status}</strong>
       </p>
       <p>
         Rule summary: <strong>{passCount} pass</strong> · <strong>{failCount} fail</strong> ·{' '}
@@ -971,6 +1050,43 @@ function PeerEligibilitySummary({
           </li>
         ))}
       </ul>
+      <div className="agent-workbench__normalized-evidence" data-testid="peer-normalized-evidence">
+        <h4>
+          Validated normalized evidence ({normalizedEvidence.normalizedEvidence.length} records ·{' '}
+          {normalizedEvidence.unknownFields.length} unknown · {normalizedEvidence.conflicts.length}{' '}
+          conflicts)
+        </h4>
+        <ul className="agent-workbench__rule-list">
+          {normalizedEvidence.normalizedEvidence.map((entry, index) => (
+            <li key={`${entry.field}-${entry.sourceUrl}-${index}`}>
+              <strong>{entry.field}</strong> = <code>{JSON.stringify(entry.value)}</code> [
+              {entry.sourceType} · {entry.verificationStatus}]
+              <div className="agent-workbench__rule-evidence">
+                Source: <code>{entry.sourceUrl}</code> (verified {entry.verifiedAt}) — &ldquo;
+                {entry.excerpt}&rdquo;
+              </div>
+            </li>
+          ))}
+        </ul>
+        {normalizedEvidence.unknownFields.length > 0 && (
+          <p>
+            Preserved unknown fields: <code>{normalizedEvidence.unknownFields.join(', ')}</code>
+          </p>
+        )}
+        {normalizedEvidence.conflicts.length > 0 && (
+          <div>
+            <p>Preserved conflicts:</p>
+            <ul>
+              {normalizedEvidence.conflicts.map((conflict, index) => (
+                <li key={`${conflict.field}-${index}`}>
+                  <code>{conflict.field}</code>: {conflict.reason} (
+                  <code>{JSON.stringify(conflict.values)}</code>)
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

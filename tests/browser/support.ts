@@ -38,7 +38,13 @@ export type PeerMode =
   | 'circular-network'
   | 'budget-exhausted';
 
-export type RouterMode = 'normal' | 'sse-abort' | 'budget-loop';
+export type RouterMode =
+  | 'normal'
+  | 'sse-abort'
+  | 'budget-loop'
+  | 'skip-normalizer'
+  | 'malformed-normalizer'
+  | 'corrupt-normalizer';
 
 /** Point the runtime at the test router + fake key via its tab-setup entries. */
 export function installTestModelSetup(page: Page): void {
