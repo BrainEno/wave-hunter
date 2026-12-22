@@ -1421,7 +1421,8 @@ export function normalizeRealRightsValue(
   }
   if (
     lower.includes('first english-language serial rights') ||
-    lower.includes('first english serial rights')
+    lower.includes('first english serial rights') ||
+    lower.includes('exclusive first english-language publication rights')
   ) {
     rights.add('first-english-serial');
     rights.add('first-serial');
