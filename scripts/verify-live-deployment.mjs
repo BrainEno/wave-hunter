@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 const expectedSha = process.env.EXPECTED_SHA;
 const expectedBranch = process.env.EXPECTED_BRANCH;
 
-assert.match(expectedSha ?? '', /^[0-9a-f]{40}$/i, 'EXPECTED_SHA must be a full Git commit SHA');
+assert.match(expectedSha ?? '', /^[0-9a-f]{40}$/i);
 assert.equal(expectedBranch, 'agent/gemini/17-open-agentic-web-interop');
 
 const appOrigin = 'https://wavehunter-preview.pages.dev';
@@ -24,7 +24,6 @@ const services = [
     networkFile: 'copper_harbor_poetry.network.json',
   },
 ];
-
 const origins = [
   { name: 'WaveHunter app', origin: appOrigin },
   ...services.map(({ name, origin }) => ({ name, origin })),
@@ -32,29 +31,28 @@ const origins = [
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function get(url, origin) {
+async function request(url) {
   return fetch(url, {
     method: 'GET',
     redirect: 'manual',
-    headers: { Origin: origin ?? appOrigin },
+    headers: { Origin: appOrigin },
     signal: AbortSignal.timeout(15_000),
   });
 }
 
-async function fetchJson(url, { requireCors = false } = {}) {
-  const response = await get(url, appOrigin);
+async function fetchJson(url, requireCors = false) {
+  const response = await request(url);
   assert.equal(response.status, 200, `${url} returned HTTP ${response.status}`);
   assert.equal(response.redirected, false, `${url} unexpectedly redirected`);
-  assert.match(
-    response.headers.get('content-type') ?? '',
-    /application\/json/i,
+  assert.ok(
+    response.headers.get('content-type')?.includes('application/json'),
     `${url} did not return JSON content-type`,
   );
   if (requireCors) {
     assert.equal(
       response.headers.get('access-control-allow-origin'),
       '*',
-      `${url} is missing permissive CORS for the public fixture`,
+      `${url} is missing the expected CORS header`,
     );
   }
   return response.json();
@@ -71,64 +69,88 @@ async function waitForExactCommit() {
           const metadata = await fetchJson(`${origin}/deployment.json`);
           return {
             name,
-            commit: metadata.commit,
-            branch: metadata.branch,
-            matches: metadata.commit === expectedSha && metadata.branch === expectedBranch,
+            matches:
+              metadata.commit === expectedSha &&
+              metadata.branch === expectedBranch,
           };
         } catch (error) {
-          return { name, matches: false, error: error instanceof Error ? error.message : String(error) };
+          return {
+            name,
+            matches: false,
+            error: error instanceof Error ? error.message : String(error),
+          };
         }
       }),
     );
 
     if (states.every((state) => state.matches)) return;
     lastState = JSON.stringify(states);
-    console.log(`Waiting for all four public origins to deploy ${expectedSha.slice(0, 12)}: ${lastState}`);
+    console.log(
+      `Waiting for commit ${expectedSha.slice(0, 12)} on all origins: ${lastState}`,
+    );
     await sleep(10_000);
   }
 
   throw new Error(
-    `Timed out waiting for all Cloudflare Pages origins to publish ${expectedSha}. Last state: ${lastState}`,
+    `Timed out waiting for commit ${expectedSha}. Last state: ${lastState}`,
   );
 }
 
 async function verifyApp() {
-  const page = await get(appOrigin);
+  const page = await request(appOrigin);
   assert.equal(page.status, 200, 'WaveHunter app did not return HTTP 200');
-  assert.match(page.headers.get('content-type') ?? '', /text\/html/i);
-  const html = await page.text();
-  assert.match(html, /WaveHunter/i, 'The deployed HTML does not identify WaveHunter');
+  assert.ok(
+    page.headers.get('content-type')?.includes('text/html'),
+    'WaveHunter app did not return HTML',
+  );
+  assert.match(await page.text(), /WaveHunter/i);
 
   const manifest = await fetchJson(`${appOrigin}/agent-manifest.json`);
   const actions = manifest.actions?.agentTools ?? [];
-  for (const action of [
+  const expectedActions = [
     'search_opportunities',
     'get_opportunity',
     'check_eligibility',
     'plan_submission_schedule',
-  ]) {
-    assert.ok(actions.includes(action), `The deployed manifest is missing ${action}`);
+  ];
+  for (const action of expectedActions) {
+    assert.ok(actions.includes(action), `Missing runtime action: ${action}`);
   }
 
   const network = await fetchJson(`${appOrigin}/wave_hunter.network.json`);
-  assert.ok(Array.isArray(network.tools), 'The deployed WaveHunter network has no tools array');
-  console.log('PASS: app HTML, manifest, four declared actions, and network JSON');
+  assert.ok(Array.isArray(network.tools), 'WaveHunter network has no tools array');
+  console.log('PASS: app HTML, manifest, actions, and network JSON');
 }
 
 async function verifyPublisher(service) {
-  const manifest = await fetchJson(`${service.origin}/agent-manifest.json`, { requireCors: true });
-  assert.equal(manifest.networks?.length, 1, `${service.name} manifest must expose one network`);
-  const network = await fetchJson(`${service.origin}/${service.networkFile}`, { requireCors: true });
-  assert.ok(Array.isArray(network.tools), `${service.name} network has no tools array`);
+  const manifest = await fetchJson(
+    `${service.origin}/agent-manifest.json`,
+    true,
+  );
+  assert.equal(manifest.networks?.length, 1);
+  assert.equal(manifest.networks[0].hocon, `./${service.networkFile}`);
 
-  const guidelines = await fetchJson(`${service.origin}/guidelines.json`, { requireCors: true });
-  assert.equal(guidelines.synthetic, true, `${service.name} fixture must be marked synthetic`);
-  assert.equal(guidelines.publication?.fictional, true, `${service.name} fixture must be marked fictional`);
-  console.log(`PASS: ${service.name} manifest, network, guidelines, JSON MIME type, and CORS`);
+  const network = await fetchJson(
+    `${service.origin}/${service.networkFile}`,
+    true,
+  );
+  assert.ok(Array.isArray(network.tools));
+
+  const guidelines = await fetchJson(
+    `${service.origin}/guidelines.json`,
+    true,
+  );
+  assert.equal(guidelines.synthetic, true);
+  assert.equal(guidelines.publication?.fictional, true);
+  console.log(`PASS: ${service.name} JSON, manifest, and CORS`);
 }
 
 await waitForExactCommit();
 await verifyApp();
-for (const service of services) await verifyPublisher(service);
+for (const service of services) {
+  await verifyPublisher(service);
+}
 
-console.log(`PASS: all four distinct public HTTPS origins serve commit ${expectedSha} on ${expectedBranch}`);
+console.log(
+  `PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`,
+);
