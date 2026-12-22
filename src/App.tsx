@@ -34,6 +34,8 @@ import { PublisherNodePanel } from './components/PublisherNodePanel';
 import { BatchScreenerPanel } from './components/BatchScreenerPanel';
 import { ComparePanel } from './components/ComparePanel';
 import { CatalogAuditPanel } from './components/CatalogAuditPanel';
+import { AgentTranslatorPanel } from './components/AgentTranslatorPanel';
+import { useI18n } from './i18n/I18nContext';
 import { MAX_COMPARE_ITEMS } from './compare/opportunityComparator';
 import {
   buildAuthorWorkAttributes,
@@ -54,7 +56,14 @@ type CatalogState =
 
 type CatalogSource = 'real' | 'synthetic';
 type WorkspaceTab =
-  'discovery' | 'batch' | 'compare' | 'eligibility' | 'scheduler' | 'audit' | 'nodes';
+  | 'discovery'
+  | 'batch'
+  | 'compare'
+  | 'eligibility'
+  | 'scheduler'
+  | 'audit'
+  | 'nodes'
+  | 'translator';
 
 function queryToSearchParams(query: CatalogQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -67,6 +76,7 @@ function queryToSearchParams(query: CatalogQuery): URLSearchParams {
 }
 
 export function App(): React.ReactElement {
+  const { locale, setLocale, t, getLocalizedOpportunity } = useI18n();
   const [catalogState, setCatalogState] = useState<CatalogState>({ kind: 'loading' });
   const [catalogSource, setCatalogSource] = useState<CatalogSource>('real');
   const [query, setQuery] = useState<CatalogQuery>(DEFAULT_QUERY);
@@ -78,6 +88,9 @@ export function App(): React.ReactElement {
     DEFAULT_SHARED_AUTHOR_PROFILE,
   );
   const [checkerOpportunityId, setCheckerOpportunityId] = useState('lantern-grove-fiction-demo');
+  const [translatorOpportunityId, setTranslatorOpportunityId] = useState<string | undefined>(
+    undefined,
+  );
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const asOfIso = useMemo(() => new Date().toISOString(), []);
 
@@ -151,8 +164,32 @@ export function App(): React.ReactElement {
 
   const opportunities = useMemo<Opportunity[]>(() => {
     if (activeCatalog === undefined) return [];
-    return searchOpportunities(activeCatalog.opportunities, query);
-  }, [activeCatalog, query]);
+    const searchTerm = query.search.trim().toLowerCase();
+    if (locale === 'en' || searchTerm === '') {
+      return searchOpportunities(activeCatalog.opportunities, query);
+    }
+    // Apply structured filters first, then match both canonical English and localized Chinese text.
+    const structurallyMatched = searchOpportunities(activeCatalog.opportunities, {
+      ...query,
+      search: '',
+    });
+    return structurallyMatched.filter((opp) => {
+      const view = getLocalizedOpportunity(opp);
+      const haystack = [
+        opp.title,
+        opp.publisher,
+        opp.submissionRequirementsSummary,
+        opp.rightsSummary,
+        view.title,
+        view.submissionRequirementsSummary,
+        view.rightsSummary,
+        view.aiPolicySummary ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(searchTerm);
+    });
+  }, [activeCatalog, query, locale, getLocalizedOpportunity]);
 
   const realEntries = useMemo(() => {
     if (catalogState.kind !== 'ready') return [];
@@ -202,18 +239,47 @@ export function App(): React.ReactElement {
     setActiveTab('eligibility');
   }, []);
 
+  const handleTranslateOpportunity = useCallback((id: string) => {
+    setTranslatorOpportunityId(id);
+    setActiveTab('translator');
+  }, []);
+
   return (
     <div className="app">
       <header className="app__header">
         <div className="app__title-row">
           <div>
             <h1>WaveHunter</h1>
-            <p className="app__tagline">
-              Check the rules. Keep the work yours. Evidence-grounded literary submission checking
-              with local-only manuscript privacy.
-            </p>
+            <p className="app__tagline">{t('app.tagline')}</p>
           </div>
-          <span className="privacy-pill">Open Agentic Web Profile 0.2</span>
+          <div className="app__header-controls">
+            <div
+              className="lang-switcher"
+              role="group"
+              aria-label={t('lang.label')}
+              data-testid="language-switcher"
+            >
+              <button
+                type="button"
+                className={`lang-switcher__btn ${locale === 'en' ? 'lang-switcher__btn--active' : ''}`}
+                aria-pressed={locale === 'en'}
+                onClick={() => setLocale('en')}
+                data-testid="lang-toggle-en"
+              >
+                {t('lang.en')}
+              </button>
+              <button
+                type="button"
+                className={`lang-switcher__btn ${locale === 'zh-CN' ? 'lang-switcher__btn--active' : ''}`}
+                aria-pressed={locale === 'zh-CN'}
+                onClick={() => setLocale('zh-CN')}
+                data-testid="lang-toggle-zh"
+              >
+                {t('lang.zh')}
+              </button>
+            </div>
+            <span className="privacy-pill">{t('app.protocolPill')}</span>
+          </div>
         </div>
       </header>
 
@@ -232,15 +298,15 @@ export function App(): React.ReactElement {
 
       {queryError !== null && (
         <div className="app__error" role="alert">
-          Invalid filter parameters in the URL: {queryError}
+          {t('app.invalidUrlFilters')} {queryError}
         </div>
       )}
 
-      {catalogState.kind === 'loading' && <p className="app__status">Loading catalog…</p>}
+      {catalogState.kind === 'loading' && <p className="app__status">{t('app.loading')}</p>}
 
       {catalogState.kind === 'error' && (
         <div className="app__error" role="alert">
-          <p>The catalog failed validation and could not be loaded.</p>
+          <p>{t('app.catalogError')}</p>
           <pre>{catalogState.message}</pre>
         </div>
       )}
@@ -256,7 +322,7 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('discovery')}
               data-testid="tab-discovery"
             >
-              Discovery
+              {t('tab.discovery')}
             </button>
             <button
               type="button"
@@ -266,7 +332,7 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('batch')}
               data-testid="tab-batch"
             >
-              Batch Screener
+              {t('tab.batch')}
             </button>
             <button
               type="button"
@@ -276,7 +342,7 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('compare')}
               data-testid="tab-compare"
             >
-              Compare ({compareIds.length})
+              {t('tab.compare')} ({compareIds.length})
             </button>
             <button
               type="button"
@@ -286,7 +352,7 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('eligibility')}
               data-testid="tab-eligibility"
             >
-              Eligibility &amp; Word Count
+              {t('tab.eligibility')}
             </button>
             <button
               type="button"
@@ -296,7 +362,7 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('scheduler')}
               data-testid="tab-scheduler"
             >
-              Scheduler
+              {t('tab.scheduler')}
             </button>
             <button
               type="button"
@@ -306,7 +372,7 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('audit')}
               data-testid="tab-audit"
             >
-              Catalog Audit
+              {t('tab.audit')}
             </button>
             <button
               type="button"
@@ -316,7 +382,17 @@ export function App(): React.ReactElement {
               onClick={() => setActiveTab('nodes')}
               data-testid="tab-nodes"
             >
-              Publisher Nodes
+              {t('tab.nodes')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'translator'}
+              className={`tab-btn ${activeTab === 'translator' ? 'tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('translator')}
+              data-testid="tab-translator"
+            >
+              {t('tab.translator')}
             </button>
           </nav>
 
@@ -335,7 +411,7 @@ export function App(): React.ReactElement {
                   onClick={() => handleSwitchCatalogSource('real')}
                   data-testid="catalog-source-real"
                 >
-                  Real Publishers ({catalogState.realCatalog.opportunities.length})
+                  {t('catalog.realPublishers')} ({catalogState.realCatalog.opportunities.length})
                 </button>
                 <button
                   type="button"
@@ -344,7 +420,7 @@ export function App(): React.ReactElement {
                   onClick={() => handleSwitchCatalogSource('synthetic')}
                   data-testid="catalog-source-synthetic"
                 >
-                  Synthetic Demo Fixtures ({catalogState.demoCatalog.opportunities.length})
+                  {t('catalog.syntheticDemo')} ({catalogState.demoCatalog.opportunities.length})
                 </button>
               </div>
               <FilterBar query={query} onChange={setQuery} />
@@ -352,10 +428,12 @@ export function App(): React.ReactElement {
                 <div className="app__list">
                   <p className="app__count" data-testid="catalog-result-count">
                     {opportunities.length}{' '}
-                    {opportunities.length === 1 ? 'opportunity' : 'opportunities'}
+                    {opportunities.length === 1
+                      ? t('catalog.resultSingle')
+                      : t('catalog.resultPlural')}
                   </p>
                   {opportunities.length === 0 ? (
-                    <p className="app__empty">No opportunities match the current filters.</p>
+                    <p className="app__empty">{t('catalog.emptySearch')}</p>
                   ) : (
                     <ul className="app__cards">
                       {opportunities.map((opportunity) => (
@@ -373,12 +451,13 @@ export function App(): React.ReactElement {
                 </div>
                 <div className="app__detail">
                   {selected === undefined ? (
-                    <p className="app__empty">Select an opportunity to view its full detail.</p>
+                    <p className="app__empty">{t('catalog.selectPrompt')}</p>
                   ) : (
                     <OpportunityDetail
                       opportunity={selected}
                       onClose={() => setSelectedId(null)}
                       onCheckEligibility={handleCheckOpportunity}
+                      onTranslateWithAgent={handleTranslateOpportunity}
                       provenanceKind={activeCatalog.provenance.kind}
                     />
                   )}
@@ -463,6 +542,15 @@ export function App(): React.ReactElement {
           {activeTab === 'nodes' && (
             <div className="workspace-stack">
               <PublisherNodePanel />
+            </div>
+          )}
+
+          {activeTab === 'translator' && (
+            <div className="workspace-stack">
+              <AgentTranslatorPanel
+                opportunities={activeCatalog.opportunities}
+                initialOpportunityId={translatorOpportunityId}
+              />
             </div>
           )}
         </main>

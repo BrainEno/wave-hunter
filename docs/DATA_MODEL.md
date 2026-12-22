@@ -1,5 +1,7 @@
 # Data Model
 
+> **Language:** **English** | [简体中文](DATA_MODEL.zh-CN.md)
+
 This is the challenge MVP's static, evidence-first contract, not a database schema.
 
 ## Guideline record

@@ -1,5 +1,7 @@
 # Product Requirements
 
+> **Language:** **English** | [简体中文](PRODUCT_REQUIREMENTS.zh-CN.md)
+
 ## Release objective
 
 Deliver a publicly accessible, minimum-conforming Open Agentic Web site first, then add a small evidence-backed rules checker and scheduler for English-language fiction and poetry.

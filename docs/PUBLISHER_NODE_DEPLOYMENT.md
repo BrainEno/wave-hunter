@@ -1,5 +1,7 @@
 # Cross-Origin Publisher Node Deployment Guide (Static HTTPS)
 
+> **Language:** **English** | [简体中文](PUBLISHER_NODE_DEPLOYMENT.zh-CN.md)
+
 WaveHunter ships three pre-generated, self-contained synthetic publisher nodes under `public/fictional-nodes/`:
 
 | Node directory | Network name | Manifest & network files | Guidelines artifact |

@@ -2,8 +2,9 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 import type { CatalogQuery } from '../domain/catalog';
-import { GENRES } from '../domain/opportunity';
-import { OPPORTUNITY_STATUSES, OPPORTUNITY_TYPES } from '../domain/opportunity';
+import { GENRES, OPPORTUNITY_STATUSES, OPPORTUNITY_TYPES } from '../domain/opportunity';
+import { useI18n } from '../i18n/I18nContext';
+import { formatGenre, formatStatus, formatType } from './format';
 
 interface FilterBarProps {
   readonly query: CatalogQuery;
@@ -11,71 +12,74 @@ interface FilterBarProps {
 }
 
 export function FilterBar({ query, onChange }: FilterBarProps): React.ReactElement {
+  const { locale, t } = useI18n();
   return (
-    <section className="filter-bar" aria-label="Opportunity filters">
+    <section className="filter-bar" aria-label={t('filter.ariaLabel')}>
       <label className="field field--wide">
-        <span className="field__label">Search</span>
+        <span className="field__label">{t('filter.searchLabel')}</span>
         <input
           type="search"
           value={query.search}
-          placeholder="Search by title, publisher, or summary…"
+          placeholder={t('filter.searchPlaceholder')}
           onChange={(event) => onChange((prev) => ({ ...prev, search: event.target.value }))}
         />
       </label>
 
       <label className="field">
-        <span className="field__label">Genre</span>
+        <span className="field__label">{t('filter.genreLabel')}</span>
         <select
           value={query.genre}
           onChange={(event) =>
             onChange((prev) => ({ ...prev, genre: event.target.value as CatalogQuery['genre'] }))
           }
         >
-          <option value="all">All genres</option>
+          <option value="all">{t('filter.allGenres')}</option>
           {GENRES.map((genre) => (
             <option key={genre} value={genre}>
-              {genre.charAt(0).toUpperCase() + genre.slice(1)}
+              {locale === 'zh-CN'
+                ? formatGenre(genre, locale)
+                : genre.charAt(0).toUpperCase() + genre.slice(1)}
             </option>
           ))}
         </select>
       </label>
 
       <label className="field">
-        <span className="field__label">Status</span>
+        <span className="field__label">{t('filter.statusLabel')}</span>
         <select
           value={query.status}
           onChange={(event) =>
             onChange((prev) => ({ ...prev, status: event.target.value as CatalogQuery['status'] }))
           }
         >
-          <option value="all">All statuses</option>
+          <option value="all">{t('filter.allStatuses')}</option>
           {OPPORTUNITY_STATUSES.map((status) => (
             <option key={status} value={status}>
-              {status.charAt(0).toUpperCase() + status.slice(1)}
+              {formatStatus(status, locale)}
             </option>
           ))}
         </select>
       </label>
 
       <label className="field">
-        <span className="field__label">Type</span>
+        <span className="field__label">{t('filter.typeLabel')}</span>
         <select
           value={query.type}
           onChange={(event) =>
             onChange((prev) => ({ ...prev, type: event.target.value as CatalogQuery['type'] }))
           }
         >
-          <option value="all">All types</option>
+          <option value="all">{t('filter.allTypes')}</option>
           {OPPORTUNITY_TYPES.map((type) => (
             <option key={type} value={type}>
-              {type.charAt(0).toUpperCase() + type.slice(1)}
+              {formatType(type, locale)}
             </option>
           ))}
         </select>
       </label>
 
       <label className="field">
-        <span className="field__label">Deadline</span>
+        <span className="field__label">{t('filter.deadlineLabel')}</span>
         <select
           value={query.deadline}
           onChange={(event) =>
@@ -85,9 +89,9 @@ export function FilterBar({ query, onChange }: FilterBarProps): React.ReactEleme
             }))
           }
         >
-          <option value="all">All deadlines</option>
-          <option value="known">Known deadline</option>
-          <option value="unknown">Unknown deadline</option>
+          <option value="all">{t('filter.allDeadlines')}</option>
+          <option value="known">{t('filter.knownDeadline')}</option>
+          <option value="unknown">{t('filter.unknownDeadline')}</option>
         </select>
       </label>
 
@@ -98,7 +102,7 @@ export function FilterBar({ query, onChange }: FilterBarProps): React.ReactEleme
           onChange({ search: '', genre: 'all', status: 'all', type: 'all', deadline: 'all' })
         }
       >
-        Reset filters
+        {t('filter.reset')}
       </button>
     </section>
   );

@@ -1,5 +1,7 @@
 # Vision
 
+> **Language:** **English** | [简体中文](VISION.zh-CN.md)
+
 ## Mission
 
 Help independent writers understand where and when they can submit their work by turning official literary submission rules into clear, evidence-backed, machine-readable constraints.

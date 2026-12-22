@@ -1,10 +1,12 @@
-/** Small presentational badges and the synthetic-demo notice. */
+/** Small presentational badges and catalog provenance banners. */
 
 import type {
   CatalogProvenance,
   OpportunityStatus,
   VerificationStatus,
 } from '../domain/opportunity';
+import { useI18n } from '../i18n/I18nContext';
+import type { TranslationSourceKind } from '../i18n/types';
 import { formatStatus, formatVerification } from './format';
 
 const STATUS_CLASS: Record<OpportunityStatus, string> = {
@@ -15,7 +17,8 @@ const STATUS_CLASS: Record<OpportunityStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: OpportunityStatus }): React.ReactElement {
-  return <span className={STATUS_CLASS[status]}>{formatStatus(status)}</span>;
+  const { locale } = useI18n();
+  return <span className={STATUS_CLASS[status]}>{formatStatus(status, locale)}</span>;
 }
 
 const VERIFICATION_CLASS: Record<VerificationStatus, string> = {
@@ -30,16 +33,52 @@ export function VerificationBadge({
 }: {
   verification: VerificationStatus;
 }): React.ReactElement {
+  const { locale } = useI18n();
   return (
-    <span className={VERIFICATION_CLASS[verification]}>{formatVerification(verification)}</span>
+    <span className={VERIFICATION_CLASS[verification]}>
+      {formatVerification(verification, locale)}
+    </span>
   );
 }
 
 export function ProvenanceBadge({ kind }: { kind: CatalogProvenance['kind'] }): React.ReactElement {
+  const { t } = useI18n();
   return (
     <span className={kind === 'verified_live' ? 'badge badge--verified' : 'badge badge--review'}>
-      {kind === 'verified_live' ? 'Real publisher' : 'Synthetic fixture'}
+      {kind === 'verified_live' ? t('badge.realPublisher') : t('badge.syntheticFixture')}
     </span>
+  );
+}
+
+export function TranslationSourceBadge({
+  sourceKind,
+  isStale,
+}: {
+  sourceKind: TranslationSourceKind;
+  isStale?: boolean;
+}): React.ReactElement | null {
+  const { locale, t } = useI18n();
+  if (locale === 'en' && sourceKind === 'original_en') {
+    return null;
+  }
+  return (
+    <>
+      <span
+        className={`badge ${sourceKind === 'user_agent' ? 'badge--verified' : 'badge--review'}`}
+        data-testid="translation-source-badge"
+      >
+        {sourceKind === 'user_agent'
+          ? t('badge.agentTranslation')
+          : sourceKind === 'curated_builtin'
+            ? t('badge.curatedTranslation')
+            : t('badge.originalEn')}
+      </span>
+      {isStale === true && (
+        <span className="badge badge--stale" data-testid="translation-stale-badge">
+          {t('badge.staleTranslation')}
+        </span>
+      )}
+    </>
   );
 }
 
@@ -59,24 +98,31 @@ export function RealCatalogBanner({
   counts: VerificationCounts;
   note: string;
 }): React.ReactElement {
+  const { locale, t } = useI18n();
   return (
     <div className="demo-banner" role="status" data-testid="real-catalog-banner">
-      <strong>{counts.total} Real Publisher Opportunities</strong>
+      <strong>
+        {locale === 'zh-CN'
+          ? `${counts.total} ${t('catalog.realBannerTitle')}`
+          : `${counts.total} ${t('catalog.realBannerTitle')}`}
+      </strong>
       <p data-testid="real-catalog-status-counts">
-        Verification status: {counts.verified} verified · {counts.needsReview} needs review ·{' '}
-        {counts.stale} stale · {counts.disputed} disputed
+        {t('catalog.realBannerBreakdown')} {counts.verified} {t('catalog.verified')} ·{' '}
+        {counts.needsReview} {t('catalog.needsReview')} · {counts.stale} {t('catalog.stale')} ·{' '}
+        {counts.disputed} {t('catalog.disputed')}
       </p>
-      <p>{note}</p>
+      <p>{locale === 'zh-CN' ? t('catalog.realProvenanceNote') : note}</p>
     </div>
   );
 }
 
 /** Prominent notice that the catalog is synthetic demo data. */
 export function DemoBanner({ note }: { note: string }): React.ReactElement {
+  const { locale, t } = useI18n();
   return (
     <div className="demo-banner" role="status" data-testid="synthetic-demo-banner">
-      <strong>Synthetic Demo Data</strong>
-      <p>{note}</p>
+      <strong>{t('catalog.demoBannerTitle')}</strong>
+      <p>{locale === 'zh-CN' ? t('catalog.demoProvenanceNote') : note}</p>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 # Trust and Privacy
 
+> **Language:** **English** | [简体中文](TRUST_AND_PRIVACY.zh-CN.md)
+
 ## Manuscript content
 
 The challenge MVP does not accept manuscript uploads and does not need manuscript text.

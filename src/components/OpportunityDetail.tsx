@@ -1,23 +1,29 @@
-/** Full opportunity detail view with explicit unknown/stale states. */
+/** Full opportunity detail view with explicit unknown/stale states and bilingual comparison. */
 
+import { useState } from 'react';
 import type { CatalogProvenance, Opportunity } from '../domain/opportunity';
+import { useI18n } from '../i18n/I18nContext';
 import {
-  UNKNOWN_LABEL,
   formatAiPolicy,
   formatDeadline,
   formatFee,
+  formatGenre,
   formatLastVerified,
   formatPreviouslyPublished,
+  formatSimultaneous,
+  formatSourceType,
   formatType,
+  formatUnknown,
   formatWordCount,
 } from './format';
-import { ProvenanceBadge, StatusBadge, VerificationBadge } from './Badges';
+import { ProvenanceBadge, StatusBadge, TranslationSourceBadge, VerificationBadge } from './Badges';
 
 interface OpportunityDetailProps {
   readonly opportunity: Opportunity;
   readonly provenanceKind?: CatalogProvenance['kind'];
   readonly onClose: () => void;
   readonly onCheckEligibility?: (opportunityId: string) => void;
+  readonly onTranslateWithAgent?: (opportunityId: string) => void;
 }
 
 export function OpportunityDetail({
@@ -25,14 +31,23 @@ export function OpportunityDetail({
   provenanceKind,
   onClose,
   onCheckEligibility,
+  onTranslateWithAgent,
 }: OpportunityDetailProps): React.ReactElement {
+  const { locale, t, getLocalizedOpportunity } = useI18n();
+  const [showOriginalEn, setShowOriginalEn] = useState<boolean>(false);
+  const view = getLocalizedOpportunity(opportunity);
+  const unknownLabel = formatUnknown(locale);
+  const isTranslated = locale === 'zh-CN' && view.sourceKind !== 'original_en';
+
   return (
-    <section className="detail" aria-label={`Detail for ${opportunity.title}`}>
+    <section className="detail" aria-label={`Detail for ${view.title}`}>
       <div className="detail__head">
         <div>
-          <h2 className="detail__title">{opportunity.title}</h2>
+          <h2 className="detail__title" data-testid="detail-title">
+            {view.title}
+          </h2>
           <p className="detail__subtitle">
-            {opportunity.publisher} · {formatType(opportunity.opportunityType)}
+            {opportunity.publisher} · {formatType(opportunity.opportunityType, locale)}
           </p>
         </div>
         <div className="detail__actions">
@@ -43,11 +58,21 @@ export function OpportunityDetail({
               onClick={() => onCheckEligibility(opportunity.id)}
               data-testid="detail-check-eligibility"
             >
-              Check eligibility
+              {t('detail.checkEligibility')}
+            </button>
+          )}
+          {onTranslateWithAgent !== undefined && (
+            <button
+              type="button"
+              className="btn btn--small"
+              onClick={() => onTranslateWithAgent(opportunity.id)}
+              data-testid="detail-translate-with-agent"
+            >
+              {t('detail.translateWithAgent')}
             </button>
           )}
           <button type="button" className="detail__close" onClick={onClose}>
-            Close
+            {t('detail.close')}
           </button>
         </div>
       </div>
@@ -56,41 +81,108 @@ export function OpportunityDetail({
         {provenanceKind !== undefined && <ProvenanceBadge kind={provenanceKind} />}
         <StatusBadge status={opportunity.status} />
         <VerificationBadge verification={opportunity.verificationStatus} />
+        <TranslationSourceBadge sourceKind={view.sourceKind} isStale={view.isStale} />
         <span className="detail__verified">
-          Last verified: {formatLastVerified(opportunity.lastVerifiedAt)}
+          {t('detail.lastVerified')} {formatLastVerified(opportunity.lastVerifiedAt, locale)}
         </span>
       </div>
 
-      <p className="detail__summary">{opportunity.submissionRequirementsSummary}</p>
+      {isTranslated && (
+        <div className="detail__bilingual-bar">
+          <button
+            type="button"
+            className="btn btn--small"
+            onClick={() => setShowOriginalEn((prev) => !prev)}
+            data-testid="detail-toggle-original-en"
+          >
+            {showOriginalEn ? t('detail.hideOriginalEn') : t('detail.showOriginalEn')}
+          </button>
+          {view.translatorAgent !== undefined && (
+            <span className="detail__translator-meta">{view.translatorAgent}</span>
+          )}
+        </div>
+      )}
+
+      <p className="detail__summary" data-testid="detail-summary">
+        {view.submissionRequirementsSummary}
+      </p>
+      {isTranslated && showOriginalEn && (
+        <p className="detail__original-en" data-testid="detail-original-en-summary">
+          <strong>{t('detail.originalEnLabel')}</strong> {opportunity.submissionRequirementsSummary}
+        </p>
+      )}
 
       <dl className="detail__grid">
-        <Field label="Deadline" value={formatDeadline(opportunity.deadline)} />
-        <Field label="Word count" value={formatWordCount(opportunity.wordCount)} />
-        <Field label="Submission fee" value={formatFee(opportunity.fee)} />
-        <Field label="Simultaneous submissions" value={opportunity.simultaneousSubmissions} />
-        <Field label="AI policy" value={formatAiPolicy(opportunity.aiPolicy)} />
         <Field
-          label="Previously published"
-          value={formatPreviouslyPublished(opportunity.previouslyPublished)}
+          label={t('field.deadline')}
+          value={formatDeadline(opportunity.deadline, locale)}
+          unknownLabel={unknownLabel}
         />
-        <Field label="Languages" value={opportunity.languages.join(', ') || UNKNOWN_LABEL} />
-        <Field label="Genres" value={opportunity.genres.join(', ') || UNKNOWN_LABEL} />
+        <Field
+          label={t('field.wordCount')}
+          value={formatWordCount(opportunity.wordCount, locale)}
+          unknownLabel={unknownLabel}
+        />
+        <Field
+          label={t('field.submissionFee')}
+          value={formatFee(opportunity.fee, locale)}
+          unknownLabel={unknownLabel}
+        />
+        <Field
+          label={t('field.simultaneous')}
+          value={formatSimultaneous(opportunity.simultaneousSubmissions, locale)}
+          unknownLabel={unknownLabel}
+        />
+        <Field
+          label={t('field.aiPolicy')}
+          value={formatAiPolicy(opportunity.aiPolicy, locale)}
+          unknownLabel={unknownLabel}
+        />
+        <Field
+          label={t('field.previouslyPublished')}
+          value={formatPreviouslyPublished(opportunity.previouslyPublished, locale)}
+          unknownLabel={unknownLabel}
+        />
+        <Field
+          label={t('field.languages')}
+          value={opportunity.languages.join(', ') || unknownLabel}
+          unknownLabel={unknownLabel}
+        />
+        <Field
+          label={t('field.genres')}
+          value={
+            opportunity.genres
+              .map((g) => formatGenre(g, locale))
+              .join(locale === 'zh-CN' ? '、' : ', ') || unknownLabel
+          }
+          unknownLabel={unknownLabel}
+        />
       </dl>
 
       <div className="detail__section">
-        <h3>Rights summary</h3>
-        <p>{opportunity.rightsSummary}</p>
+        <h3>{t('detail.rightsSummary')}</h3>
+        <p>{view.rightsSummary}</p>
+        {isTranslated && showOriginalEn && (
+          <p className="detail__original-en">
+            <strong>{t('detail.originalEnLabel')}</strong> {opportunity.rightsSummary}
+          </p>
+        )}
       </div>
 
-      {opportunity.aiPolicy.summary !== undefined && (
+      {view.aiPolicySummary !== undefined && (
         <div className="detail__section">
-          <h3>AI policy note</h3>
-          <p>{opportunity.aiPolicy.summary}</p>
+          <h3>{t('detail.aiPolicyNote')}</h3>
+          <p>{view.aiPolicySummary}</p>
+          {isTranslated && showOriginalEn && opportunity.aiPolicy.summary !== undefined && (
+            <p className="detail__original-en">
+              <strong>{t('detail.originalEnLabel')}</strong> {opportunity.aiPolicy.summary}
+            </p>
+          )}
         </div>
       )}
 
       <div className="detail__section">
-        <h3>Official source</h3>
+        <h3>{t('detail.officialSource')}</h3>
         <p>
           <a href={opportunity.officialSubmissionUrl} target="_blank" rel="noreferrer noopener">
             {opportunity.officialSubmissionUrl}
@@ -99,30 +191,43 @@ export function OpportunityDetail({
       </div>
 
       <div className="detail__section">
-        <h3>Source evidence</h3>
+        <h3>{t('detail.sourceEvidence')}</h3>
         {opportunity.evidence.length === 0 ? (
-          <p className="detail__unknown">{UNKNOWN_LABEL} — no source evidence recorded.</p>
+          <p className="detail__unknown">{t('detail.noEvidence')}</p>
         ) : (
           <ul className="evidence">
-            {opportunity.evidence.map((evidence) => (
-              <li key={evidence.sourceId} className="evidence__item">
-                <p className="evidence__url">
-                  <a href={evidence.sourceUrl} target="_blank" rel="noreferrer noopener">
-                    {evidence.sourceUrl}
-                  </a>
-                </p>
-                {evidence.excerpt !== undefined && (
-                  <blockquote className="rule-item__excerpt">{evidence.excerpt}</blockquote>
-                )}
-                <p className="evidence__meta">
-                  Type: {evidence.sourceType} · Retrieved:{' '}
-                  {formatLastVerified(evidence.retrievedAt)} · Method: {evidence.verificationMethod}
-                </p>
-                <p className="evidence__fields">
-                  Fields supported: {evidence.claimFields.join(', ') || UNKNOWN_LABEL}
-                </p>
-              </li>
-            ))}
+            {opportunity.evidence.map((evidence) => {
+              const localizedExcerpt = view.evidenceExcerpts[evidence.sourceId] ?? evidence.excerpt;
+              return (
+                <li key={evidence.sourceId} className="evidence__item">
+                  <p className="evidence__url">
+                    <a href={evidence.sourceUrl} target="_blank" rel="noreferrer noopener">
+                      {evidence.sourceUrl}
+                    </a>
+                  </p>
+                  {localizedExcerpt !== undefined && (
+                    <blockquote className="rule-item__excerpt">{localizedExcerpt}</blockquote>
+                  )}
+                  {isTranslated &&
+                    showOriginalEn &&
+                    evidence.excerpt !== undefined &&
+                    localizedExcerpt !== evidence.excerpt && (
+                      <p className="detail__original-en">
+                        <strong>{t('detail.originalEnLabel')}</strong> {evidence.excerpt}
+                      </p>
+                    )}
+                  <p className="evidence__meta">
+                    {t('detail.evidenceType')} {formatSourceType(evidence.sourceType, locale)} ·{' '}
+                    {t('detail.evidenceRetrieved')}{' '}
+                    {formatLastVerified(evidence.retrievedAt, locale)} ·{' '}
+                    {t('detail.evidenceMethod')} {evidence.verificationMethod}
+                  </p>
+                  <p className="evidence__fields">
+                    {t('detail.evidenceFields')} {evidence.claimFields.join(', ') || unknownLabel}
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
@@ -130,8 +235,16 @@ export function OpportunityDetail({
   );
 }
 
-function Field({ label, value }: { label: string; value: string }): React.ReactElement {
-  const isUnknown = value === UNKNOWN_LABEL;
+function Field({
+  label,
+  value,
+  unknownLabel,
+}: {
+  label: string;
+  value: string;
+  unknownLabel: string;
+}): React.ReactElement {
+  const isUnknown = value === unknownLabel || value === 'unknown';
   return (
     <div className="detail__field">
       <dt>{label}</dt>

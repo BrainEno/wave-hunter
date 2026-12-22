@@ -1,8 +1,10 @@
 # WaveHunter
 
+> **Language:** **English** | [简体中文](README.zh-CN.md)
+
 **Check the rules. Keep the work yours.**
 
-WaveHunter helps independent writers verify whether literary submission opportunities' published rules fit their work. It reads official guidelines, checks concrete constraints, and helps plan a compliant submission sequence. It does not judge literary merit, analyze style, rewrite manuscripts, or generate creative work.
+WaveHunter helps independent writers — including non-English writers targeting English-language literary markets — verify whether literary submission opportunities' published rules fit their work. It reads official guidelines, checks concrete constraints, provides bilingual (`EN` / `简体中文`) rule views with an Agent-Powered Literary Translation Hub, and helps plan a compliant submission sequence. It does not judge literary merit, analyze style, rewrite manuscripts, or generate creative work.
 
 ## Challenge MVP
 
