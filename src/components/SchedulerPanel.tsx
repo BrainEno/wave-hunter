@@ -8,11 +8,11 @@
  */
 
 import { useMemo, useState } from 'react';
-import type { DemoCheckableEntry } from '../data/demoEvidence';
+import type { CheckableEntry } from './EligibilityPanel';
 import { planSubmissionScheduleAction, type CoreActionContext } from '../agent/coreActions';
 
 interface SchedulerPanelProps {
-  readonly entries: readonly DemoCheckableEntry[];
+  readonly entries: readonly CheckableEntry[];
   readonly wordCount: number | null;
   readonly asOfIso: string;
 }
@@ -174,7 +174,15 @@ export function SchedulerPanel({
                 />
                 <span>
                   {entry.opportunity.publisher}{' '}
-                  <small>({entry.sourceKind === 'publisher_node_demo' ? 'node' : 'catalog'})</small>
+                  <small>
+                    (
+                    {entry.sourceKind === 'real_publisher'
+                      ? 'real'
+                      : entry.sourceKind === 'publisher_node_demo'
+                        ? 'synthetic node'
+                        : 'synthetic demo'}
+                    )
+                  </small>
                 </span>
               </label>
             );

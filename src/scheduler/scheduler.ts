@@ -19,7 +19,7 @@ export interface SchedulerEvidence {
   readonly verifiedAt: string;
   readonly sourceType:
     'official_guidelines' | 'official_faq' | 'official_submission_page' | 'secondary_reference';
-  readonly status: 'verified' | 'stale' | 'disputed';
+  readonly status: 'verified' | 'needs_review' | 'stale' | 'disputed';
 }
 export interface SchedulerInput {
   readonly work: unknown;
@@ -180,8 +180,13 @@ function parseEvidence(
         `${path}.sourceType`,
         'Expected an official source type or secondary_reference.',
       );
-    if (status !== 'verified' && status !== 'stale' && status !== 'disputed')
-      push(errors, `${path}.status`, 'Expected verified, stale, or disputed.');
+    if (
+      status !== 'verified' &&
+      status !== 'needs_review' &&
+      status !== 'stale' &&
+      status !== 'disputed'
+    )
+      push(errors, `${path}.status`, 'Expected verified, needs_review, stale, or disputed.');
     if (
       typeof id !== 'string' ||
       field === undefined ||
@@ -189,7 +194,10 @@ function parseEvidence(
       typeof excerpt !== 'string' ||
       typeof verifiedAt !== 'string' ||
       sourceType === undefined ||
-      (status !== 'verified' && status !== 'stale' && status !== 'disputed')
+      (status !== 'verified' &&
+        status !== 'needs_review' &&
+        status !== 'stale' &&
+        status !== 'disputed')
     )
       return;
     if (!isIsoInstant(verifiedAt)) return;
@@ -236,7 +244,7 @@ function responseDaysFor(
   )
     return { days: null };
   if (
-    matching.some((item) => item.status === 'disputed') ||
+    matching.some((item) => item.status === 'disputed' || item.status === 'needs_review') ||
     !fresh.every((item) => sameValue(item.value, first.value))
   )
     return { days: null };
@@ -268,6 +276,11 @@ function evidenceFor(
     )
   )
     return { valid: false, reason: `Conflicting or disputed ${field} evidence.` };
+  if (relevant.some((item) => item.status === 'needs_review'))
+    return {
+      valid: false,
+      reason: `Evidence for ${field} requires manual review and cannot be scheduled.`,
+    };
   if (validRecords.length === 0)
     return { valid: false, reason: `No fresh verified ${field} evidence.` };
   const first = validRecords[0];

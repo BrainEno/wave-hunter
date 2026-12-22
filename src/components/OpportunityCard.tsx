@@ -1,17 +1,19 @@
 /** A single opportunity summary card in the catalog list. */
 
-import type { Opportunity } from '../domain/opportunity';
+import type { CatalogProvenance, Opportunity } from '../domain/opportunity';
 import { formatDeadline, formatFee, formatType } from './format';
-import { StatusBadge, VerificationBadge } from './Badges';
+import { ProvenanceBadge, StatusBadge, VerificationBadge } from './Badges';
 
 interface OpportunityCardProps {
   readonly opportunity: Opportunity;
+  readonly provenanceKind?: CatalogProvenance['kind'];
   readonly selected: boolean;
   readonly onSelect: (id: string) => void;
 }
 
 export function OpportunityCard({
   opportunity,
+  provenanceKind,
   selected,
   onSelect,
 }: OpportunityCardProps): React.ReactElement {
@@ -23,10 +25,12 @@ export function OpportunityCard({
       className={`card${selected ? ' card--selected' : ''}`}
       onClick={() => onSelect(opportunity.id)}
       aria-pressed={selected}
+      data-testid={`opportunity-card-${opportunity.id}`}
     >
       <div className="card__head">
         <h3 className="card__title">{opportunity.title}</h3>
         <div className="card__badges">
+          {provenanceKind !== undefined && <ProvenanceBadge kind={provenanceKind} />}
           <StatusBadge status={opportunity.status} />
           <VerificationBadge verification={opportunity.verificationStatus} />
         </div>

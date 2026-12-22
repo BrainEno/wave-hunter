@@ -15,10 +15,10 @@ const branchSlug =
         .toLowerCase()
         .replace(/[^a-z0-9]+/g, '-')
         .replace(/^-|-$/g, '')
-        // Cloudflare Pages currently publishes this branch alias at 29 chars.
-        .slice(0, 29);
+        // Cloudflare Pages currently truncates branch preview aliases to 28 chars.
+        .slice(0, 28);
 
-assert.ok(branchSlug.length <= 29, 'Cloudflare Pages preview alias must fit its branch label.');
+assert.ok(branchSlug.length <= 28, 'Cloudflare Pages preview alias must fit its branch label.');
 
 const originFor = (projectName) =>
   `https://${branchSlug ? `${branchSlug}.` : ''}${projectName}.pages.dev`;

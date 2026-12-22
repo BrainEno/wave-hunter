@@ -40,7 +40,7 @@ export interface EligibilityEvidence {
   readonly verifiedAt: string;
   readonly sourceType:
     'official_guidelines' | 'official_faq' | 'official_submission_page' | 'secondary_reference';
-  readonly verificationStatus: 'verified' | 'stale' | 'disputed';
+  readonly verificationStatus: 'verified' | 'needs_review' | 'stale' | 'disputed';
 }
 
 export interface EligibilityInput {
@@ -109,6 +109,7 @@ const SOURCE_TYPES: readonly EligibilityEvidence['sourceType'][] = [
 ];
 const VERIFICATION_STATUSES: readonly EligibilityEvidence['verificationStatus'][] = [
   'verified',
+  'needs_review',
   'stale',
   'disputed',
 ];
@@ -300,7 +301,7 @@ function traceFor(
   evidence: readonly ParsedEvidence[],
 ): {
   traces: readonly EvidenceTrace[];
-  state: 'usable' | 'missing' | 'stale' | 'conflict' | 'mismatch';
+  state: 'usable' | 'missing' | 'needs_review' | 'stale' | 'conflict' | 'mismatch';
 } {
   const records = evidence.filter((item) => item.field === field);
   if (records.length === 0) return { traces: [], state: 'missing' };
@@ -310,6 +311,10 @@ function traceFor(
     verifiedAt,
     ageDays,
   }));
+  if (records.some((item) => item.verificationStatus === 'disputed'))
+    return { traces, state: 'conflict' };
+  if (records.some((item) => item.verificationStatus === 'needs_review'))
+    return { traces, state: 'needs_review' };
   const official = records.filter(
     (item) => item.sourceType !== 'secondary_reference' && item.verificationStatus === 'verified',
   );
@@ -350,10 +355,12 @@ function evidenceStateMessage(state: string): string {
   switch (state) {
     case 'missing':
       return 'No source evidence supports this rule.';
+    case 'needs_review':
+      return 'Evidence requires manual review and cannot be treated as verified.';
     case 'stale':
       return 'Evidence is stale, disputed, or not from an official source.';
     case 'conflict':
-      return 'Official evidence contains conflicting normalized facts.';
+      return 'Official evidence contains conflicting or disputed normalized facts.';
     case 'mismatch':
       return 'Normalized source evidence does not match the validated opportunity record.';
     default:
@@ -379,12 +386,33 @@ function checkedRightsRule(
     authorRightsConstraints: author.rightsConstraints,
     opportunityRights: opportunity.rightsSummary,
   };
+  if (records.some((item) => item.verificationStatus === 'needs_review')) {
+    return result(
+      'rights-conflict',
+      'unknown',
+      'Rights evidence requires manual review and cannot be treated as verified.',
+      inputValues,
+      records[0],
+    );
+  }
+  if (records.some((item) => item.verificationStatus === 'stale')) {
+    return result(
+      'rights-conflict',
+      'unknown',
+      'Rights evidence is stale and cannot be treated as verified.',
+      inputValues,
+      records[0],
+    );
+  }
   if (
     first === undefined ||
     !isRecord(first.value) ||
     first.value['summary'] !== opportunity.rightsSummary ||
     !Array.isArray(first.value['unavailableRights']) ||
-    !first.value['unavailableRights'].every((value: unknown) => typeof value === 'string')
+    first.value['unavailableRights'].length === 0 ||
+    !first.value['unavailableRights'].every(
+      (value: unknown) => typeof value === 'string' && value.trim() !== '',
+    )
   ) {
     return result(
       'rights-conflict',

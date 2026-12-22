@@ -227,4 +227,80 @@ describe('deterministic eligibility engine', () => {
       result.ok && result.value.rules.find((rule) => rule.ruleId === 'rights-conflict')?.status,
     ).toBe('fail');
   });
+
+  it('treats needs_review evidence as unknown and fails closed', () => {
+    const needsReviewEvidence = evidence().map((item) => ({
+      ...item,
+      verificationStatus: 'needs_review',
+    }));
+    const result = evaluate({ evidence: needsReviewEvidence });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.decision).toBe('needs-manual-verification');
+    expect(result.value.rules.every((rule) => rule.status === 'unknown')).toBe(true);
+  });
+
+  it('rejects string, empty, stale, or needs_review rights evidence as unknown', () => {
+    const base = {
+      field: 'rights',
+      sourceUrl: 'https://publisher.example/guide',
+      excerpt: 'First serial rights.',
+      verifiedAt: AS_OF,
+      sourceType: 'official_guidelines',
+      verificationStatus: 'verified',
+    };
+
+    const stringVal = evaluate({
+      author: author({ rightsConstraints: ['first-serial'] }),
+      evidence: [...evidence(), { ...base, value: 'First serial rights.' }],
+    });
+    expect(
+      stringVal.ok &&
+        stringVal.value.rules.find((rule) => rule.ruleId === 'rights-conflict')?.status,
+    ).toBe('unknown');
+
+    const emptyRights = evaluate({
+      author: author({ rightsConstraints: ['first-serial'] }),
+      evidence: [
+        ...evidence(),
+        { ...base, value: { summary: 'First serial rights.', unavailableRights: [] } },
+      ],
+    });
+    expect(
+      emptyRights.ok &&
+        emptyRights.value.rules.find((rule) => rule.ruleId === 'rights-conflict')?.status,
+    ).toBe('unknown');
+
+    const needsReviewRights = evaluate({
+      author: author({ rightsConstraints: ['first-serial'] }),
+      evidence: [
+        ...evidence(),
+        {
+          ...base,
+          verificationStatus: 'needs_review',
+          value: { summary: 'First serial rights.', unavailableRights: ['first-serial'] },
+        },
+      ],
+    });
+    expect(
+      needsReviewRights.ok &&
+        needsReviewRights.value.rules.find((rule) => rule.ruleId === 'rights-conflict')?.status,
+    ).toBe('unknown');
+
+    const staleRights = evaluate({
+      author: author({ rightsConstraints: ['first-serial'] }),
+      evidence: [
+        ...evidence(),
+        {
+          ...base,
+          verificationStatus: 'stale',
+          value: { summary: 'First serial rights.', unavailableRights: ['first-serial'] },
+        },
+      ],
+    });
+    expect(
+      staleRights.ok &&
+        staleRights.value.rules.find((rule) => rule.ruleId === 'rights-conflict')?.status,
+    ).toBe('unknown');
+  });
 });

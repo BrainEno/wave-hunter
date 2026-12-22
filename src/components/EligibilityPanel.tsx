@@ -9,11 +9,14 @@
 import { useMemo, useState } from 'react';
 import { GENRES, type Genre } from '../domain/opportunity';
 import type { DemoCheckableEntry } from '../data/demoEvidence';
+import type { RealCheckableEntry } from '../data/realCatalog';
 import { checkEligibilityAction, type CoreActionContext } from '../agent/coreActions';
 import type { EligibilityDecision, RuleStatus } from '../eligibility/engine';
 
+export type CheckableEntry = RealCheckableEntry | DemoCheckableEntry;
+
 interface EligibilityPanelProps {
-  readonly entries: readonly DemoCheckableEntry[];
+  readonly entries: readonly CheckableEntry[];
   readonly selectedOpportunityId: string;
   readonly onSelectOpportunityId: (id: string) => void;
   readonly wordCount: number | null;
@@ -68,6 +71,10 @@ export function EligibilityPanel({
   const [rightsInput, setRightsInput] = useState('');
   const [maxEvidenceAgeDays, setMaxEvidenceAgeDays] = useState('90');
 
+  const realEntries = useMemo(
+    () => entries.filter((entry) => entry.sourceKind === 'real_publisher'),
+    [entries],
+  );
   const nodeEntries = useMemo(
     () => entries.filter((entry) => entry.sourceKind === 'publisher_node_demo'),
     [entries],
@@ -166,12 +173,23 @@ export function EligibilityPanel({
         <div>
           <h2 id="eligibility-heading">Deterministic Eligibility Checker</h2>
           <p className="panel__subtitle">
-            Evaluates structured work attributes against official-shaped synthetic evidence. Every
-            rule returns <code>pass</code>, <code>fail</code>, or <code>unknown</code> with its
-            source URL, excerpt, and verification timestamp.
+            Evaluates structured work attributes against verified official publisher evidence or
+            separate synthetic demo fixtures. Every rule returns <code>pass</code>,{' '}
+            <code>fail</code>, or <code>unknown</code> with its source URL, excerpt, and
+            verification timestamp.
           </p>
         </div>
-        <span className="badge badge--review">Synthetic demo evidence</span>
+        <span
+          className={
+            selectedEntry?.sourceKind === 'real_publisher'
+              ? 'badge badge--verified'
+              : 'badge badge--review'
+          }
+        >
+          {selectedEntry?.sourceKind === 'real_publisher'
+            ? 'Real official evidence'
+            : 'Synthetic demo evidence'}
+        </span>
       </div>
 
       <div className="form-grid">
@@ -182,6 +200,15 @@ export function EligibilityPanel({
             onChange={(event) => onSelectOpportunityId(event.currentTarget.value)}
             data-testid="eligibility-opportunity-select"
           >
+            {realEntries.length > 0 && (
+              <optgroup label="Real Publishers (Official Guidelines)">
+                {realEntries.map((entry) => (
+                  <option key={entry.opportunity.id} value={entry.opportunity.id}>
+                    {entry.opportunity.publisher} — {entry.opportunity.title}
+                  </option>
+                ))}
+              </optgroup>
+            )}
             <optgroup label="Fictional Publisher Nodes (2027 demo fixtures)">
               {nodeEntries.map((entry) => (
                 <option key={entry.opportunity.id} value={entry.opportunity.id}>
