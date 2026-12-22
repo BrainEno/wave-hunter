@@ -5,11 +5,12 @@
       "name": "wave_hunter",
       "front_man": "wave_hunter_assistant",
       "hocon": "./wave_hunter.network.json",
-      "description": "Evidence-grounded literary opportunity discovery with consent-based peer composition.",
+      "description": "Evidence-grounded literary opportunity discovery with a two-agent internal normalization pipeline and consent-based peer composition.",
       "tags": ["literary-opportunity-discovery", "agentified-website"],
       "sample_queries": [
         "Find synthetic fiction opportunities with no fee.",
-        "Check the fictional Lantern Grove guidelines against a 2,000-word fiction sample."
+        "Check the fictional Lantern Grove guidelines against a 2,000-word fiction sample.",
+        "Check whether a 3,200-word speculative-fiction short story fits the fictional Briarwood Speculative Quarterly guidelines."
       ]
     }
   ],
@@ -20,12 +21,17 @@
   },
   "actions": {
     "version": 1,
-    "agentTools": ["search_opportunities", "get_opportunity"]
+    "agentTools": [
+      "search_opportunities",
+      "get_opportunity",
+      "check_eligibility",
+      "plan_submission_schedule"
+    ]
   },
   "peer_policy": {
     "mode": "open",
     "deny_origins": ["https://denied-peer.invalid"],
-    "note": "Third-party networks are contacted only after the nsDeploy consent UI approves the exact destination. The fictional peer is an interoperability fixture, not a real publisher."
+    "note": "Third-party networks are contacted only after the nsDeploy consent UI approves the exact destination. Fictional publisher nodes are interoperability fixtures, not real publishers."
   },
   "agent_mcp": {
     "protocol": "nsdeploy-agent-mcp/v1",

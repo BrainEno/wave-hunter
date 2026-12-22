@@ -1,9 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import type { OpportunityCatalog } from '../domain/opportunity';
-import { validatePeerGuidelinesArtifact, evaluatePeerGuidelines } from './peerResult';
+import type { Genre, OpportunityCatalog } from '../domain/opportunity';
+import type { EligibilityReport } from '../eligibility/engine';
+import {
+  SPECULATIVE_SHORT_STORY_PROFILE,
+  SYNTHETIC_AUTHOR_PROFILE,
+  evaluatePeerGuidelines,
+  parsePeerAgentText,
+  validateNormalizedEvidenceOutput,
+  validatePeerGuidelinesArtifact,
+  type NormalizedPublisherEvidence,
+  type PeerAuthorProfile,
+} from './peerResult';
 import type { NsdeployRuntime, RuntimeRunResult } from './runtimeContract';
 import { isRuntimeTraceRecord } from './runtimeContract';
-import { registerWaveHunterActions } from './runtimeActions';
+import {
+  createRuntimeCoreActionStore,
+  registerWaveHunterActions,
+  type MutableCoreActionStore,
+} from './runtimeActions';
 import { recordAudit, subscribeAudit, type SecurityAuditEntry } from './security/audit';
 import { parsePeerNetworkUrl, type PeerTarget } from './security/originTrust';
 import { setValidatedPeerLink } from './security/peerLinkPolicy';
@@ -11,6 +25,7 @@ import {
   fetchPeerArtifactJson,
   formatAttestation,
   stampEligibilityReport,
+  type AttestedEligibilityReport,
 } from './security/peerProvenance';
 import { hardenRuntime, type HardenedRuntime } from './security/runtimeSecurity';
 import type { ConsentRequestInfo, ConsentUiDecision } from './security/consentLedger';
@@ -31,32 +46,90 @@ interface RunState {
   readonly result?: RuntimeRunResult;
 }
 
+interface InternalDelegationState {
+  readonly kind: 'idle' | 'running' | 'done' | 'error';
+  readonly message: string;
+  readonly delegatedToHelper?: boolean;
+  readonly normalized?: NormalizedPublisherEvidence;
+}
+
 interface PeerState {
   readonly kind: 'idle' | 'running' | 'done' | 'error';
   readonly message: string;
+  readonly attested?: AttestedEligibilityReport;
+  readonly publicationName?: string;
+  readonly helperDelegated?: boolean;
 }
+
+type SupportedPeerSlot = 'fictional_publisher' | 'briarwood_speculative' | 'copper_harbor_poetry';
+
+const SUPPORTED_PEER_SLOTS: readonly SupportedPeerSlot[] = [
+  'fictional_publisher',
+  'briarwood_speculative',
+  'copper_harbor_poetry',
+];
+
+const DEFAULT_PEER_SLOT: SupportedPeerSlot = 'fictional_publisher';
 
 const LOCAL_REQUEST =
   'Use the registered search_opportunities browser action with exactly this input: {"search":"","genre":"fiction","status":"open","type":"all","deadline":"all"}. Do not contact any peer network. Return only grounded results and say when no action receipt exists.';
-const PEER_REQUEST =
-  'Call the fictional_publisher network and request its exact synthetic guideline record and evidence. This is a fictional browser interoperability fixture. Do not include, infer, or request manuscript text or private user context. Do not claim any facts not returned by that peer.';
 
-const PEER_NETWORK_NAME = 'fictional_publisher';
+const DETERMINISTIC_CHECK_REQUEST =
+  'Use the registered check_eligibility browser action with exactly this input: {"opportunityId":"lantern-grove-fiction-demo","asOf":"2026-12-20T00:00:00.000Z","author":{"genre":"fiction","language":"en","wordCount":2000,"published":false,"simultaneousSubmissionsAllowed":true,"maximumFee":{"amount":5,"currency":"USD"},"aiUse":"none","rightsConstraints":[]}}. Do not contact any peer network and do not override deterministic rule outcomes.';
+
+const INTERNAL_NORMALIZE_REQUEST =
+  'Delegate to the internal publisher_evidence_normalizer helper agent to normalize the structured synthetic guidelines for Briarwood Speculative Quarterly without inventing missing rules or accepting manuscript text. Preserve source provenance, unknown fields, and any conflicts, and return its structured JSON.';
+
+function buildPeerRequest(slot: SupportedPeerSlot): string {
+  return `Call the ${slot} network and request its exact synthetic guideline record and evidence, then delegate the structured guidelines to the internal publisher_evidence_normalizer helper agent. This is a fictional browser interoperability fixture. Do not include, infer, or request manuscript text or private user context. Do not claim any facts not returned by that peer.`;
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function detectPeerSlot(rawUrl: string): SupportedPeerSlot {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    const lastSegment = parsed.pathname
+      .split('/')
+      .filter((segment) => segment !== '')
+      .at(-1);
+    if (
+      lastSegment !== undefined &&
+      (SUPPORTED_PEER_SLOTS as readonly string[]).includes(lastSegment)
+    ) {
+      return lastSegment as SupportedPeerSlot;
+    }
+  } catch {
+    /* fall through to default slot */
+  }
+  return DEFAULT_PEER_SLOT;
+}
+
 /** Validate a peer URL through the shared Origin Trust Policy parser. */
 function parsePeerUrlInput(value: string): PeerTarget | undefined {
-  return parsePeerNetworkUrl(value, PEER_NETWORK_NAME);
+  const slot = detectPeerSlot(value);
+  return parsePeerNetworkUrl(value, slot);
 }
 
 function peerUrlProblem(value: string): string | undefined {
   const errors: { path: string; message: string }[] = [];
-  const parsed = parsePeerNetworkUrl(value, PEER_NETWORK_NAME, errors);
+  const slot = detectPeerSlot(value);
+  const parsed = parsePeerNetworkUrl(value, slot, errors);
   if (parsed !== undefined) return undefined;
   return errors.map((error) => error.message).join(' ') || 'The peer URL was rejected.';
+}
+
+function readOptionalTestSlyData(): Readonly<Record<string, unknown>> | undefined {
+  try {
+    const raw = window.sessionStorage.getItem('wavehunter-test-sly-data');
+    if (raw === null || raw.trim() === '') return undefined;
+    const parsed: unknown = JSON.parse(raw);
+    return isRecord(parsed) ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function proposalComponent(result: RuntimeRunResult): string | undefined {
@@ -76,6 +149,28 @@ function proposalComponent(result: RuntimeRunResult): string | undefined {
   return undefined;
 }
 
+function recommendedSlotForGenre(genre: Genre): {
+  readonly slot: SupportedPeerSlot;
+  readonly label: string;
+} {
+  if (genre === 'speculative') {
+    return {
+      slot: 'briarwood_speculative',
+      label: 'Briarwood Speculative Quarterly (fictional speculative/fiction node)',
+    };
+  }
+  if (genre === 'poetry') {
+    return {
+      slot: 'copper_harbor_poetry',
+      label: 'Copper Harbor Poetry Review (fictional poetry node)',
+    };
+  }
+  return {
+    slot: 'fictional_publisher',
+    label: 'Lantern Grove Literary Journal (fictional fiction node)',
+  };
+}
+
 interface PendingAsk {
   readonly info: ConsentRequestInfo;
   readonly resolve: (decision: ConsentUiDecision) => void;
@@ -84,6 +179,7 @@ interface PendingAsk {
 export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactElement {
   const hostRef = useRef<HTMLDivElement>(null);
   const securityRef = useRef<HardenedRuntime | null>(null);
+  const coreStoreRef = useRef<MutableCoreActionStore | null>(null);
   const pendingAskRef = useRef<PendingAsk | null>(null);
   // Concurrent consent requests are queued, never overwritten: replacing an
   // in-flight prompt would leave its promise unresolved (the runtime would
@@ -93,6 +189,10 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
   const [hostCreated, setHostCreated] = useState(false);
   const [workbench, setWorkbench] = useState<WorkbenchState>({ status: 'loading', message: '' });
   const [localRun, setLocalRun] = useState<RunState>({ kind: 'idle', message: '' });
+  const [internalRun, setInternalRun] = useState<InternalDelegationState>({
+    kind: 'idle',
+    message: '',
+  });
   const [peerRun, setPeerRun] = useState<PeerState>({ kind: 'idle', message: '' });
   const [peerUrl, setPeerUrl] = useState('');
   const [peerConsentShown, setPeerConsentShown] = useState(false);
@@ -100,6 +200,10 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
   const [pendingAsk, setPendingAsk] = useState<ConsentRequestInfo | null>(null);
   const [grants, setGrants] = useState<string[]>([]);
   const [audit, setAudit] = useState<SecurityAuditEntry[]>([]);
+  const [useWriterProfile, setUseWriterProfile] = useState(false);
+  const [writerProfile, setWriterProfile] = useState<PeerAuthorProfile>(
+    SPECULATIVE_SHORT_STORY_PROFILE,
+  );
 
   // Keep the grants list and the audit trail in sync with the security layer.
   useEffect(() => {
@@ -148,13 +252,15 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
               if (pendingAskRef.current === null) showNextPendingAsk();
             }),
         });
-        registerWaveHunterActions(runtime, catalog);
+        const coreStore = createRuntimeCoreActionStore(catalog);
+        coreStoreRef.current = coreStore;
+        registerWaveHunterActions(runtime, catalog, coreStore);
         host.querySelector('.ns-inputbar')?.setAttribute('hidden', '');
         if (!cancelled) {
           setWorkbench({
             status: 'ready',
             message:
-              'Official nsDeploy runtime loaded with WaveHunter origin trust, consent ledger, and fetch guard active. Free-form chat is disabled; the demo buttons send fixed, structural requests only.',
+              'Official nsDeploy runtime loaded with WaveHunter origin trust, consent ledger, fetch guard, two-agent network, and four deterministic browser actions active. Free-form chat is disabled; the demo buttons send fixed, structural requests only.',
             runtime,
           });
         }
@@ -214,6 +320,81 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
     }
   }
 
+  async function runDeterministicCheck(): Promise<void> {
+    const runtime = workbench.runtime;
+    if (runtime === undefined) return;
+    setLocalRun({
+      kind: 'running',
+      message: 'Requesting deterministic check_eligibility action proposal…',
+    });
+    setActionReceipt('');
+    try {
+      runtime.engine.resetHistory();
+      const result = await runtime.engine.runTurn(DETERMINISTIC_CHECK_REQUEST);
+      setLocalRun({ kind: 'done', message: result.text, result });
+    } catch (error: unknown) {
+      setLocalRun({
+        kind: 'error',
+        message:
+          error instanceof Error ? error.message : 'The deterministic eligibility run failed.',
+      });
+    }
+  }
+
+  async function runInternalDelegation(): Promise<void> {
+    const runtime = workbench.runtime;
+    if (runtime === undefined) return;
+    setInternalRun({
+      kind: 'running',
+      message: 'Delegating publisher evidence normalization to publisher_evidence_normalizer…',
+    });
+    const initialTraceLength = runtime.trace.events.length;
+    try {
+      runtime.engine.resetHistory();
+      const result = await runtime.engine.runTurn(INTERNAL_NORMALIZE_REQUEST);
+      const newEvents = runtime.trace.events.slice(initialTraceLength).filter(isRuntimeTraceRecord);
+      const helperRan = newEvents.some(
+        (event) =>
+          event['kind'] === 'agent' &&
+          event['phase'] === 'end' &&
+          event['agent'] === 'publisher_evidence_normalizer',
+      );
+      if (!helperRan) {
+        setInternalRun({
+          kind: 'error',
+          delegatedToHelper: false,
+          message: `The runtime did not record an internal delegation to publisher_evidence_normalizer. Response: ${result.text}`,
+        });
+        return;
+      }
+      const parsedJson = parsePeerAgentText(result.text);
+      const validated = parsedJson.ok
+        ? validateNormalizedEvidenceOutput(parsedJson.value)
+        : undefined;
+      if (validated !== undefined && validated.ok) {
+        setInternalRun({
+          kind: 'done',
+          delegatedToHelper: true,
+          normalized: validated.value,
+          message: `Internal delegation verified: wave_hunter_assistant → publisher_evidence_normalizer (${validated.value.normalizedEvidence.length} evidence items, ${validated.value.unknownFields.length} unknown fields, ${validated.value.conflicts.length} conflicts).\n${JSON.stringify(validated.value, null, 2)}`,
+        });
+        return;
+      }
+      setInternalRun({
+        kind: 'done',
+        delegatedToHelper: true,
+        message: `Internal delegation verified: wave_hunter_assistant → publisher_evidence_normalizer.\n${result.text}`,
+      });
+    } catch (error: unknown) {
+      setInternalRun({
+        kind: 'error',
+        delegatedToHelper: false,
+        message:
+          error instanceof Error ? error.message : 'The internal helper delegation failed closed.',
+      });
+    }
+  }
+
   async function reviewAction(): Promise<void> {
     const runtime = workbench.runtime;
     const result = localRun.result;
@@ -245,7 +426,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         kind: 'error',
         message:
           peerUrlProblem(peerUrl) ??
-          'Enter a valid HTTPS network URL ending in /fictional_publisher.',
+          'Enter a valid HTTPS network URL ending in /fictional_publisher, /briarwood_speculative, or /copper_harbor_poetry.',
       });
       return;
     }
@@ -261,6 +442,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       setPeerRun({ kind: 'error', message: 'The runtime top network is not loaded.' });
       return;
     }
+    const peerSlot = target.networkName as SupportedPeerSlot;
     try {
       runtime.engine.resetHistory();
       // Re-verify the peer on every consented run: drop the upstream compiled
@@ -268,23 +450,48 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
       // the active consent grant instead of silently reused.
       runtime.engine.registry?.cache.clear();
       // Pinned, policy-checked link target (never a raw setLink of arbitrary text).
-      setValidatedPeerLink(topNetwork, PEER_NETWORK_NAME, target.href, security.policy);
-      const result = await runtime.engine.runTurn(PEER_REQUEST);
-      const peerCallSucceeded = runtime.trace.events
+      setValidatedPeerLink(topNetwork, peerSlot, target.href, security.policy);
+      const slyData = readOptionalTestSlyData();
+      const result = await runtime.engine.runTurn(
+        buildPeerRequest(peerSlot),
+        slyData !== undefined ? { slyData } : undefined,
+      );
+      const newTraceEvents = runtime.trace.events
         .slice(initialTraceLength)
-        .filter(isRuntimeTraceRecord)
-        .some(
-          (event) =>
-            event['kind'] === 'remote_call' &&
-            event['phase'] === 'end' &&
-            // Upstream trace events record peerOrigin as host (no scheme).
-            event['peerOrigin'] === target.host &&
-            event['status'] === 'ok',
+        .filter(isRuntimeTraceRecord);
+      const peerCallSucceeded = newTraceEvents.some(
+        (event) =>
+          event['kind'] === 'remote_call' &&
+          event['phase'] === 'end' &&
+          // Upstream trace events record peerOrigin as host (no scheme).
+          event['peerOrigin'] === target.host &&
+          event['status'] === 'ok',
+      );
+      const helperDelegated = newTraceEvents.some(
+        (event) =>
+          event['kind'] === 'agent' &&
+          event['phase'] === 'end' &&
+          event['agent'] === 'publisher_evidence_normalizer',
+      );
+      const compositionLimitHit = newTraceEvents.find(
+        (event) =>
+          event['kind'] === 'composition_limit' ||
+          event['kind'] === 'composition_skip' ||
+          event['kind'] === 'cycle' ||
+          event['status'] === 'error',
+      );
+      const textSignalsFailure =
+        /composition guard|cycle was skipped|no circular call|max_steps|step limit|budget|exhausted|peer network failed|No synthetic guidelines were received/i.test(
+          result.text,
         );
-      if (!peerCallSucceeded) {
+      if (!peerCallSucceeded || compositionLimitHit !== undefined || textSignalsFailure) {
+        const limitDetail =
+          compositionLimitHit !== undefined && typeof compositionLimitHit['reason'] === 'string'
+            ? ` Composition guard: ${compositionLimitHit['reason']}.`
+            : '';
         setPeerRun({
           kind: 'error',
-          message: `The runtime did not record a successful call to ${target.origin}. Its response was: ${result.text}`,
+          message: `The runtime did not record a successful call to ${target.origin}.${limitDetail} Its response was: ${result.text}`,
         });
         return;
       }
@@ -314,7 +521,12 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         });
         return;
       }
-      const eligibility = evaluatePeerGuidelines(peerPayload.value, new Date().toISOString());
+      const activeProfile = useWriterProfile ? writerProfile : SYNTHETIC_AUTHOR_PROFILE;
+      const eligibility = evaluatePeerGuidelines(
+        peerPayload.value,
+        new Date().toISOString(),
+        activeProfile,
+      );
       if (!eligibility.ok) {
         setPeerRun({
           kind: 'error',
@@ -324,13 +536,27 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         });
         return;
       }
+      // Register the validated remote opportunity in the runtime's deterministic
+      // action store so follow-up check_eligibility actions can reference it.
+      coreStoreRef.current?.registerValidatedPeerOpportunity(
+        peerPayload.value.opportunity,
+        peerPayload.value.evidence as Parameters<
+          MutableCoreActionStore['registerValidatedPeerOpportunity']
+        >[1],
+      );
       const attested = stampEligibilityReport(
         eligibility.value,
         artifactResult.artifact.provenance,
       );
+      const helperNote = helperDelegated
+        ? '\nInternal helper agent verified: wave_hunter_assistant → publisher_evidence_normalizer.'
+        : '';
       setPeerRun({
         kind: 'done',
-        message: `${result.text}\n\nValidated published peer artifact; deterministic decision: ${eligibility.value.decision}.\n${JSON.stringify(
+        attested,
+        publicationName: peerPayload.value.publication.name,
+        helperDelegated,
+        message: `${result.text}${helperNote}\n\nValidated published peer artifact; deterministic decision: ${eligibility.value.decision}.\n${JSON.stringify(
           eligibility.value,
           null,
           2,
@@ -347,6 +573,9 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
     }
   }
 
+  const parsedTarget = parsePeerUrlInput(peerUrl);
+  const recommended = recommendedSlotForGenre(writerProfile.genre);
+
   return (
     <section className="agent-workbench" aria-labelledby="agent-workbench-title">
       <h2 id="agent-workbench-title">Browser agent demo</h2>
@@ -354,7 +583,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         The agent runtime is loaded from the pinned upstream bundle with WaveHunter&apos;s origin
         trust policy, consent ledger, and cross-origin fetch guard. No manuscript upload or
         free-form prompt is enabled here; peer requests send only the fixed test message shown in
-        the source. The peer fixture is fictional and must be hosted separately over HTTPS for
+        the source. Publisher fixtures are fictional and must be hosted separately over HTTPS for
         cross-origin tests.
       </p>
       <button
@@ -380,20 +609,133 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
           <p role="status">{workbench.message || 'Loading official runtime…'}</p>
           {workbench.status === 'ready' && (
             <div className="agent-workbench__controls">
-              <button
-                type="button"
-                onClick={() => void runLocal()}
-                disabled={localRun.kind === 'running'}
-              >
-                Run fixed local catalog request
-              </button>
-              <button
-                type="button"
-                onClick={() => void reviewAction()}
-                disabled={localRun.result === undefined}
-              >
-                Review proposed site action
-              </button>
+              <div className="agent-workbench__action-row">
+                <button
+                  type="button"
+                  onClick={() => void runLocal()}
+                  disabled={localRun.kind === 'running'}
+                >
+                  Run fixed local catalog request
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runDeterministicCheck()}
+                  disabled={localRun.kind === 'running'}
+                  data-testid="run-deterministic-check"
+                >
+                  Run deterministic eligibility check
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void reviewAction()}
+                  disabled={localRun.result === undefined}
+                >
+                  Review proposed site action
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void runInternalDelegation()}
+                  disabled={internalRun.kind === 'running'}
+                  data-testid="run-internal-delegation"
+                >
+                  Run internal evidence normalization
+                </button>
+              </div>
+
+              <details className="agent-workbench__writer-workflow" data-testid="writer-workflow">
+                <summary>
+                  Writer submission workflow: short speculative-fiction story (optional structured
+                  attributes)
+                </summary>
+                <p>
+                  Configure structured story metadata (no manuscript text). WaveHunter recommends{' '}
+                  <strong>{recommended.label}</strong> (network slot <code>{recommended.slot}</code>
+                  ) and evaluates returned guidelines deterministically after your consent.
+                </p>
+                <label className="agent-workbench__checkbox">
+                  <input
+                    type="checkbox"
+                    checked={useWriterProfile}
+                    onChange={(event) => setUseWriterProfile(event.currentTarget.checked)}
+                    data-testid="use-writer-profile"
+                  />
+                  Evaluate cross-origin publisher guidelines using this story profile
+                </label>
+                <div className="agent-workbench__profile-grid">
+                  <label>
+                    Story genre
+                    <select
+                      value={writerProfile.genre}
+                      onChange={(event) => {
+                        const nextGenre = event.currentTarget.value as Genre;
+                        setWriterProfile((prev) => ({
+                          ...prev,
+                          genre: nextGenre,
+                        }));
+                      }}
+                      data-testid="writer-genre"
+                    >
+                      <option value="speculative">speculative</option>
+                      <option value="fiction">fiction</option>
+                      <option value="poetry">poetry</option>
+                    </select>
+                  </label>
+                  <label>
+                    Word count (computed locally)
+                    <input
+                      type="number"
+                      min={0}
+                      value={writerProfile.wordCount ?? 0}
+                      onChange={(event) => {
+                        const parsed = Number.parseInt(event.currentTarget.value, 10);
+                        const nextWordCount =
+                          Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+                        setWriterProfile((prev) => ({
+                          ...prev,
+                          wordCount: nextWordCount,
+                        }));
+                      }}
+                      data-testid="writer-word-count"
+                    />
+                  </label>
+                  <label>
+                    Max submission fee (USD)
+                    <input
+                      type="number"
+                      min={0}
+                      value={writerProfile.maximumFee?.amount ?? 0}
+                      onChange={(event) => {
+                        const parsed = Number.parseFloat(event.currentTarget.value);
+                        const nextFee =
+                          Number.isFinite(parsed) && parsed >= 0
+                            ? { amount: parsed, currency: 'USD' }
+                            : null;
+                        setWriterProfile((prev) => ({
+                          ...prev,
+                          maximumFee: nextFee,
+                        }));
+                      }}
+                      data-testid="writer-max-fee"
+                    />
+                  </label>
+                  <label className="agent-workbench__checkbox">
+                    <input
+                      type="checkbox"
+                      checked={writerProfile.simultaneousSubmissionsAllowed === true}
+                      onChange={(event) => {
+                        const checked = event.currentTarget.checked;
+                        setWriterProfile((prev) => ({
+                          ...prev,
+                          simultaneousSubmissionsAllowed: checked,
+                        }));
+                      }}
+                      data-testid="writer-simultaneous"
+                    />
+                    Needs simultaneous submissions
+                  </label>
+                </div>
+              </details>
+
               <label>
                 Fictional peer network HTTPS URL
                 <input
@@ -403,7 +745,7 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
                     setPeerUrl(event.currentTarget.value);
                     setPeerConsentShown(false);
                   }}
-                  placeholder="https://peer.example/fictional_publisher"
+                  placeholder="https://peer.example/briarwood_speculative"
                   autoComplete="off"
                 />
               </label>
@@ -412,18 +754,19 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
                   {peerUrlProblem(peerUrl)}
                 </p>
               )}
-              {peerConsentShown && parsePeerUrlInput(peerUrl) !== undefined && (
+              {peerConsentShown && parsedTarget !== undefined && (
                 <div
                   className="agent-workbench__consent"
                   role="group"
                   aria-label="Peer contact consent"
                 >
                   <p>
-                    Contact <strong>{parsePeerUrlInput(peerUrl)?.origin}</strong> to run its exact
-                    fictional_publisher agent and retrieve its public synthetic guidelines.json
-                    fixture. Only a fixed request for synthetic guidelines will be sent. No catalog
-                    search text, manuscript, excerpt, identity, or private context is sent. The
-                    runtime will ask for explicit consent before any cross-origin request.
+                    Contact <strong>{parsedTarget.origin}</strong> to run its exact{' '}
+                    <strong>{parsedTarget.networkName}</strong> agent and retrieve its public
+                    synthetic guidelines.json fixture. Only a fixed request for synthetic guidelines
+                    will be sent. No catalog search text, manuscript, excerpt, identity, or private
+                    context is sent. The runtime will ask for explicit consent before any
+                    cross-origin request.
                   </p>
                   <button type="button" onClick={() => void runPeer()}>
                     Consent and run the fictional peer test
@@ -464,6 +807,22 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
             <pre className="agent-workbench__result" data-testid="action-receipt">
               {actionReceipt}
             </pre>
+          )}
+          {internalRun.message !== '' && (
+            <pre
+              className="agent-workbench__result"
+              role={internalRun.kind === 'error' ? 'alert' : 'status'}
+              data-testid="internal-delegation-result"
+            >
+              {internalRun.message}
+            </pre>
+          )}
+          {peerRun.attested !== undefined && (
+            <PeerEligibilitySummary
+              publicationName={peerRun.publicationName ?? peerRun.attested.report.opportunityId}
+              attested={peerRun.attested}
+              helperDelegated={peerRun.helperDelegated === true}
+            />
           )}
           {peerRun.message !== '' && (
             <pre
@@ -563,5 +922,55 @@ export function AgentWorkbench({ catalog }: AgentWorkbenchProps): React.ReactEle
         </>
       )}
     </section>
+  );
+}
+
+interface PeerEligibilitySummaryProps {
+  readonly publicationName: string;
+  readonly attested: AttestedEligibilityReport;
+  readonly helperDelegated: boolean;
+}
+
+function PeerEligibilitySummary({
+  publicationName,
+  attested,
+  helperDelegated,
+}: PeerEligibilitySummaryProps): React.ReactElement {
+  const report: EligibilityReport = attested.report;
+  const passCount = report.rules.filter((rule) => rule.status === 'pass').length;
+  const failCount = report.rules.filter((rule) => rule.status === 'fail').length;
+  const unknownCount = report.rules.filter((rule) => rule.status === 'unknown').length;
+
+  return (
+    <div className="agent-workbench__structured-report" data-testid="peer-structured-report">
+      <h3>
+        {publicationName} — Deterministic Eligibility: <span>{report.decision}</span>
+      </h3>
+      <p>
+        Origin: <strong>{attested.provenance.peerOrigin}</strong> ·{' '}
+        <strong>{attested.evidenceTrust}</strong> (sha256{' '}
+        <code>{attested.provenance.sha256.slice(0, 12)}…</code>)
+        {helperDelegated && ' · Normalized via internal publisher_evidence_normalizer'}
+      </p>
+      <p>
+        Rule summary: <strong>{passCount} pass</strong> · <strong>{failCount} fail</strong> ·{' '}
+        <strong>{unknownCount} unknown</strong>
+      </p>
+      <ul className="agent-workbench__rule-list">
+        {report.rules.map((rule) => (
+          <li key={rule.ruleId} data-rule-status={rule.status}>
+            <strong>[{rule.status.toUpperCase()}]</strong> <code>{rule.ruleId}</code>:{' '}
+            {rule.explanation}
+            {rule.officialSourceUrl !== null && (
+              <div className="agent-workbench__rule-evidence">
+                Source: <code>{rule.officialSourceUrl}</code>
+                {rule.verificationTime !== null && ` (verified ${rule.verificationTime})`}
+                {rule.excerpt !== null && <> — &ldquo;{rule.excerpt}&rdquo;</>}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

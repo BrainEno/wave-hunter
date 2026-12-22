@@ -41,7 +41,10 @@ export interface RuntimeEngine {
   onConsent: ((info: ConsentInfo) => Promise<ConsentDecision>) | null;
   requestConsent(info: ConsentInfo): Promise<ConsentDecision>;
   resetHistory(): void;
-  runTurn(userText: string): Promise<RuntimeRunResult>;
+  runTurn(
+    userText: string,
+    options?: { readonly slyData?: Readonly<Record<string, unknown>> },
+  ): Promise<RuntimeRunResult>;
   submitActions(input: {
     readonly turnId: string;
     readonly componentId: string;

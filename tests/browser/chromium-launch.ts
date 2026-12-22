@@ -74,14 +74,30 @@ function prepareSharedLibraries(): void {
 }
 
 export interface ChromiumLaunchOptions {
-  readonly executablePath: string;
+  readonly executablePath: string | undefined;
   readonly args: readonly string[];
 }
 
+const MACOS_CHROME_CANDIDATES = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+];
+
 /** Resolve the executable path + sanitized args for chromium.launch(). */
 export async function chromiumLaunchOptions(): Promise<ChromiumLaunchOptions> {
-  prepareSharedLibraries();
-  const executablePath = await chromiumPackage.executablePath();
-  const args = chromiumPackage.args.filter((arg) => !FORBIDDEN_ARGS.has(arg));
-  return { executablePath, args };
+  const envPath = process.env['PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH'];
+  if (envPath !== undefined && envPath.trim() !== '') {
+    return { executablePath: envPath.trim(), args: [] };
+  }
+  if (process.platform === 'linux') {
+    prepareSharedLibraries();
+    const executablePath = await chromiumPackage.executablePath();
+    const args = chromiumPackage.args.filter((arg) => !FORBIDDEN_ARGS.has(arg));
+    return { executablePath, args };
+  }
+  if (process.platform === 'darwin') {
+    const installed = MACOS_CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+    return { executablePath: installed, args: [] };
+  }
+  return { executablePath: undefined, args: [] };
 }

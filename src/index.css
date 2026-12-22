@@ -478,6 +478,74 @@ body {
   background: #fef3c7;
 }
 
+.agent-workbench__action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.agent-workbench__writer-workflow {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.agent-workbench__writer-workflow summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.agent-workbench__profile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.agent-workbench__profile-grid select {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.agent-workbench__checkbox {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.agent-workbench__checkbox input[type='checkbox'] {
+  width: auto;
+}
+
+.agent-workbench__structured-report {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.agent-workbench__structured-report h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+.agent-workbench__rule-list {
+  display: grid;
+  gap: 8px;
+  padding-left: 18px;
+  margin: 10px 0 0;
+}
+
+.agent-workbench__rule-evidence {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #475569;
+}
+
 .agent-workbench__consent-actions {
   display: flex;
   gap: 8px;

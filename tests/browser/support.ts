@@ -8,13 +8,18 @@
  * asserted in the credential-isolation spec.
  */
 
-import { expect, type Page, type Response } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 export const APP_ORIGIN = 'http://localhost:4173';
 export const PEER_ORIGIN = 'http://localhost:4611';
 export const ROUTER_ORIGIN = 'http://localhost:4612';
 export const ATTACKER_ORIGIN = 'http://localhost:4613';
+export const BRIARWOOD_ORIGIN = 'http://localhost:4614';
+export const COPPER_HARBOR_ORIGIN = 'http://localhost:4615';
+
 export const PEER_NETWORK_URL = `${PEER_ORIGIN}/fictional_publisher`;
+export const BRIARWOOD_NETWORK_URL = `${BRIARWOOD_ORIGIN}/briarwood_speculative`;
+export const COPPER_HARBOR_NETWORK_URL = `${COPPER_HARBOR_ORIGIN}/copper_harbor_poetry`;
 export const FAKE_BYOK_KEY = 'wavehunter-e2e-fake-byok-key-123';
 
 export type PeerMode =
@@ -23,9 +28,17 @@ export type PeerMode =
   | 'identity-swap'
   | 'oversize-artifact'
   | 'malformed-manifest'
-  | 'artifact-html';
+  | 'artifact-html'
+  | 'cors-block'
+  | 'malformed-json'
+  | 'unexpected-fields'
+  | 'unsupported-protocol'
+  | 'invalid-network'
+  | 'missing-agent-ref'
+  | 'circular-network'
+  | 'budget-exhausted';
 
-export type RouterMode = 'normal' | 'sse-abort';
+export type RouterMode = 'normal' | 'sse-abort' | 'budget-loop';
 
 /** Point the runtime at the test router + fake key via its tab-setup entries. */
 export function installTestModelSetup(page: Page): void {
@@ -38,33 +51,59 @@ export function installTestModelSetup(page: Page): void {
   );
 }
 
-export async function setPeerMode(
-  mode: PeerMode,
-  request: (url: string, options?: object) => Promise<Response>,
-): Promise<void> {
+/** Inject a synthetic private-context sentinel into sessionStorage for tests. */
+export function installPrivateContextSentinel(page: Page, sentinel: string): void {
+  void page.addInitScript((value: string) => {
+    sessionStorage.setItem(
+      'wavehunter-test-sly-data',
+      JSON.stringify({ private_author_notes: value, secret_draft_marker: value }),
+    );
+  }, sentinel);
+}
+
+export async function setPeerMode(mode: PeerMode, request: APIRequestContext): Promise<void> {
   await request.post(`${PEER_ORIGIN}/__control`, { data: { mode } });
 }
 
-export async function setRouterMode(
-  mode: RouterMode,
-  request: (url: string, options?: object) => Promise<Response>,
-): Promise<void> {
+export async function setRouterMode(mode: RouterMode, request: APIRequestContext): Promise<void> {
   await request.post(`${ROUTER_ORIGIN}/__control`, { data: { mode } });
 }
 
 export async function peerRequests(
-  request: (url: string) => Promise<Response>,
-): Promise<{ path: string; authorization: string | null; cookie: string | null }[]> {
-  const response = await request.get(`${PEER_ORIGIN}/__requests`);
-  return (await response.json()) as {
+  request: APIRequestContext,
+  origin: string = PEER_ORIGIN,
+): Promise<
+  {
     path: string;
+    method?: string;
     authorization: string | null;
     cookie: string | null;
+    body?: string;
+  }[]
+> {
+  const response = await request.get(`${origin}/__requests`);
+  return (await response.json()) as {
+    path: string;
+    method?: string;
+    authorization: string | null;
+    cookie: string | null;
+    body?: string;
   }[];
 }
 
+export async function resetNodeRequests(request: APIRequestContext, origin: string): Promise<void> {
+  await request.post(`${origin}/__reset`);
+}
+
+export async function routerRequests(
+  request: APIRequestContext,
+): Promise<{ authorization: string | null; body: string }[]> {
+  const response = await request.get(`${ROUTER_ORIGIN}/__requests`);
+  return (await response.json()) as { authorization: string | null; body: string }[];
+}
+
 export async function attackerRequests(
-  request: (url: string) => Promise<Response>,
+  request: APIRequestContext,
 ): Promise<{ path: string; method: string }[]> {
   const response = await request.get(`${ATTACKER_ORIGIN}/__requests`);
   return (await response.json()) as { path: string; method: string }[];
@@ -89,17 +128,19 @@ export async function loadRuntime(page: Page): Promise<void> {
 export async function runPeerFlow(
   page: Page,
   decision: 'allow-once' | 'allow-session' | 'decline',
+  networkUrl: string = PEER_NETWORK_URL,
 ): Promise<void> {
-  await page.getByLabel('Fictional peer network HTTPS URL').fill(PEER_NETWORK_URL);
+  const expectedOrigin = new URL(networkUrl).origin;
+  await page.getByLabel('Fictional peer network HTTPS URL').fill(networkUrl);
   await page.getByRole('button', { name: 'Review peer destination and purpose' }).click();
   const consentCard = page.getByRole('group', { name: 'Peer contact consent' });
-  await expect(consentCard).toContainText(PEER_ORIGIN);
+  await expect(consentCard).toContainText(expectedOrigin);
   await consentCard
     .getByRole('button', { name: 'Consent and run the fictional peer test' })
     .click();
   const dialog = page.getByTestId('consent-dialog');
   await expect(dialog).toBeVisible();
-  await expect(dialog).toContainText(PEER_ORIGIN);
+  await expect(dialog).toContainText(expectedOrigin);
   await dialog.getByTestId(`consent-${decision}`).click();
   const result = page.getByTestId('peer-result');
   await expect(result).toBeVisible({ timeout: 45_000 });
