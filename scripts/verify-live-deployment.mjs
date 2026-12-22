@@ -11,7 +11,10 @@ assert.ok(productionBranch, 'PRODUCTION_BRANCH must be provided');
 const branchSlug =
   expectedBranch === productionBranch
     ? ''
-    : expectedBranch.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    : expectedBranch
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '');
 
 assert.ok(
   branchSlug.length <= 63,
@@ -151,6 +154,4 @@ for (const service of services) {
   await verifyPublisher(service);
 }
 
-console.log(
-  `PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`,
-);
+console.log(`PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`);
