@@ -271,9 +271,10 @@ function evidenceFor(
   );
   if (
     relevant.some((item) => item.status === 'disputed') ||
-    relevant.some(
-      (item) => item.status === 'verified' && !sameValue(item.value, validRecords[0]?.value),
-    )
+    (validRecords.length > 0 &&
+      relevant.some(
+        (item) => item.status === 'verified' && !sameValue(item.value, validRecords[0]?.value),
+      ))
   )
     return { valid: false, reason: `Conflicting or disputed ${field} evidence.` };
   if (relevant.some((item) => item.status === 'needs_review'))

@@ -17,12 +17,14 @@ import type {
   EligibilityRuleResult,
 } from '../eligibility/engine';
 import { evaluateEligibility } from '../eligibility/engine';
+import type { SchedulerEvidence } from '../scheduler/scheduler';
 
 export type BatchSourceKind = 'real_publisher' | 'publisher_node_demo' | 'catalog_demo';
 
 export interface BatchCheckableEntry {
   readonly opportunity: Opportunity;
   readonly eligibilityEvidence: readonly EligibilityEvidence[];
+  readonly schedulerEvidence?: readonly SchedulerEvidence[];
   readonly sourceKind: BatchSourceKind;
 }
 
