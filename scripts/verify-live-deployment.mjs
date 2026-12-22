@@ -69,9 +69,7 @@ async function waitForExactCommit() {
           const metadata = await fetchJson(`${origin}/deployment.json`);
           return {
             name,
-            matches:
-              metadata.commit === expectedSha &&
-              metadata.branch === expectedBranch,
+            matches: metadata.commit === expectedSha && metadata.branch === expectedBranch,
           };
         } catch (error) {
           return {
@@ -85,15 +83,11 @@ async function waitForExactCommit() {
 
     if (states.every((state) => state.matches)) return;
     lastState = JSON.stringify(states);
-    console.log(
-      `Waiting for commit ${expectedSha.slice(0, 12)} on all origins: ${lastState}`,
-    );
+    console.log(`Waiting for commit ${expectedSha.slice(0, 12)} on all origins: ${lastState}`);
     await sleep(10_000);
   }
 
-  throw new Error(
-    `Timed out waiting for commit ${expectedSha}. Last state: ${lastState}`,
-  );
+  throw new Error(`Timed out waiting for commit ${expectedSha}. Last state: ${lastState}`);
 }
 
 async function verifyApp() {
@@ -123,23 +117,14 @@ async function verifyApp() {
 }
 
 async function verifyPublisher(service) {
-  const manifest = await fetchJson(
-    `${service.origin}/agent-manifest.json`,
-    true,
-  );
+  const manifest = await fetchJson(`${service.origin}/agent-manifest.json`, true);
   assert.equal(manifest.networks?.length, 1);
   assert.equal(manifest.networks[0].hocon, `./${service.networkFile}`);
 
-  const network = await fetchJson(
-    `${service.origin}/${service.networkFile}`,
-    true,
-  );
+  const network = await fetchJson(`${service.origin}/${service.networkFile}`, true);
   assert.ok(Array.isArray(network.tools));
 
-  const guidelines = await fetchJson(
-    `${service.origin}/guidelines.json`,
-    true,
-  );
+  const guidelines = await fetchJson(`${service.origin}/guidelines.json`, true);
   assert.equal(guidelines.synthetic, true);
   assert.equal(guidelines.publication?.fictional, true);
   console.log(`PASS: ${service.name} JSON, manifest, and CORS`);
@@ -151,6 +136,4 @@ for (const service of services) {
   await verifyPublisher(service);
 }
 
-console.log(
-  `PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`,
-);
+console.log(`PASS: all four HTTPS origins serve ${expectedSha} on ${expectedBranch}`);
