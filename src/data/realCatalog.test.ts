@@ -5,6 +5,7 @@ import {
   buildRealEligibilityEvidence,
   buildRealSchedulerEvidence,
   loadRealCatalog,
+  summarizeVerificationCounts,
 } from './realCatalog';
 import { validateOpportunities, validateOpportunity } from '../domain/validation';
 import type { AuthorWorkAttributes } from '../eligibility/engine';
@@ -125,7 +126,7 @@ describe('loadRealCatalog', () => {
       'pass',
     );
     expect(report.value.rules.find((r) => r.ruleId === 'previously-published')?.status).toBe(
-      'pass',
+      'unknown',
     );
     expect(report.value.rules.find((r) => r.ruleId === 'submission-window')?.status).toBe(
       'unknown',
@@ -446,5 +447,235 @@ describe('loadRealCatalog', () => {
     })) as { readonly ok: boolean; readonly value?: { readonly decision: string } };
     expect(checkResult.ok).toBe(true);
     expect(checkResult.value?.decision).toBe('needs-manual-verification');
+  });
+
+  it('reports accurate verification-status counts across the 25 real records', () => {
+    const result = loadRealCatalog();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const counts = summarizeVerificationCounts(result.value.opportunities);
+    expect(counts).toEqual({
+      total: 25,
+      verified: 20,
+      needsReview: 3,
+      stale: 1,
+      disputed: 1,
+    });
+  });
+
+  it('never silently promotes needs_review records to verified and fails closed in eligibility & scheduler', () => {
+    const result = loadRealCatalog();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const needsReviewIds = [
+      'real-shoreline-of-infinity',
+      'real-the-sun-magazine',
+      'real-waxwing-literary-journal',
+    ] as const;
+
+    for (const id of needsReviewIds) {
+      const opp = result.value.opportunities.find((o) => o.id === id);
+      expect(opp).toBeDefined();
+      if (opp === undefined) continue;
+      expect(opp.verificationStatus).toBe('needs_review');
+
+      const eligibilityEvidence = buildRealEligibilityEvidence(opp);
+      expect(eligibilityEvidence.length).toBeGreaterThan(0);
+      expect(eligibilityEvidence.some((e) => e.verificationStatus === 'verified')).toBe(false);
+      expect(eligibilityEvidence.every((e) => e.verificationStatus === 'needs_review')).toBe(true);
+
+      const report = evaluateEligibility({
+        opportunity: opp,
+        author: makeAuthor({
+          genre: opp.genres[0] ?? 'fiction',
+          wordCount: 3000,
+          aiUse: 'used',
+          rightsConstraints: ['first-serial'],
+        }),
+        evidence: eligibilityEvidence,
+        asOf: AS_OF_DEC_2026,
+        maxEvidenceAgeDays: 90,
+      });
+      expect(report.ok).toBe(true);
+      if (!report.ok) continue;
+      expect(report.value.decision).toBe('needs-manual-verification');
+      expect(report.value.rules.every((r) => r.status === 'unknown')).toBe(true);
+
+      const schedEvidence = buildRealSchedulerEvidence(opp, eligibilityEvidence);
+      expect(schedEvidence.every((e) => e.status === 'needs_review')).toBe(true);
+      const schedule = scheduleSubmissions({
+        asOf: AS_OF_DEC_2026,
+        maxEvidenceAgeDays: 90,
+        work: {
+          wordCount: 3000,
+          simultaneousSubmissionsAllowed: true,
+          budget: { amount: 20, currency: 'USD' },
+        },
+        opportunities: [opp],
+        evidence: schedEvidence,
+      });
+      expect(schedule.ok).toBe(true);
+      if (!schedule.ok) continue;
+      expect(schedule.value.scheduled).toHaveLength(0);
+      expect(schedule.value.unscheduled.map((u) => u.opportunityId)).toEqual([id]);
+    }
+  });
+
+  it('evaluates stale records conservatively as unknown in the eligibility engine', () => {
+    const result = loadRealCatalog();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const bcs = result.value.opportunities.find((o) => o.id === 'real-beneath-ceaseless-skies');
+    expect(bcs).toBeDefined();
+    if (bcs === undefined) return;
+
+    const report = evaluateEligibility({
+      opportunity: bcs,
+      author: makeAuthor({ genre: 'speculative', wordCount: 5000, aiUse: 'used' }),
+      evidence: buildRealEligibilityEvidence(bcs),
+      asOf: AS_OF_DEC_2026,
+      maxEvidenceAgeDays: 90,
+    });
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    expect(report.value.decision).toBe('needs-manual-verification');
+    expect(report.value.rules.every((r) => r.status === 'unknown')).toBe(true);
+  });
+
+  it('keeps disputed Electric Literature word count unknown while preserving verified unrelated rules', () => {
+    const result = loadRealCatalog();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const electricLit = result.value.opportunities.find((o) => o.id === 'real-electric-literature');
+    expect(electricLit).toBeDefined();
+    if (electricLit === undefined) return;
+
+    const report = evaluateEligibility({
+      opportunity: electricLit,
+      author: makeAuthor({ genre: 'fiction', wordCount: 5000, aiUse: 'used' }),
+      evidence: buildRealEligibilityEvidence(electricLit),
+      asOf: AS_OF_DEC_2026,
+      maxEvidenceAgeDays: 90,
+    });
+    expect(report.ok).toBe(true);
+    if (!report.ok) return;
+    expect(report.value.rules.find((r) => r.ruleId === 'minimum-words')?.status).toBe('unknown');
+    expect(report.value.rules.find((r) => r.ruleId === 'maximum-words')?.status).toBe('unknown');
+    expect(report.value.rules.find((r) => r.ruleId === 'submission-window')?.status).toBe('fail');
+    expect(report.value.rules.find((r) => r.ruleId === 'simultaneous-submissions')?.status).toBe(
+      'pass',
+    );
+    expect(report.value.rules.find((r) => r.ruleId === 'previously-published')?.status).toBe(
+      'pass',
+    );
+    expect(report.value.rules.find((r) => r.ruleId === 'ai-policy')?.status).toBe('fail');
+  });
+
+  it('normalizes structured rights evidence for explicit verified excerpts and rejects vague or incomplete excerpts', () => {
+    const result = loadRealCatalog();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    // Verified publisher with explicit rights excerpt -> structured rights check works (fail on conflict, pass when no conflict).
+    const oneStory = result.value.opportunities.find((o) => o.id === 'real-one-story');
+    expect(oneStory).toBeDefined();
+    if (oneStory === undefined) return;
+
+    const conflictReport = evaluateEligibility({
+      opportunity: oneStory,
+      author: makeAuthor({
+        genre: 'fiction',
+        wordCount: 5000,
+        rightsConstraints: ['first-serial'],
+      }),
+      evidence: buildRealEligibilityEvidence(oneStory),
+      asOf: AS_OF_DEC_2026,
+      maxEvidenceAgeDays: 90,
+    });
+    expect(conflictReport.ok).toBe(true);
+    if (conflictReport.ok) {
+      expect(conflictReport.value.rules.find((r) => r.ruleId === 'rights-conflict')?.status).toBe(
+        'fail',
+      );
+    }
+
+    const compatibleReport = evaluateEligibility({
+      opportunity: oneStory,
+      author: makeAuthor({
+        genre: 'fiction',
+        wordCount: 5000,
+        rightsConstraints: ['audio-rights'],
+      }),
+      evidence: buildRealEligibilityEvidence(oneStory),
+      asOf: AS_OF_DEC_2026,
+      maxEvidenceAgeDays: 90,
+    });
+    expect(compatibleReport.ok).toBe(true);
+    if (compatibleReport.ok) {
+      expect(compatibleReport.value.rules.find((r) => r.ruleId === 'rights-conflict')?.status).toBe(
+        'pass',
+      );
+    }
+
+    // Publishers with vague, incomplete, or unstated rights excerpts must emit no rights evidence and evaluate as unknown.
+    for (const id of [
+      'real-apex-magazine',
+      'real-khoreo-magazine',
+      'real-kenyon-review',
+      'real-poetry-magazine',
+      'real-ploughshares',
+      'real-flash-fiction-online',
+    ]) {
+      const opp = result.value.opportunities.find((o) => o.id === id);
+      expect(opp).toBeDefined();
+      if (opp === undefined) continue;
+      const ev = buildRealEligibilityEvidence(opp);
+      expect(ev.filter((e) => e.field === 'rights')).toHaveLength(0);
+      const rep = evaluateEligibility({
+        opportunity: opp,
+        author: makeAuthor({
+          genre: opp.genres[0] ?? 'fiction',
+          wordCount: 3000,
+          rightsConstraints: ['first-serial'],
+        }),
+        evidence: ev,
+        asOf: AS_OF_DEC_2026,
+        maxEvidenceAgeDays: 90,
+      });
+      expect(rep.ok).toBe(true);
+      if (rep.ok) {
+        expect(rep.value.rules.find((r) => r.ruleId === 'rights-conflict')?.status).toBe('unknown');
+      }
+    }
+  });
+
+  it('enforces structural integrity on every rights and language evidence item across all 25 records', () => {
+    const result = loadRealCatalog();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    const deadlands = result.value.opportunities.find((o) => o.id === 'real-the-deadlands');
+    expect(deadlands?.previouslyPublished).toEqual({ kind: 'unknown' });
+
+    for (const opp of result.value.opportunities) {
+      const ev = buildRealEligibilityEvidence(opp);
+      for (const item of ev) {
+        if (item.field === 'rights') {
+          expect(typeof item.value).toBe('object');
+          expect(item.value).not.toBeNull();
+          const val = item.value as { summary?: unknown; unavailableRights?: unknown };
+          expect(typeof val.summary).toBe('string');
+          expect(Array.isArray(val.unavailableRights)).toBe(true);
+          expect((val.unavailableRights as unknown[]).length).toBeGreaterThan(0);
+        }
+        if (item.field === 'languages') {
+          expect(item.excerpt.toLowerCase()).toContain('english');
+        }
+      }
+    }
   });
 });

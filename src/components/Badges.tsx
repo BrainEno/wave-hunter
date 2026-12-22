@@ -43,17 +43,29 @@ export function ProvenanceBadge({ kind }: { kind: CatalogProvenance['kind'] }): 
   );
 }
 
-/** Prominent notice for the curated real-publisher catalog. */
+export interface VerificationCounts {
+  readonly total: number;
+  readonly verified: number;
+  readonly needsReview: number;
+  readonly stale: number;
+  readonly disputed: number;
+}
+
+/** Prominent notice for the curated real-publisher catalog with explicit verification breakdown. */
 export function RealCatalogBanner({
-  count,
+  counts,
   note,
 }: {
-  count: number;
+  counts: VerificationCounts;
   note: string;
 }): React.ReactElement {
   return (
     <div className="demo-banner" role="status" data-testid="real-catalog-banner">
-      <strong>Real Publisher Catalog ({count} verified official sources)</strong>
+      <strong>{counts.total} Real Publisher Opportunities</strong>
+      <p data-testid="real-catalog-status-counts">
+        Verification status: {counts.verified} verified · {counts.needsReview} needs review ·{' '}
+        {counts.stale} stale · {counts.disputed} disputed
+      </p>
       <p>{note}</p>
     </div>
   );

@@ -39,10 +39,10 @@ const REAL_CATALOG_RAW: unknown = {
     {
       id: 'real-uncanny-magazine',
       publisher: 'Uncanny Magazine',
-      title: 'Uncanny Magazine — Fiction, Poetry & Nonfiction',
+      title: 'Uncanny Magazine — Speculative Fiction',
       opportunityType: 'magazine',
       status: 'closed',
-      genres: ['fiction', 'poetry', 'nonfiction', 'speculative'],
+      genres: ['fiction', 'speculative'],
       languages: ['en'],
       deadline: { kind: 'unknown' },
       wordCount: { kind: 'known', min: 750, max: 10000 },
@@ -61,7 +61,7 @@ const REAL_CATALOG_RAW: unknown = {
       lastVerifiedAt: VERIFIED_AT,
       verificationStatus: 'verified',
       submissionRequirementsSummary:
-        'Currently closed to all submissions. When open, accepts original unpublished speculative fiction (750–10,000 words), poetry, and nonfiction via Moksha in Modern Manuscript Format (.rtf, .doc, .docx). Fee and simultaneous submission policy not stated.',
+        'Currently closed to all submissions. When open, accepts original unpublished speculative fiction (750–10,000 words) via Moksha in Modern Manuscript Format (.rtf, .doc, .docx). Language, fee, rights schedule, and simultaneous submission policy are not explicitly quoted in the stored excerpt.',
       evidence: [
         {
           sourceId: 'ev-uncanny-status',
@@ -77,7 +77,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.uncannymagazine.com/submissions/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount', 'previouslyPublished'],
+          claimFields: ['genres', 'wordCount', 'previouslyPublished'],
           verificationMethod: METHOD,
           excerpt: 'original, unpublished speculative fiction stories between 750-10,000 words.',
         },
@@ -134,7 +134,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.apexbookcompany.com/pages/apex-magazine-submissions',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount', 'previouslyPublished'],
+          claimFields: ['wordCount', 'previouslyPublished'],
           verificationMethod: METHOD,
           excerpt: 'Original, unpublished stories up to 9,000 words.',
         },
@@ -143,7 +143,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.apexbookcompany.com/pages/apex-magazine-submissions',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['aiPolicy', 'rightsSummary'],
+          claimFields: ['aiPolicy'],
           verificationMethod: METHOD,
           excerpt: 'AI-generated or AI-assisted writing. Rights / First world English',
         },
@@ -182,7 +182,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
           publishedOrUpdatedAt: '2023-03-15T00:00:00Z',
-          claimFields: ['status', 'wordCount'],
+          claimFields: ['wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'These Guidelines last updated 03/15/23: giving our policy on stories crafted using generative AI. We strongly prefer under 15,000 words.',
@@ -193,12 +193,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
           publishedOrUpdatedAt: '2023-03-15T00:00:00Z',
-          claimFields: [
-            'simultaneousSubmissions',
-            'previouslyPublished',
-            'aiPolicy',
-            'rightsSummary',
-          ],
+          claimFields: ['simultaneousSubmissions', 'previouslyPublished', 'aiPolicy'],
           verificationMethod: METHOD,
           excerpt:
             'We DO accept these, but ONLY if you state in your cover letter that your submission is simultaneous. We publish only originals. We are not interested in any story where AI apps edited any portion.',
@@ -236,7 +231,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://asimovs.com/contact-us/writers-guidelines/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount'],
+          claimFields: ['wordCount'],
           verificationMethod: METHOD,
           excerpt:
             "We seldom buy stories shorter than 1,000 words or longer than 20,000 words, and we don't serialize novels.",
@@ -293,7 +288,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.analogsf.com/contact-us/writers-guidelines/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount'],
+          claimFields: ['wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'short fiction (up to approximately 20,000 words), 6 cents per word for serials (40,000-80,000 words), 9 cents per word for fact articles',
@@ -354,7 +349,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.khoreomag.com/submissions-fiction/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount', 'previouslyPublished', 'aiPolicy'],
+          claimFields: ['wordCount', 'previouslyPublished', 'aiPolicy'],
           verificationMethod: METHOD,
           excerpt:
             'stories <=1,500 words should go into our flash queue, while stories 1,501-5,000 words should go into the short story queue. We do not accept reprints, or AI-generated submissions.',
@@ -364,7 +359,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.khoreomag.com/submissions-fiction/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['simultaneousSubmissions', 'rightsSummary'],
+          claimFields: ['simultaneousSubmissions'],
           verificationMethod: METHOD,
           excerpt:
             'If the piece is a simultaneous submission, please let us know in your cover letter and withdraw the piece immediately if it is accepted elsewhere.',
@@ -398,7 +393,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.shorelineofinfinity.com/submissions/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount'],
+          claimFields: ['wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'Call for stories for Shoreline of Infinity 41, to be published in June 2027. Length / A maximum of 6,000 words.',
@@ -465,7 +460,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://reckoning.press/submit/fiction/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'wordCount', 'simultaneousSubmissions', 'aiPolicy'],
+          claimFields: ['wordCount', 'simultaneousSubmissions', 'aiPolicy'],
           verificationMethod: METHOD,
           excerpt:
             'Length: 0 - 15,000 words (query for longer). We do accept simultaneous submissions, but please let us know immediately if your work is accepted elsewhere. We do not accept work that was created or edited in any part by an LLM-based app.',
@@ -484,7 +479,7 @@ const REAL_CATALOG_RAW: unknown = {
       wordCount: { kind: 'known', min: 0, max: 5000 },
       fee: { kind: 'unknown' },
       simultaneousSubmissions: 'disallowed',
-      previouslyPublished: { kind: 'known', value: false },
+      previouslyPublished: { kind: 'unknown' },
       aiPolicy: {
         status: 'disallowed',
         summary: 'Does not accept any kind of AI-generated fiction.',
@@ -496,14 +491,14 @@ const REAL_CATALOG_RAW: unknown = {
       lastVerifiedAt: VERIFIED_AT,
       verificationStatus: 'verified',
       submissionRequirementsSummary:
-        'Currently closed for original fiction, nonfiction, and poetry (2027 schedule pending). Hard 5,000-word limit for fiction; no simultaneous or multiple submissions. Fee not stated.',
+        'Currently closed for original fiction, nonfiction, and poetry (2027 schedule pending). Hard 5,000-word limit for fiction; no simultaneous or multiple submissions. Fee and reprint policy not quoted in stored excerpt.',
       evidence: [
         {
           sourceId: 'ev-deadlands-status',
           sourceUrl: 'https://psychopomp.com/deadlands/guidelines/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount'],
+          claimFields: ['status', 'wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'Fiction / Closed. The Deadlands accepts stories up to 5000 words. This is a hard limit—do not query stories above this length. There is no minimum length.',
@@ -513,12 +508,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://psychopomp.com/deadlands/guidelines/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: [
-            'simultaneousSubmissions',
-            'previouslyPublished',
-            'aiPolicy',
-            'rightsSummary',
-          ],
+          claimFields: ['simultaneousSubmissions', 'aiPolicy', 'rightsSummary'],
           verificationMethod: METHOD,
           excerpt:
             'No multiple submissions or simultaneous submissions. We are absolutely not interested in any kind of AI-generated fiction. Six months of exclusivity / First English serial rights.',
@@ -534,13 +524,13 @@ const REAL_CATALOG_RAW: unknown = {
       title: 'One Story — Literary Short Fiction',
       opportunityType: 'magazine',
       status: 'open',
-      genres: ['fiction', 'literary', 'translation'],
+      genres: ['fiction'],
       languages: ['en'],
       deadline: { kind: 'unknown' },
       wordCount: { kind: 'known', min: 3000, max: 8000 },
       fee: { kind: 'known', amount: 0, currency: 'USD' },
       simultaneousSubmissions: 'allowed',
-      previouslyPublished: { kind: 'known', value: false },
+      previouslyPublished: { kind: 'unknown' },
       aiPolicy: {
         status: 'disallowed',
         summary:
@@ -560,7 +550,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://one-story.com/write/submit-a-story/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount'],
+          claimFields: ['status', 'genres', 'wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'Submissions Are Open. Our fall submission window is open and will close once we reach our submission cap. Because of our format, we can only accept stories between 3,000 and 8,000 words.',
@@ -579,12 +569,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://one-story.com/write/submit-a-story/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: [
-            'simultaneousSubmissions',
-            'previouslyPublished',
-            'aiPolicy',
-            'rightsSummary',
-          ],
+          claimFields: ['simultaneousSubmissions', 'aiPolicy', 'rightsSummary'],
           verificationMethod: METHOD,
           excerpt:
             'Yes, but please withdraw your submission immediately if your submission is accepted for publication elsewhere. One Story does not consider stories created with generative AI tools at any stage. One Story pays $500 for first North American serial rights.',
@@ -623,7 +608,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://pshares.org/submit/submit-writing/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount', 'fee'],
+          claimFields: ['status', 'wordCount', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'The Reading Period is open from June 1 to November 15 at 5:00pm ET. Please submit one prose piece up to 6,500 words or 3-5 pages of poetry. There is a $3.75 service fee for online submissions.',
@@ -675,7 +660,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://agnionline.bu.edu/submit/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'deadline', 'genres', 'languages', 'fee'],
+          claimFields: ['status', 'deadline', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'open for two reading periods a year—from September 1st through December 15th (11:59 p.m. Eastern Time), and again from January 15th through May 31st (11:59 p.m. Eastern). Each submission costs $3 when sent through our online portal.',
@@ -728,7 +713,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://kenyonreview.org/submit/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'deadline', 'genres', 'languages', 'wordCount', 'fee'],
+          claimFields: ['status', 'deadline', 'wordCount', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'Our Submissions portal will be open between September 1 and September 30, 2026. fiction and essays (up to 7,500 words). We do not charge a reading fee for general submissions.',
@@ -738,7 +723,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://kenyonreview.org/submit/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['simultaneousSubmissions', 'previouslyPublished', 'rightsSummary'],
+          claimFields: ['simultaneousSubmissions', 'previouslyPublished'],
           verificationMethod: METHOD,
           excerpt:
             'Simultaneous Submissions are permitted. We do not accept: previously published material. Authors retain copyright to their work published in The Kenyon Review.',
@@ -776,7 +761,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://americanshortfiction.org/submityourwork/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'fee'],
+          claimFields: ['status', 'languages', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'Unsolicited submissions will be accepted from September through December. All manuscripts must be written in English. Pay the $3 submission fee before submitting your work.',
@@ -829,7 +814,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://electricliterature.submittable.com/',
           sourceType: 'official_submission_page',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages'],
+          claimFields: ['status'],
           verificationMethod: METHOD,
           excerpt:
             'There are presently no open calls for submissions. Members of Electric Literature can submit year round.',
@@ -894,7 +879,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.thesunmagazine.org/submit/essays-fiction-poetry',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['genres', 'languages', 'fee'],
+          claimFields: ['languages', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'We consider English-language submissions from anywhere in the world. A $2.50 submission fee for online submissions helps defray our expenses. No fee is required for submissions sent by mail.',
@@ -943,7 +928,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://conjunctions.com/about/submit/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'fee', 'previouslyPublished'],
+          claimFields: ['status', 'languages', 'fee', 'previouslyPublished'],
           verificationMethod: METHOD,
           excerpt:
             'Submissions for our Spring 2027 print issue, Conjunctions:87, Walking will open on Monday, January 4, 2027 and close on Monday, February 1, 2027. All submissions must be in English and previously unpublished. waive our $4 fee',
@@ -966,7 +951,7 @@ const REAL_CATALOG_RAW: unknown = {
       title: 'Guernica Magazine — General Submissions: Fiction',
       opportunityType: 'magazine',
       status: 'open',
-      genres: ['fiction', 'nonfiction', 'poetry', 'translation', 'literary'],
+      genres: ['fiction'],
       languages: ['en'],
       deadline: { kind: 'unknown' },
       wordCount: { kind: 'known', min: 2000, max: 7000 },
@@ -987,7 +972,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://guernicamagazine.submittable.com/',
           sourceType: 'official_submission_page',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount'],
+          claimFields: ['status', 'genres', 'wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'Guernica is Open for Submissions! This form is for fiction submissions, which should be no fewer than 2,000 and no more than 7,000 words.',
@@ -1038,7 +1023,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://poetry.submittable.com/submit/8825/poetry',
           sourceType: 'official_submission_page',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages'],
+          claimFields: ['status', 'genres'],
           verificationMethod: METHOD,
           excerpt:
             'Ends on Tue, Jun 15, 2027 10:00 PM. We close for submissions annually from June 15 through September 15. Please follow the guidelines below to submit 2-6 poems (up to 10 pages total).',
@@ -1061,7 +1046,7 @@ const REAL_CATALOG_RAW: unknown = {
       title: 'Rattle — Regular Poetry Submissions',
       opportunityType: 'magazine',
       status: 'open',
-      genres: ['poetry', 'translation'],
+      genres: ['poetry'],
       languages: ['en'],
       deadline: { kind: 'unknown' },
       wordCount: { kind: 'unknown' },
@@ -1086,7 +1071,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://rattle.com/page/submissions/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'fee'],
+          claimFields: ['status', 'genres', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'Submissions are open year-round, always welcomed, and always free. Send up to four poems (or pages of short poems) at a time.',
@@ -1109,7 +1094,7 @@ const REAL_CATALOG_RAW: unknown = {
       title: 'SmokeLong Quarterly — Flash Narratives',
       opportunityType: 'magazine',
       status: 'open',
-      genres: ['flash', 'fiction', 'nonfiction', 'translation'],
+      genres: ['flash', 'fiction'],
       languages: ['en'],
       deadline: { kind: 'unknown' },
       wordCount: { kind: 'known', min: null, max: 1000 },
@@ -1135,7 +1120,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://www.smokelong.com/guidelines/',
           sourceType: 'official_guidelines',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount'],
+          claimFields: ['status', 'genres', 'wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'March Issue: November 16-February 15. SmokeLong publishes flash narratives up to 1000 words.',
@@ -1183,7 +1168,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://ffo.submittable.com/',
           sourceType: 'official_submission_page',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'previouslyPublished'],
+          claimFields: ['status', 'previouslyPublished'],
           verificationMethod: METHOD,
           excerpt:
             'Update 12/03/2026: We are CLOSED for general submissions. We plan to reopen for general submissions on January 1, 2027. Our 2026 rate is $100 for each original story. $36 for reprints.',
@@ -1205,7 +1190,7 @@ const REAL_CATALOG_RAW: unknown = {
       title: 'Brevity — Brief Nonfiction (750 Words or Less)',
       opportunityType: 'magazine',
       status: 'open',
-      genres: ['nonfiction', 'flash', 'literary'],
+      genres: ['nonfiction', 'flash'],
       languages: ['en'],
       deadline: { kind: 'unknown' },
       wordCount: { kind: 'known', min: null, max: 750 },
@@ -1231,7 +1216,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://brevity.submittable.com/',
           sourceType: 'official_submission_page',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount', 'fee'],
+          claimFields: ['status', 'genres', 'wordCount', 'fee'],
           verificationMethod: METHOD,
           excerpt:
             'Our "Brief Nonfiction" category is open to submissions from September - April. crisp, concise essays of 750 words or fewer. Brief Nonfiction (750 Words or Less) $3.00',
@@ -1329,7 +1314,7 @@ const REAL_CATALOG_RAW: unknown = {
           sourceUrl: 'https://waxwing.submittable.com/',
           sourceType: 'official_submission_page',
           retrievedAt: VERIFIED_AT,
-          claimFields: ['status', 'genres', 'languages', 'wordCount'],
+          claimFields: ['status', 'wordCount'],
           verificationMethod: METHOD,
           excerpt:
             'Waxwing is open for the month of December for work on the intersection of text and textile. Ends on Thu, Dec 31, 2026 9:00 PM. we typically publish work under 5,000 words.',
@@ -1373,6 +1358,118 @@ export function loadRealCatalog(): ValidationResult<OpportunityCatalog> {
  *   conflicting official word counts on Electric Literature) verbatim so the
  *   deterministic engine returns conservative `unknown` rather than false certainty.
  */
+export interface RealCatalogVerificationCounts {
+  readonly total: number;
+  readonly verified: number;
+  readonly needsReview: number;
+  readonly stale: number;
+  readonly disputed: number;
+}
+
+/**
+ * Count curated real publisher records by their explicit verification status.
+ */
+export function summarizeVerificationCounts(
+  opportunities: readonly Opportunity[],
+): RealCatalogVerificationCounts {
+  let verified = 0;
+  let needsReview = 0;
+  let stale = 0;
+  let disputed = 0;
+  for (const opp of opportunities) {
+    if (opp.verificationStatus === 'verified') verified += 1;
+    else if (opp.verificationStatus === 'needs_review') needsReview += 1;
+    else if (opp.verificationStatus === 'stale') stale += 1;
+    else if (opp.verificationStatus === 'disputed') disputed += 1;
+  }
+  return {
+    total: opportunities.length,
+    verified,
+    needsReview,
+    stale,
+    disputed,
+  };
+}
+
+export interface NormalizedRightsEvidenceValue {
+  readonly summary: string;
+  readonly unavailableRights: readonly string[];
+}
+
+/**
+ * Derive structured rights evidence strictly from an explicit verbatim rights
+ * grant in the official excerpt.
+ *
+ * Returns `undefined` when the excerpt does not explicitly state concrete
+ * unavailable rights (so the eligibility engine fails closed to `unknown`
+ * instead of fabricating `unavailableRights: []` or passing a raw string).
+ */
+export function normalizeRealRightsValue(
+  opportunity: Opportunity,
+  excerpt: string,
+): NormalizedRightsEvidenceValue | undefined {
+  const lower = excerpt.toLowerCase();
+  const rights = new Set<string>();
+
+  if (lower.includes('first north american serial rights')) {
+    rights.add('first-north-american-serial');
+    rights.add('first-serial');
+  }
+  if (lower.includes('first worldwide serial rights')) {
+    rights.add('first-worldwide-serial');
+    rights.add('first-serial');
+  }
+  if (
+    lower.includes('first english-language serial rights') ||
+    lower.includes('first english serial rights')
+  ) {
+    rights.add('first-english-serial');
+    rights.add('first-serial');
+    rights.add('exclusive-first-serial');
+  }
+  if (
+    rights.size === 0 &&
+    (lower.includes('first serial rights') || lower.includes('first rights'))
+  ) {
+    rights.add('first-serial');
+  }
+  if (lower.includes('first publication rights')) {
+    rights.add('first-publication');
+    rights.add('first-serial');
+  }
+  if (lower.includes('exclusive electronic rights')) {
+    rights.add('exclusive-electronic');
+  }
+  if (lower.includes('non-exclusive rights indefinitely')) {
+    rights.add('non-exclusive-archive');
+  }
+  if (lower.includes('one-time print and online publishing rights')) {
+    rights.add('one-time-print-and-online');
+  }
+
+  if (rights.size === 0) return undefined;
+  return {
+    summary: opportunity.rightsSummary,
+    unavailableRights: [...rights],
+  };
+}
+
+/**
+ * Build deterministic eligibility evidence for a real publisher opportunity
+ * strictly from its verified `opportunity.evidence` excerpts.
+ *
+ * Critical guarantees:
+ * - Never fabricates evidence for fields that have no supporting `claimFields`
+ *   entry or excerpt.
+ * - Fails closed on `needs_review` and `stale` records by propagating their
+ *   explicit verification status rather than silently promoting them to
+ *   `verified`.
+ * - Preserves `disputed` claims (e.g. conflicting official word counts on
+ *   Electric Literature) while keeping independently verified unrelated claims
+ *   usable.
+ * - Emits structured `{ summary, unavailableRights }` for `rights` only when
+ *   the verbatim excerpt explicitly states concrete unavailable rights.
+ */
 export function buildRealEligibilityEvidence(
   opportunity: Opportunity,
 ): readonly EligibilityEvidence[] {
@@ -1393,7 +1490,7 @@ export function buildRealEligibilityEvidence(
   for (const source of opportunity.evidence) {
     if (source.excerpt === undefined || source.excerpt.trim() === '') continue;
     const verifiedAt = source.publishedOrUpdatedAt ?? source.retrievedAt;
-    const isDisputedWordCount =
+    const isElectricLitWordCount =
       opportunity.id === 'real-electric-literature' && source.claimFields.includes('wordCount');
 
     for (const rawField of source.claimFields) {
@@ -1404,12 +1501,27 @@ export function buildRealEligibilityEvidence(
 
       if (opportunity.verificationStatus === 'stale') {
         verificationStatus = 'stale';
-      } else if (isDisputedWordCount && field === 'wordCount') {
+      } else if (opportunity.verificationStatus === 'needs_review') {
+        verificationStatus = 'needs_review';
+      } else if (isElectricLitWordCount && field === 'wordCount') {
         verificationStatus = 'disputed';
         value =
           source.sourceId === 'ev-el-wc-b'
             ? { kind: 'known', min: 2000, max: 8000 }
             : { kind: 'known', min: 2000, max: 10000 };
+      } else if (
+        opportunity.verificationStatus === 'disputed' &&
+        opportunity.id !== 'real-electric-literature'
+      ) {
+        verificationStatus = 'disputed';
+      }
+
+      if (field === 'rights') {
+        const normalizedRights = normalizeRealRightsValue(opportunity, source.excerpt);
+        if (normalizedRights === undefined || normalizedRights.unavailableRights.length === 0) {
+          continue;
+        }
+        value = normalizedRights;
       }
 
       out.push({

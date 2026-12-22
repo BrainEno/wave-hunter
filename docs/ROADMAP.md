@@ -20,7 +20,7 @@ Submission deadline: 2027-01-11 08:00 Pacific Time (2027-01-12 00:00 Taiwan Time
 - [x] Implement deterministic scheduling for simultaneous-submission rules, open windows, fees/budget, and evidenced response times (`src/scheduler/`).
 - [x] Missing, stale, or conflicting evidence yields `unknown` / `stale` / `disputed`.
 - [x] Connect `check_eligibility` and `plan_submission_schedule` to the official nsDeploy browser runtime and expose the speculative-fiction writer workflow in `AgentWorkbench`.
-- [x] Curate 25 manually verified real literary submission opportunities from official publisher pages (`src/data/realCatalog.ts`), kept strictly separate from synthetic demo fixtures (`src/data/demoCatalog.ts`).
+- [x] Curate 25 real literary submission opportunities from official publisher pages (`src/data/realCatalog.ts` — 20 `verified`, 3 `needs_review`, 1 `stale`, 1 `disputed`, failing closed on unverified/stale/disputed evidence and normalizing structured rights only from explicit verbatim grants), kept strictly separate from synthetic demo fixtures (`src/data/demoCatalog.ts`).
 
 **Exit gate:** complete eligibility check with official-source evidence for every material result.
 

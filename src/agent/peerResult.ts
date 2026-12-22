@@ -95,7 +95,12 @@ const VALID_SOURCE_TYPES: ReadonlySet<string> = new Set([
   'secondary_reference',
 ]);
 
-const VALID_VERIFICATION_STATUSES: ReadonlySet<string> = new Set(['verified', 'stale', 'disputed']);
+const VALID_VERIFICATION_STATUSES: ReadonlySet<string> = new Set([
+  'verified',
+  'needs_review',
+  'stale',
+  'disputed',
+]);
 
 function onlyKeys(record: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(record).every((key) => keys.includes(key));

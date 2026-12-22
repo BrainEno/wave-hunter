@@ -147,6 +147,12 @@ test.describe('workbench features under enforcing CSP', () => {
 
     // Default view is the real publisher catalog (25 opportunities), strictly separated from synthetic demos.
     await expect(page.getByTestId('real-catalog-banner')).toBeVisible();
+    await expect(page.getByTestId('real-catalog-banner')).toContainText(
+      '25 Real Publisher Opportunities',
+    );
+    await expect(page.getByTestId('real-catalog-status-counts')).toContainText(
+      '20 verified · 3 needs review · 1 stale · 1 disputed',
+    );
     await expect(page.getByTestId('synthetic-demo-banner')).toHaveCount(0);
     await expect(page.getByTestId('catalog-result-count')).toContainText('25 opportunities');
     await expect(page.getByTestId('opportunity-card-real-one-story')).toBeVisible();

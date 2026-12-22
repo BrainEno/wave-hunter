@@ -18,7 +18,11 @@ import type { CatalogQuery } from './domain/catalog';
 import { DEFAULT_QUERY, parseCatalogQuery, searchOpportunities } from './domain/catalog';
 import { loadDemoCatalog } from './data/demoCatalog';
 import { buildDemoCheckableEntries } from './data/demoEvidence';
-import { buildRealCheckableEntries, loadRealCatalog } from './data/realCatalog';
+import {
+  buildRealCheckableEntries,
+  loadRealCatalog,
+  summarizeVerificationCounts,
+} from './data/realCatalog';
 import { DemoBanner, RealCatalogBanner } from './components/Badges';
 import { FilterBar } from './components/FilterBar';
 import { OpportunityCard } from './components/OpportunityCard';
@@ -170,7 +174,7 @@ export function App(): React.ReactElement {
 
       {catalogState.kind === 'ready' && catalogSource === 'real' && (
         <RealCatalogBanner
-          count={catalogState.realCatalog.opportunities.length}
+          counts={summarizeVerificationCounts(catalogState.realCatalog.opportunities)}
           note={catalogState.realCatalog.provenance.note}
         />
       )}
