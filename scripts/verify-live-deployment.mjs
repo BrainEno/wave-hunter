@@ -47,7 +47,7 @@ async function fetchJson(url, { requireCors = false } = {}) {
   assert.equal(response.redirected, false, `${url} unexpectedly redirected`);
   assert.match(
     response.headers.get('content-type') ?? '',
-    /application\\/json/i,
+    /application\/json/i,
     `${url} did not return JSON content-type`,
   );
   if (requireCors) {
@@ -95,7 +95,7 @@ async function waitForExactCommit() {
 async function verifyApp() {
   const page = await get(appOrigin);
   assert.equal(page.status, 200, 'WaveHunter app did not return HTTP 200');
-  assert.match(page.headers.get('content-type') ?? '', /text\\/html/i);
+  assert.match(page.headers.get('content-type') ?? '', /text\/html/i);
   const html = await page.text();
   assert.match(html, /WaveHunter/i, 'The deployed HTML does not identify WaveHunter');
 
