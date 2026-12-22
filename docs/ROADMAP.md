@@ -1,5 +1,7 @@
 # Roadmap
 
+> **Language:** **English** | [简体中文](ROADMAP.zh-CN.md)
+
 Submission deadline: 2027-01-11 08:00 Pacific Time (2027-01-12 00:00 Taiwan Time). The public demo must remain free and accessible through judging, ending 2027-01-18 17:00 Pacific Time (2027-01-19 09:00 Taiwan Time).
 
 ## Dec 23, 2026 — Conforming browser skeleton (locally verified & Cloudflare Pages HTTPS staging live; default router pending)

@@ -1,8 +1,10 @@
 # WaveHunter
 
+> **Language:** **English** | [简体中文](README.zh-CN.md)
+
 **Check the rules. Keep the work yours.**
 
-WaveHunter helps independent writers verify whether literary submission opportunities' published rules fit their work. It reads official guidelines, checks concrete constraints, and helps plan a compliant submission sequence. It does not judge literary merit, analyze style, rewrite manuscripts, or generate creative work.
+WaveHunter helps independent writers — including non-English writers targeting English-language literary markets — verify whether literary submission opportunities' published rules fit their work. It reads official guidelines, checks concrete constraints, provides bilingual (`EN` / `简体中文`) rule views with an Agent-Powered Literary Translation Hub, and helps plan a compliant submission sequence. It does not judge literary merit, analyze style, rewrite manuscripts, or generate creative work.
 
 ## Challenge MVP
 
@@ -11,9 +13,10 @@ WaveHunter helps independent writers verify whether literary submission opportun
 - Deterministic eligibility and conflict checks: `pass`, `fail`, `unknown`.
 - Submission scheduling using simultaneous-submission rules, open windows, fees, and evidenced response times.
 - Static publisher nodes that publish machine-readable manifests, networks, and `guidelines.json`.
-- Manuscript text stays in the browser; word count is calculated locally.
+- Local Word Counter privacy: WaveHunter never automatically reads manuscript text from the local Word Counter; manuscript text entered there is processed strictly in the browser and never uploaded.
+- Optional **Agent-Powered Literary Translation Hub**: built-in curated Chinese glosses work offline; the optional External Submission Page Assistant lets you manually paste text and, only after you inspect the preview and explicitly confirm, sends it to your own configured BYOK Agent endpoint. WaveHunter cannot automatically detect whether arbitrary pasted text contains personal manuscript prose. API keys remain in component memory only, are sent via the `Authorization` header, and are never written to URLs, `localStorage`, or logs.
 
-No accounts, Career Memory, manuscript uploads, deep analysis, form filling, automatic submission, database, queue, Redis, Kafka, or microservices.
+No accounts, Career Memory, automatic manuscript uploads, deep analysis, form filling, automatic submission, database, queue, Redis, Kafka, or microservices.
 
 ## Current status
 

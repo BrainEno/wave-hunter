@@ -1,5 +1,7 @@
 # Eligibility and Submission Scheduling
 
+> **Language:** **English** | [简体中文](SUBMISSION_WORKFLOW.zh-CN.md)
+
 ## MVP workflow
 
 1. The writer supplies only necessary metadata: genre, language, word count, publication status, and optional budget/preferences.

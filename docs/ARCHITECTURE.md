@@ -1,5 +1,7 @@
 # Architecture
 
+> **Language:** **English** | [简体中文](ARCHITECTURE.zh-CN.md)
+
 ## Objective
 
 Prove Open Agentic Web conformance before building a full directory product. Start with one browser site, one published Neuro SAN network, one deterministic qualification core, one hosted MCP capability, and static JSON.
