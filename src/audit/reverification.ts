@@ -142,7 +142,10 @@ export interface TransitionValidationResult {
 
 /**
  * Declarative JSON Schema (Draft 2020-12) for WaveHunter Catalog Update
- * Proposals so external reviewers and tooling can inspect the contract.
+ * Proposals. Strictly enforces nested evidence snapshot structures, action
+ * consistency (`add` / `replace` / `revoke`), HTTPS URLs, ISO 8601 timestamps,
+ * immutability (`appliedToStaticCatalog: false`), and local-only manuscript
+ * privacy (`manuscriptTextIncluded: false`, `additionalProperties: false`).
  */
 export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -159,12 +162,92 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
     'manuscriptTextIncluded',
     'changes',
   ],
+  $defs: {
+    isoInstant: {
+      type: 'string',
+      pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,3})?(Z|[+-]\\d{2}:\\d{2})$',
+    },
+    httpsUrl: {
+      type: 'string',
+      pattern: '^https://[^\\s]+$',
+    },
+    missingEvidenceSnapshot: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'value',
+        'sourceUrl',
+        'excerpt',
+        'retrievedAt',
+        'verifiedAt',
+        'sourceType',
+        'verificationStatus',
+      ],
+      properties: {
+        value: {},
+        sourceUrl: { type: 'null' },
+        excerpt: { type: 'null' },
+        retrievedAt: { type: 'null' },
+        verifiedAt: { type: 'null' },
+        sourceType: { type: 'null' },
+        verificationStatus: { const: 'missing' },
+      },
+    },
+    presentEvidenceSnapshot: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'value',
+        'sourceUrl',
+        'excerpt',
+        'retrievedAt',
+        'verifiedAt',
+        'sourceType',
+        'verificationStatus',
+      ],
+      properties: {
+        value: {},
+        sourceUrl: { anyOf: [{ $ref: '#/$defs/httpsUrl' }, { type: 'null' }] },
+        excerpt: {
+          anyOf: [{ type: 'string', minLength: 1, maxLength: 500 }, { type: 'null' }],
+        },
+        retrievedAt: { anyOf: [{ $ref: '#/$defs/isoInstant' }, { type: 'null' }] },
+        verifiedAt: { anyOf: [{ $ref: '#/$defs/isoInstant' }, { type: 'null' }] },
+        sourceType: {
+          anyOf: [{ type: 'string', enum: [...SOURCE_TYPES] }, { type: 'null' }],
+        },
+        verificationStatus: { type: 'string', enum: [...VERIFICATION_STATUSES] },
+      },
+    },
+    proposedEvidenceSnapshot: {
+      type: 'object',
+      additionalProperties: false,
+      required: [
+        'value',
+        'sourceUrl',
+        'excerpt',
+        'retrievedAt',
+        'verifiedAt',
+        'sourceType',
+        'verificationStatus',
+      ],
+      properties: {
+        value: {},
+        sourceUrl: { $ref: '#/$defs/httpsUrl' },
+        excerpt: { type: 'string', minLength: 1, maxLength: 500 },
+        retrievedAt: { $ref: '#/$defs/isoInstant' },
+        verifiedAt: { $ref: '#/$defs/isoInstant' },
+        sourceType: { type: 'string', enum: [...SOURCE_TYPES] },
+        verificationStatus: { type: 'string', enum: [...VERIFICATION_STATUSES] },
+      },
+    },
+  },
   properties: {
     schema: { const: 'wavehunter-catalog-update-proposal/v1' },
     proposalId: { type: 'string', minLength: 1 },
-    catalogKind: { enum: ['verified_live', 'synthetic_demo'] },
-    createdAt: { type: 'string', format: 'date-time' },
-    asOf: { type: 'string', format: 'date-time' },
+    catalogKind: { type: 'string', enum: ['verified_live', 'synthetic_demo'] },
+    createdAt: { $ref: '#/$defs/isoInstant' },
+    asOf: { $ref: '#/$defs/isoInstant' },
     appliedToStaticCatalog: { const: false },
     manuscriptTextIncluded: { const: false },
     changes: {
@@ -187,15 +270,88 @@ export const CATALOG_UPDATE_PROPOSAL_JSON_SCHEMA = {
         ],
         properties: {
           opportunityId: { type: 'string', minLength: 1 },
-          claimField: { enum: [...REVERIFIABLE_CLAIM_FIELDS] },
-          action: { enum: [...PROPOSAL_ACTIONS] },
-          previousStatus: { enum: [...VERIFICATION_STATUSES, 'missing'] },
-          proposedStatus: { enum: [...VERIFICATION_STATUSES] },
-          verifiedAt: { type: 'string', format: 'date-time' },
+          claimField: { type: 'string', enum: [...REVERIFIABLE_CLAIM_FIELDS] },
+          action: { type: 'string', enum: [...PROPOSAL_ACTIONS] },
+          previousEvidence: {
+            oneOf: [
+              { $ref: '#/$defs/missingEvidenceSnapshot' },
+              { $ref: '#/$defs/presentEvidenceSnapshot' },
+            ],
+          },
+          proposedEvidence: {
+            oneOf: [{ $ref: '#/$defs/proposedEvidenceSnapshot' }, { type: 'null' }],
+          },
+          previousStatus: { type: 'string', enum: [...VERIFICATION_STATUSES, 'missing'] },
+          proposedStatus: { type: 'string', enum: [...VERIFICATION_STATUSES] },
+          verifiedAt: { $ref: '#/$defs/isoInstant' },
           reason: { type: 'string', minLength: 1 },
-          conflictResolutionNote: { type: 'string' },
+          conflictResolutionNote: { type: 'string', minLength: 1 },
           confirmedByUser: { const: true },
         },
+        allOf: [
+          {
+            if: { properties: { action: { const: 'add' } } },
+            then: {
+              properties: {
+                previousStatus: { const: 'missing' },
+                previousEvidence: { $ref: '#/$defs/missingEvidenceSnapshot' },
+                proposedEvidence: { $ref: '#/$defs/proposedEvidenceSnapshot' },
+              },
+            },
+          },
+          {
+            if: { properties: { action: { const: 'replace' } } },
+            then: {
+              properties: {
+                previousStatus: { enum: [...VERIFICATION_STATUSES] },
+                previousEvidence: { $ref: '#/$defs/presentEvidenceSnapshot' },
+                proposedEvidence: { $ref: '#/$defs/proposedEvidenceSnapshot' },
+              },
+            },
+          },
+          {
+            if: { properties: { action: { const: 'revoke' } } },
+            then: {
+              properties: {
+                proposedEvidence: { type: 'null' },
+                proposedStatus: { enum: ['needs_review', 'stale', 'disputed'] },
+              },
+            },
+          },
+          {
+            if: { properties: { proposedStatus: { const: 'verified' } } },
+            then: {
+              properties: {
+                action: { enum: ['add', 'replace'] },
+                proposedEvidence: {
+                  type: 'object',
+                  properties: {
+                    sourceUrl: { $ref: '#/$defs/httpsUrl' },
+                    excerpt: { type: 'string', minLength: 1, maxLength: 500 },
+                    sourceType: {
+                      enum: ['official_guidelines', 'official_faq', 'official_submission_page'],
+                    },
+                    verificationStatus: { const: 'verified' },
+                  },
+                },
+              },
+            },
+          },
+          {
+            if: {
+              properties: {
+                previousStatus: { const: 'disputed' },
+                proposedStatus: { const: 'verified' },
+              },
+            },
+            then: {
+              required: ['conflictResolutionNote'],
+              properties: {
+                conflictResolutionNote: { type: 'string', minLength: 10 },
+              },
+            },
+          },
+        ],
       },
     },
   },

@@ -22,7 +22,8 @@
     "test:browser": "playwright test",
     "test:browser:report": "playwright show-report",
     "nodes:generate": "node scripts/generate-publisher-nodes.mjs",
-    "nodes:check": "node scripts/generate-publisher-nodes.mjs --check"
+    "nodes:check": "node scripts/generate-publisher-nodes.mjs --check",
+    "catalog:proposal": "node scripts/apply-catalog-proposal.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
