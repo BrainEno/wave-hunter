@@ -1,9 +1,9 @@
 /**
- * Atelier Press — Magazine-Grade Top Masthead.
+ * WaveHunter — Swiss International Typographic Masthead.
  *
- * Presents the bespoke WaveHunter crest, folio edition subtitle, live quick-jump
- * trigger (⌘K), three-surface theme switcher (Paper / Ink / Sepia), reading
- * density toggle, Design System Inspector button, and bilingual EN / 中文 switcher.
+ * Clean, uncluttered studio header: bespoke Swiss WaveHunter emblem,
+ * Quick Jump trigger (⌘K), two-mode Swiss theme switcher (Light / Dark),
+ * and bilingual EN / 中文 toggle.
  */
 
 import { BrandMark } from '../../design-system/icons/BrandMark';
@@ -15,27 +15,22 @@ import { useI18n } from '../../i18n/I18nContext';
 
 export interface StudioMastheadProps {
   readonly onOpenCommandPalette: () => void;
-  readonly onOpenDesignSystem: () => void;
-  readonly onOpenShortcuts: () => void;
 }
 
-export function StudioMasthead({
-  onOpenCommandPalette,
-  onOpenDesignSystem,
-  onOpenShortcuts,
-}: StudioMastheadProps): React.ReactElement {
+export function StudioMasthead({ onOpenCommandPalette }: StudioMastheadProps): React.ReactElement {
   const { locale, setLocale, t } = useI18n();
-  const { preferences, setTheme, setDensity } = useTheme();
+  const { preferences, setTheme } = useTheme();
 
   const themeOptions: readonly {
     readonly id: ThemeId;
     readonly label: string;
-    readonly icon: 'sun' | 'moon' | 'book-open';
+    readonly icon: 'sun' | 'moon';
   }[] = [
     { id: 'paper', label: t('studio.themePaper'), icon: 'sun' },
     { id: 'ink', label: t('studio.themeInk'), icon: 'moon' },
-    { id: 'sepia', label: t('studio.themeSepia'), icon: 'book-open' },
   ];
+
+  const activeTheme: ThemeId = preferences.theme === 'ink' ? 'ink' : 'paper';
 
   return (
     <header className="studio-masthead" data-testid="studio-masthead">
@@ -49,7 +44,7 @@ export function StudioMasthead({
 
       <div className="studio-masthead__main">
         <div className="studio-masthead__brand">
-          <BrandMark size={44} />
+          <BrandMark size={42} />
           <div className="studio-masthead__titles">
             <h1>WaveHunter</h1>
             <p className="app__tagline">{t('app.tagline')}</p>
@@ -78,8 +73,8 @@ export function StudioMasthead({
               <button
                 key={opt.id}
                 type="button"
-                className={`studio-segmented__btn ${preferences.theme === opt.id ? 'studio-segmented__btn--active' : ''}`}
-                aria-pressed={preferences.theme === opt.id}
+                className={`studio-segmented__btn ${activeTheme === opt.id ? 'studio-segmented__btn--active' : ''}`}
+                aria-pressed={activeTheme === opt.id}
                 onClick={() => setTheme(opt.id)}
                 data-testid={`theme-toggle-${opt.id}`}
               >
@@ -88,45 +83,6 @@ export function StudioMasthead({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            className="studio-tool-btn"
-            onClick={() =>
-              setDensity(preferences.density === 'comfortable' ? 'compact' : 'comfortable')
-            }
-            aria-label={t('studio.densityLabel')}
-            title={t('studio.densityLabel')}
-            data-testid="density-toggle"
-          >
-            <Icon name="density" size={14} />
-            <span>
-              {preferences.density === 'comfortable'
-                ? t('studio.densityComfortable')
-                : t('studio.densityCompact')}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            className="studio-tool-btn"
-            onClick={onOpenDesignSystem}
-            data-testid="design-system-trigger"
-          >
-            <Icon name="palette" size={14} />
-            <span>{t('studio.designSystemBtn')}</span>
-          </button>
-
-          <button
-            type="button"
-            className="studio-tool-btn studio-tool-btn--icon-only"
-            onClick={onOpenShortcuts}
-            aria-label={t('studio.shortcutsBtn')}
-            title={t('studio.shortcutsBtn')}
-            data-testid="shortcuts-trigger"
-          >
-            <Icon name="keyboard" size={15} />
-          </button>
 
           <div
             className="lang-switcher"

@@ -6,7 +6,7 @@
  * DonutChart and HorizontalBarChart visualizations.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { DonutChart } from '../../design-system/charts/DonutChart';
 import { HorizontalBarChart } from '../../design-system/charts/HorizontalBarChart';
 import type { BarDatum, DonutSegment } from '../../design-system/charts/types';
@@ -16,7 +16,6 @@ import { useTheme } from '../../design-system/theme/ThemeContext';
 import type { Opportunity } from '../../domain/opportunity';
 import { useI18n } from '../../i18n/I18nContext';
 import type { TrackerState } from '../../tracker/types';
-import { EditorialVisualAtlasPanel } from './EditorialVisualAtlasPanel';
 
 export interface StudioOverviewStripProps {
   readonly opportunities: readonly Opportunity[];
@@ -29,7 +28,6 @@ export function StudioOverviewStrip({
 }: StudioOverviewStripProps): React.ReactElement {
   const { locale, t } = useI18n();
   const { preferences, setShowOverviewStrip } = useTheme();
-  const [showAtlas, setShowAtlas] = useState(false);
   const isZh = locale === 'zh-CN';
 
   const metrics = useMemo(() => {
@@ -92,23 +90,6 @@ export function StudioOverviewStrip({
           <span>{t('studio.overviewHeading')}</span>
         </span>
         <div className="studio-overview__actions">
-          {preferences.showOverviewStrip && (
-            <button
-              type="button"
-              className="studio-overview__toggle"
-              onClick={() => setShowAtlas((prev) => !prev)}
-              aria-expanded={showAtlas}
-              data-testid="overview-atlas-toggle"
-            >
-              {showAtlas
-                ? isZh
-                  ? '收起截稿热力图'
-                  : 'Hide Cadence Atlas'
-                : isZh
-                  ? '展开截稿热力图'
-                  : 'Show Cadence Atlas'}
-            </button>
-          )}
           <button
             type="button"
             className="studio-overview__toggle"
@@ -177,10 +158,6 @@ export function StudioOverviewStrip({
             />
           </div>
         </div>
-      )}
-
-      {preferences.showOverviewStrip && showAtlas && (
-        <EditorialVisualAtlasPanel opportunities={opportunities} />
       )}
     </section>
   );

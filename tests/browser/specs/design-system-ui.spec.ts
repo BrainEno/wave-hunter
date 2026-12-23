@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-test.describe('Atelier Press Design System & Editorial Studio UI', () => {
-  test('switches themes (paper -> ink -> sepia), persists across reload, and produces zero CSP violations', async ({
+test.describe('WaveHunter Swiss Studio Shell & Embedded Runtime Localization', () => {
+  test('switches Swiss Light and Dark themes, persists across reload, and removes legacy clutter', async ({
     page,
   }) => {
     const cspViolations: string[] = [];
@@ -19,60 +19,69 @@ test.describe('Atelier Press Design System & Editorial Studio UI', () => {
     await expect(page.getByTestId('studio-masthead')).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 
-    // Switch to Nocturne Ink
+    // Legacy cluttered controls should be absent from the streamlined Swiss masthead
+    await expect(page.getByTestId('design-system-trigger')).toHaveCount(0);
+    await expect(page.getByTestId('density-toggle')).toHaveCount(0);
+    await expect(page.getByTestId('shortcuts-trigger')).toHaveCount(0);
+    await expect(page.getByTestId('theme-toggle-sepia')).toHaveCount(0);
+
+    // Switch to Swiss Dark
     await page.getByTestId('theme-toggle-ink').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
 
-    // Switch to Archival Sepia
-    await page.getByTestId('theme-toggle-sepia').click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
-
     // Reload and verify localStorage persistence
     await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'sepia');
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'ink');
 
     const storedPrefs = await page.evaluate(() =>
       window.localStorage.getItem('wavehunter.designPrefs.v1'),
     );
     expect(storedPrefs).not.toBeNull();
-    expect(storedPrefs).toContain('"theme":"sepia"');
+    expect(storedPrefs).toContain('"theme":"ink"');
+
+    // Switch back to Swiss Light
+    await page.getByTestId('theme-toggle-paper').click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'paper');
 
     expect(cspViolations).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
 
-  test('toggles density, expands Editorial Cadence Heatmap, and verifies Design System Showcase WCAG & Token Export', async ({
+  test('localizes the embedded nsDeploy runtime widget in Simplified Chinese and restores English cleanly', async ({
     page,
   }) => {
+    const cspViolations: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.text().includes('Content Security Policy')) {
+        cspViolations.push(msg.text());
+      }
+    });
+
     await page.goto('/');
-    await expect(page.locator('html')).toHaveAttribute('data-density', 'comfortable');
+    await page.getByTestId('lang-toggle-zh').click();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
+    await expect(page.getByTestId('theme-toggle-paper')).toContainText('浅色');
+    await expect(page.getByTestId('theme-toggle-ink')).toContainText('深色');
 
-    // Toggle compact density
-    await page.getByTestId('density-toggle').click();
-    await expect(page.locator('html')).toHaveAttribute('data-density', 'compact');
+    // Expand the embedded official nsDeploy runtime workbench
+    await page.locator('.agent-workbench__toggle').click();
+    const runtimeHost = page.locator('.agent-workbench__runtime');
+    await expect(runtimeHost).toBeVisible();
+    await expect(runtimeHost.locator('.ns-app')).toBeVisible({ timeout: 15000 });
 
-    // Expand Editorial Visual Atlas & Cadence Heatmap inside Overview Strip
-    await expect(page.getByTestId('studio-overview-strip')).toBeVisible();
-    await page.getByTestId('overview-atlas-toggle').click();
-    await expect(page.getByTestId('editorial-visual-atlas')).toBeVisible();
-    await expect(page.getByTestId('atlas-deadline-heatmap')).toBeVisible();
-    await expect(page.getByTestId('atlas-design-audit-summary')).toContainText('PASS');
+    // Verify embedded nsDeploy chrome is localized to Simplified Chinese
+    await expect(runtimeHost).toContainText('正在为你工作的智能体');
+    await expect(runtimeHost).toContainText('AI 模型设置');
+    await expect(runtimeHost).toContainText('保存并启动');
+    await expect(runtimeHost).toContainText('开发者追踪');
 
-    // Open Design System Showcase Drawer
-    await page.getByTestId('design-system-trigger').click();
-    await expect(page.getByTestId('design-system-drawer')).toBeVisible();
-    await expect(page.getByTestId('ds-contrast-status')).toBeVisible();
-    await expect(page.getByTestId('ds-contrast-table')).toContainText(':1');
+    // Switch back to English and verify lossless restoration
+    await page.getByTestId('lang-toggle-en').click();
+    await expect(runtimeHost).toContainText('Agents working for you');
+    await expect(runtimeHost).toContainText('AI model settings');
+    await expect(runtimeHost).toContainText('Save and start');
 
-    // Export W3C DTCG JSON and CSS variables previews
-    await page.getByTestId('ds-export-json-btn').click();
-    await expect(page.getByTestId('ds-export-preview')).toContainText(
-      'wavehunter-atelier-tokens/v1',
-    );
-    await page.getByTestId('ds-export-css-btn').click();
-    await expect(page.getByTestId('ds-export-preview')).toContainText(':root[data-theme=');
-    await page.getByTestId('ds-export-wcag-btn').click();
-    await expect(page.getByTestId('ds-export-preview')).toContainText('WCAG');
+    expect(cspViolations).toEqual([]);
   });
 
   test('opens Command Palette, searches for a workspace tab, and jumps cleanly', async ({
@@ -115,32 +124,6 @@ test.describe('Atelier Press Design System & Editorial Studio UI', () => {
     // Return to Split View
     await page.getByTestId('view-mode-split').click();
     await expect(page.getByTestId('discovery-view-toolbar')).toBeVisible();
-  });
-
-  test('renders bilingual ZH-CN Atelier Press shell, editorial glossary, and keyboard shortcuts modal', async ({
-    page,
-  }) => {
-    await page.goto('/');
-
-    // Switch locale to Simplified Chinese
-    await page.getByTestId('lang-toggle-zh').click();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
-
-    // Open Design System Showcase Drawer and verify Chinese glossary & WCAG section
-    await page.getByTestId('design-system-trigger').click();
-    await expect(page.getByTestId('design-system-drawer')).toBeVisible();
-    await expect(page.getByTestId('ds-glossary-section')).toContainText('双语文学出版术语表');
-    await expect(page.getByTestId('glossary-item-fnasr')).toContainText('北美首次连载/发表权');
-
-    // Close drawer via Escape
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('design-system-drawer')).toHaveCount(0);
-
-    // Open Keyboard Shortcuts modal and close cleanly
-    await page.getByTestId('shortcuts-trigger').click();
-    await expect(page.getByTestId('shortcuts-modal')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('shortcuts-modal')).toHaveCount(0);
   });
 
   test('navigates from Magazine Grid View card directly into Split View detail inspection', async ({

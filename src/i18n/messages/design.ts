@@ -4,7 +4,7 @@
  */
 
 export const DESIGN_EN = {
-  'studio.folioEdition': 'ATELIER PRESS · LITERARY SUBMISSION DESK',
+  'studio.folioEdition': 'WAVEHUNTER · LITERARY SUBMISSION STUDIO',
   'studio.commandTrigger': 'Quick Jump',
   'studio.commandPlaceholder': 'Jump to a workspace, publisher, theme, or language…',
   'studio.commandNoResults': 'No matching commands or publishers found.',
@@ -12,9 +12,9 @@ export const DESIGN_EN = {
   'studio.commandGroupPublishers': 'Publishers',
   'studio.commandGroupAppearance': 'Appearance & Preferences',
   'studio.themeLabel': 'Theme',
-  'studio.themePaper': 'Paper',
-  'studio.themeInk': 'Ink',
-  'studio.themeSepia': 'Sepia',
+  'studio.themePaper': 'Light',
+  'studio.themeInk': 'Dark',
+  'studio.themeSepia': 'Warm',
   'studio.densityLabel': 'Reading density',
   'studio.densityComfortable': 'Editorial',
   'studio.densityCompact': 'Compact',
@@ -52,12 +52,12 @@ export const DESIGN_EN = {
   'shortcuts.eyebrow': 'STUDIO NAVIGATION',
   'shortcuts.openCommand': 'Open Quick Jump command palette',
   'shortcuts.closeOverlay': 'Close active drawer or palette',
-  'shortcuts.cycleTheme': 'Cycle Paper / Ink / Sepia theme',
+  'shortcuts.cycleTheme': 'Toggle Light / Dark theme',
   'shortcuts.openShortcuts': 'Show keyboard shortcuts',
 } as const;
 
 export const DESIGN_ZH: Readonly<Record<keyof typeof DESIGN_EN, string>> = {
-  'studio.folioEdition': '印社手稿 · 英文文学投稿工作台',
+  'studio.folioEdition': 'WAVEHUNTER · 文学投稿工作台',
   'studio.commandTrigger': '快速跳转',
   'studio.commandPlaceholder': '搜索工作区、英文期刊、主题外观或语言…',
   'studio.commandNoResults': '未找到匹配的指令或刊物。',
@@ -65,9 +65,9 @@ export const DESIGN_ZH: Readonly<Record<keyof typeof DESIGN_EN, string>> = {
   'studio.commandGroupPublishers': '英文文学刊物',
   'studio.commandGroupAppearance': '外观与阅读偏好',
   'studio.themeLabel': '视觉主题',
-  'studio.themePaper': '棉纸',
-  'studio.themeInk': '松烟',
-  'studio.themeSepia': '清样',
+  'studio.themePaper': '浅色',
+  'studio.themeInk': '深色',
+  'studio.themeSepia': '暖纸',
   'studio.densityLabel': '阅读密度',
   'studio.densityComfortable': '舒朗',
   'studio.densityCompact': '紧凑',
@@ -105,6 +105,6 @@ export const DESIGN_ZH: Readonly<Record<keyof typeof DESIGN_EN, string>> = {
   'shortcuts.eyebrow': '高效案头导航',
   'shortcuts.openCommand': '打开快速跳转指令面板',
   'shortcuts.closeOverlay': '关闭当前抽屉或弹窗',
-  'shortcuts.cycleTheme': '切换 棉纸 / 松烟 / 清样 主题',
+  'shortcuts.cycleTheme': '切换浅色 / 深色主题',
   'shortcuts.openShortcuts': '打开快捷键指南',
 };

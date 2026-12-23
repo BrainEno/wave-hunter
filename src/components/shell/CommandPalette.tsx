@@ -50,7 +50,7 @@ export function CommandPalette({
   opportunities,
 }: CommandPaletteProps): React.ReactElement | null {
   const { locale, setLocale, t } = useI18n();
-  const { setTheme, setDensity } = useTheme();
+  const { setTheme } = useTheme();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -106,43 +106,6 @@ export function CommandPalette({
         },
       },
       {
-        id: 'theme-sepia',
-        group: 'appearance',
-        title: locale === 'zh-CN' ? '切换主题：古籍清样 (Sepia)' : 'Theme: Archival Sepia',
-        subtitle:
-          locale === 'zh-CN' ? '温和护眼校样暖黄纸面' : 'Warm vintage galley proof parchment',
-        icon: 'book-open',
-        searchText: 'theme sepia parchment warm 主题 清样 护眼 暖黄',
-        run: () => {
-          setTheme('sepia');
-          onClose();
-        },
-      },
-      {
-        id: 'density-compact',
-        group: 'appearance',
-        title: locale === 'zh-CN' ? '切换紧凑排布密度' : 'Switch to Compact Density',
-        subtitle: locale === 'zh-CN' ? '适合多刊物高密度筛选' : 'High-density screening view',
-        icon: 'density',
-        searchText: 'density compact dense 紧凑 密度',
-        run: () => {
-          setDensity('compact');
-          onClose();
-        },
-      },
-      {
-        id: 'density-comfortable',
-        group: 'appearance',
-        title: locale === 'zh-CN' ? '切换舒朗文学排布密度' : 'Switch to Editorial Density',
-        subtitle: locale === 'zh-CN' ? '宽松留白的杂志阅读节奏' : 'Airy magazine reading rhythm',
-        icon: 'density',
-        searchText: 'density comfortable editorial airy 舒朗 宽松 密度',
-        run: () => {
-          setDensity('comfortable');
-          onClose();
-        },
-      },
-      {
         id: 'lang-switch',
         group: 'appearance',
         title: locale === 'zh-CN' ? 'Switch interface to English' : '切换界面语言为简体中文',
@@ -171,17 +134,7 @@ export function CommandPalette({
     }));
 
     return [...navEntries, ...appearanceEntries, ...publisherEntries];
-  }, [
-    locale,
-    onClose,
-    onSelectPublisher,
-    onSelectTab,
-    opportunities,
-    setDensity,
-    setLocale,
-    setTheme,
-    t,
-  ]);
+  }, [locale, onClose, onSelectPublisher, onSelectTab, opportunities, setLocale, setTheme, t]);
 
   const filtered = useMemo(() => filterCommandEntries(allEntries, query), [allEntries, query]);
 
