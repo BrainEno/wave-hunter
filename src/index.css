@@ -1,44 +1,4 @@
-:root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --border: #d8dce3;
-  --text: #1c2430;
-  --muted: #5b6573;
-  --accent: #2f5d8a;
-  --accent-soft: #e7eefb;
-  --danger: #8a2f2f;
-  --danger-soft: #f7e7e7;
-  --warn: #8a6a1f;
-  --warn-soft: #f6eed8;
-  --ok: #2f7d4f;
-  --ok-soft: #e4f1e8;
-  --shadow: 0 1px 2px rgba(28, 36, 48, 0.06), 0 2px 8px rgba(28, 36, 48, 0.05);
-  --radius: 10px;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    Helvetica,
-    Arial,
-    sans-serif;
-  color: var(--text);
-  background: var(--bg);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-}
-
-.app {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 24px 20px 64px;
-}
+/* Legacy component layout rules — design tokens live in src/styles/tokens.css */
 
 .app__header h1 {
   margin: 0 0 4px;

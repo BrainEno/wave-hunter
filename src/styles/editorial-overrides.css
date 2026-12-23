@@ -1,0 +1,296 @@
+/**
+ * Atelier Press Design System — Layer 6: Editorial Refinements Across All Workspace Panels.
+ *
+ * Harmonizes every existing WaveHunter panel (Discovery, FilterBar, OpportunityCard,
+ * OpportunityDetail, Batch Screener, Comparator, Eligibility, Scheduler, Tracker,
+ * Rights Analyzer, Pre-Flight, Audit, Publisher Nodes, Translator, Conformance,
+ * and Agent Workbench) with the Atelier Press visual language across Paper, Ink,
+ * and Sepia themes and Comfortable/Compact density modes.
+ */
+
+/* --- Elevated Editorial Panels & Subpanels --- */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-panel-pad);
+  box-shadow: var(--shadow);
+  transition:
+    background-color var(--dur-normal) var(--ease-editorial),
+    border-color var(--dur-normal) var(--ease-editorial);
+}
+
+.panel__head {
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.panel__head h2 {
+  font-family: var(--font-serif);
+  font-size: 1.42rem;
+  letter-spacing: -0.018em;
+}
+
+.subpanel {
+  background: var(--surface-sunken);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  padding: var(--space-subpanel-pad);
+}
+
+.subpanel h3 {
+  font-family: var(--font-serif);
+  font-size: 1.08rem;
+}
+
+/* --- Banners (Real Catalog & Synthetic Demo) --- */
+.real-catalog-banner,
+.demo-banner {
+  border-radius: var(--radius);
+  border-width: 1px;
+  border-left-width: 4px;
+  box-shadow: var(--shadow);
+}
+
+/* --- Editorial Filter Bar & Catalog Source Toggle --- */
+.filter-bar {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  margin-bottom: 16px;
+}
+
+.filter-bar input,
+.filter-bar select,
+.field input,
+.field select,
+.field textarea,
+textarea,
+select,
+input[type='text'],
+input[type='number'],
+input[type='url'],
+input[type='email'],
+input[type='date'] {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  transition:
+    border-color var(--dur-fast) var(--ease-editorial),
+    box-shadow var(--dur-fast) var(--ease-editorial);
+}
+
+.filter-bar input:focus,
+.filter-bar select:focus,
+.field input:focus,
+.field select:focus,
+.field textarea:focus,
+textarea:focus,
+select:focus,
+input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+  outline: none;
+}
+
+/* --- Literary Opportunity Cards & Detail Folio --- */
+.opp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius);
+  padding: var(--space-card-pad);
+  box-shadow: var(--shadow);
+  transition:
+    transform var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    box-shadow var(--dur-fast) var(--ease-editorial),
+    background-color var(--dur-fast) var(--ease-editorial);
+}
+
+.opp-card:hover {
+  border-color: var(--border-strong);
+  border-left-color: var(--brass);
+  background: var(--surface-hover);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
+.opp-card--selected {
+  border-color: var(--accent-border);
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: var(--shadow-md);
+}
+
+.opp-card__title {
+  font-family: var(--font-serif);
+  font-size: 1.06rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.opp-detail {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--brass);
+  border-radius: var(--radius-lg);
+  padding: var(--space-panel-pad);
+  box-shadow: var(--shadow-md);
+}
+
+.opp-detail h2 {
+  font-family: var(--font-serif);
+  font-size: 1.45rem;
+}
+
+/* --- Unified Editorial Buttons --- */
+.btn,
+.filter-bar__reset {
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  transition:
+    background-color var(--dur-fast) var(--ease-editorial),
+    border-color var(--dur-fast) var(--ease-editorial),
+    color var(--dur-fast) var(--ease-editorial);
+}
+
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-inverse);
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn--ghost {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* --- Language Switcher Harmonization --- */
+.lang-switcher {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 2px;
+}
+
+.lang-switcher__btn {
+  border-radius: 5px;
+  color: var(--muted);
+  font-size: 0.77rem;
+  font-weight: 600;
+  padding: 5px 9px;
+}
+
+.lang-switcher__btn--active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: var(--shadow);
+}
+
+/* --- Editorial Data Tables --- */
+.data-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.data-table thead th {
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: 0.73rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: var(--space-row-pad-y) var(--space-row-pad-x);
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table tbody td {
+  padding: var(--space-row-pad-y) var(--space-row-pad-x);
+  border-bottom: 1px solid var(--hairline);
+  color: var(--text);
+  vertical-align: top;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.data-table tbody tr:hover td {
+  background: var(--surface-hover);
+}
+
+/* --- Agent Workbench Refinement --- */
+.workbench {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--brass);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  margin-bottom: 18px;
+}
+
+/* --- Catalog Source Segmented Toggle (inside Discovery) --- */
+[data-testid='catalog-source-toggle'] {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  margin-bottom: 14px;
+}
+
+[data-testid='catalog-source-toggle'] .tab-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 12px;
+  border-radius: 5px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+[data-testid='catalog-source-toggle'] .tab-btn--active {
+  background: var(--surface);
+  color: var(--accent);
+  border-color: var(--accent-border);
+  box-shadow: var(--shadow);
+}
+
+/* --- Metric Cards across Tracker / Conformance --- */
+.metric-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-top: 2px solid var(--brass);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.metric-card__value {
+  font-family: var(--font-serif);
+  font-variant-numeric: tabular-nums;
+}

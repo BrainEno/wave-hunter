@@ -3,6 +3,9 @@
  */
 
 import { useMemo, useState } from 'react';
+import { RadarScoreCard } from '../../design-system/charts/RadarScoreCard';
+import { ProgressRing } from '../../design-system/primitives/ProgressRing';
+import { scoreOpportunityFit } from '../../discovery/marketScore';
 import { GENRES, type Genre, type Opportunity } from '../../domain/opportunity';
 import { useI18n } from '../../i18n/I18nContext';
 import { buildSubmissionPreflight } from '../../templates/preflight';
@@ -67,6 +70,11 @@ export function SubmissionPreflightPanel({
         ? buildSubmissionPreflight(activeWork, effectiveOpp, trackerState, oppMap, asOfIso)
         : null,
     [activeWork, effectiveOpp, trackerState, oppMap, asOfIso],
+  );
+
+  const fitScore = useMemo(
+    () => (effectiveOpp ? scoreOpportunityFit(activeWork, effectiveOpp) : null),
+    [activeWork, effectiveOpp],
   );
 
   return (
@@ -176,6 +184,44 @@ export function SubmissionPreflightPanel({
                 {t('preflight.passing')}
               </span>
             </div>
+
+            {fitScore && (
+              <div className="preflight-fit-visual" data-testid="preflight-fit-radar">
+                <div className="preflight-fit-visual__summary">
+                  <ProgressRing
+                    value={fitScore.totalScore}
+                    max={100}
+                    size={64}
+                    tone={
+                      fitScore.tier === 'strong_fit'
+                        ? 'ok'
+                        : fitScore.tier === 'viable_verify'
+                          ? 'brass'
+                          : 'danger'
+                    }
+                    label={isZh ? '7 因子适配度' : '7-factor market fit'}
+                  />
+                  <div>
+                    <span className="ds-eyebrow">
+                      {isZh ? '7 因子刊物适配画像' : '7-FACTOR MARKET FIT PROFILE'}
+                    </span>
+                    <p className="muted">
+                      {fitScore.publisher} · {fitScore.totalScore}/100 ({fitScore.tier})
+                    </p>
+                  </div>
+                </div>
+                <RadarScoreCard
+                  size={216}
+                  ariaLabel={isZh ? '刊物 7 因子适配雷达图' : '7-factor market fit radar chart'}
+                  axes={fitScore.factors.map((f) => ({
+                    id: f.factorId,
+                    label: isZh ? f.labelZh.slice(0, 4) : (f.labelEn.split(' ')[0] ?? f.factorId),
+                    value: f.points,
+                    max: f.maxPoints,
+                  }))}
+                />
+              </div>
+            )}
 
             <ul className="preflight-list">
               {report.items.map((item) => {
