@@ -21,7 +21,8 @@
 import type { Opportunity } from '../domain/opportunity';
 import type { FederatedOpportunityRecord } from '../federation/types';
 
-export type CampaignCandidateSource = 'built_in_real' | 'custom_real' | 'live_oaw_peer_attested';
+export type CampaignCandidateSource =
+  'built_in_real' | 'custom_real' | 'live_oaw_peer_attested' | 'synthetic_demo';
 
 export interface CrossCatalogMergeInput {
   readonly builtInReal: readonly Opportunity[];

@@ -16,6 +16,11 @@ import {
 import { auditAllTrackerConflicts } from '../../tracker/conflictEngine';
 import { exportTrackerToIcs } from '../../tracker/exportIcs';
 import {
+  exportDemoTrackerToCsv,
+  exportDemoTrackerToJson,
+  exportDemoTrackerToMarkdown,
+} from '../../sandbox/demoSandbox';
+import {
   exportTrackerToCsv,
   exportTrackerToJson,
   exportTrackerToMarkdown,
@@ -39,6 +44,8 @@ interface SubmissionTrackerPanelProps {
   readonly onTrackerStateChange: (next: TrackerState) => void;
   readonly defaultWordCount: number | null;
   readonly asOfIso: string;
+  readonly isDemoSandbox?: boolean;
+  readonly onResetDemoSandbox?: () => void;
 }
 
 function triggerDownload(filename: string, content: string, mimeType: string): void {
@@ -57,6 +64,8 @@ export function SubmissionTrackerPanel({
   onTrackerStateChange,
   defaultWordCount,
   asOfIso,
+  isDemoSandbox = false,
+  onResetDemoSandbox,
 }: SubmissionTrackerPanelProps): React.ReactElement {
   const { locale, t } = useI18n();
   const [importDraft, setImportDraft] = useState('');
@@ -150,6 +159,24 @@ export function SubmissionTrackerPanel({
       aria-labelledby="tracker-heading"
       data-testid="submission-tracker-panel"
     >
+      {isDemoSandbox && (
+        <div className="demo-tracker-banner" role="status" data-testid="demo-tracker-banner">
+          <div>
+            <strong>{t('sandbox.demoTrackerBannerTitle')}</strong>
+            <p className="panel__muted">{t('sandbox.demoTrackerBannerDesc')}</p>
+          </div>
+          {onResetDemoSandbox !== undefined && (
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={onResetDemoSandbox}
+              data-testid="demo-tracker-reset"
+            >
+              {t('sandbox.demoTrackerResetBtn')}
+            </button>
+          )}
+        </div>
+      )}
       <header className="panel__head">
         <div>
           <h2 id="tracker-heading">{t('tracker.title')}</h2>
@@ -195,8 +222,12 @@ export function SubmissionTrackerPanel({
             className="btn btn--secondary"
             onClick={() =>
               triggerDownload(
-                'wavehunter-tracker-backup.json',
-                exportTrackerToJson(trackerState, asOfIso),
+                isDemoSandbox
+                  ? 'SYNTHETIC-DEMO-tracker-backup.json'
+                  : 'wavehunter-tracker-backup.json',
+                isDemoSandbox
+                  ? exportDemoTrackerToJson(trackerState, asOfIso)
+                  : exportTrackerToJson(trackerState, asOfIso),
                 'application/json;charset=utf-8',
               )
             }
@@ -209,8 +240,10 @@ export function SubmissionTrackerPanel({
             className="btn btn--secondary"
             onClick={() =>
               triggerDownload(
-                'wavehunter-tracker.csv',
-                exportTrackerToCsv(trackerState),
+                isDemoSandbox ? 'SYNTHETIC-DEMO-tracker.csv' : 'wavehunter-tracker.csv',
+                isDemoSandbox
+                  ? exportDemoTrackerToCsv(trackerState)
+                  : exportTrackerToCsv(trackerState),
                 'text/csv;charset=utf-8',
               )
             }
@@ -223,8 +256,10 @@ export function SubmissionTrackerPanel({
             className="btn btn--secondary"
             onClick={() =>
               triggerDownload(
-                'wavehunter-tracker.md',
-                exportTrackerToMarkdown(trackerState, asOfIso),
+                isDemoSandbox ? 'SYNTHETIC-DEMO-tracker.md' : 'wavehunter-tracker.md',
+                isDemoSandbox
+                  ? exportDemoTrackerToMarkdown(trackerState, asOfIso)
+                  : exportTrackerToMarkdown(trackerState, asOfIso),
                 'text/markdown;charset=utf-8',
               )
             }

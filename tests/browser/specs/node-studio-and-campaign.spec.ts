@@ -56,12 +56,18 @@ test.describe('OAW Synthetic Node Preview Studio & Multi-Wave Campaign Studio', 
 
     await page.goto('/');
 
-    // Switch Discovery source tab to Synthetic Demo and verify Campaign Planner still merges real catalog
+    // Verify Synthetic Demo isolates Campaign Planner to fictional fixtures (0 real publishers)
     await page.getByTestId('catalog-source-synthetic').click();
     await page.getByTestId('tab-scheduler').click();
 
     const planner = page.getByTestId('campaign-planner-panel');
     await expect(planner).toBeVisible();
+    await expect(page.getByTestId('campaign-demo-sandbox-notice')).toBeVisible();
+    await expect(page.getByTestId('campaign-source-summary')).toContainText('0 real publishers');
+
+    // Return to Real Catalog and verify production Campaign Planner still merges 25 curated real publishers
+    await page.getByTestId('demo-sandbox-exit').click();
+    await page.getByTestId('tab-scheduler').click();
     await expect(page.getByTestId('campaign-source-summary')).toContainText('25 curated real');
 
     // Verify invalid input shows explicit error banner and disables Wave 1 logging (no silent defaults)

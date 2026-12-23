@@ -156,16 +156,18 @@ export function buildSubmissionPacket(
     .slice(0, 40);
 
   const sourceLabel =
-    target.source === 'live_oaw_peer_attested'
-      ? 'Peer-attested remote OAW node (NOT independently verified by WaveHunter)'
-      : target.source === 'custom_real'
-        ? 'User-created custom publisher record'
-        : target.source === 'built_in_real'
-          ? 'Locally curated WaveHunter real publisher catalog'
-          : undefined;
+    target.source === 'synthetic_demo'
+      ? 'Synthetic Demo Fixture (FICTIONAL — schema-validated only; NOT real-world publisher guidelines)'
+      : target.source === 'live_oaw_peer_attested'
+        ? 'Peer-attested remote OAW node (NOT independently verified by WaveHunter)'
+        : target.source === 'custom_real'
+          ? 'User-created custom publisher record'
+          : target.source === 'built_in_real'
+            ? 'Locally curated WaveHunter real publisher catalog'
+            : undefined;
 
   const markdown = [
-    `# Submission Packet — ${opp.publisher} (Wave ${target.wave})`,
+    `# ${target.source === 'synthetic_demo' ? '[SYNTHETIC DEMO — FICTIONAL] ' : ''}Submission Packet — ${opp.publisher} (Wave ${target.wave})`,
     '',
     `- **Opportunity**: ${opp.title}`,
     ...(sourceLabel !== undefined ? [`- **Source Provenance**: ${sourceLabel}`] : []),
@@ -189,6 +191,11 @@ export function buildSubmissionPacket(
       : []),
     '## Pre-Flight Checklist',
     '',
+    ...(target.source === 'synthetic_demo'
+      ? [
+          `- [ ] **Fictional Demo Fixture Notice**: ${opp.publisher} is a synthetic demo fixture (schema-validated only, NOT a real publisher). Do not send real manuscripts or payments.`,
+        ]
+      : []),
     ...(target.source === 'live_oaw_peer_attested'
       ? [
           `- [ ] **Peer-Attested Identity Check**: Confirm this remote OAW node is legitimately operated by ${opp.publisher} and verify the official submission URL independently before submitting.`,
@@ -226,7 +233,7 @@ export function buildSubmissionPacket(
   ].join('\n');
 
   return {
-    fileName: `submission-packet-${slug || 'market'}-wave${target.wave}.md`,
+    fileName: `${target.source === 'synthetic_demo' ? 'SYNTHETIC-DEMO-' : ''}submission-packet-${slug || 'market'}-wave${target.wave}.md`,
     blindReadingDetected,
     matchedBlindReviewPhrases: blindCheck.matchedPhrases,
     coverLetterEn,
