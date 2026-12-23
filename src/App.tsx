@@ -50,6 +50,9 @@ import {
   type SharedAuthorProfileDraft,
 } from './batch/authorProfile';
 import { AgentWorkbench } from './agent/AgentWorkbench';
+import { LiveDiscoveryHub } from './components/LiveDiscoveryHub';
+import { loadCustomOpportunities, persistCustomOpportunities } from './customCatalog/storage';
+import type { FederatedNodeQueryResult, FederatedOpportunityRecord } from './federation/types';
 import { CatalogQuickTable } from './components/discovery/CatalogQuickTable';
 import { CatalogViewToolbar } from './components/discovery/CatalogViewToolbar';
 import {
@@ -80,7 +83,7 @@ type CatalogState =
     }
   | { readonly kind: 'error'; readonly message: string };
 
-type CatalogSource = 'real' | 'synthetic';
+type CatalogSource = 'real' | 'live' | 'synthetic';
 
 function queryToSearchParams(query: CatalogQuery): URLSearchParams {
   const params = new URLSearchParams();
@@ -111,6 +114,10 @@ export function App(): React.ReactElement {
   );
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [trackerState, setTrackerState] = useState<TrackerState>(() => loadTrackerState());
+  const [customOpportunities, setCustomOpportunities] = useState<readonly Opportunity[]>(
+    () => loadCustomOpportunities().opportunities,
+  );
+  const [liveRecords, setLiveRecords] = useState<readonly FederatedOpportunityRecord[]>([]);
   const [commandOpen, setCommandOpen] = useState(false);
   const [designDrawerOpen, setDesignDrawerOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -215,10 +222,41 @@ export function App(): React.ReactElement {
     window.history.replaceState(null, '', next);
   }, [query]);
 
+  const builtInRealIds = useMemo<ReadonlySet<string>>(() => {
+    if (catalogState.kind !== 'ready') return new Set<string>();
+    return new Set(catalogState.realCatalog.opportunities.map((o) => o.id));
+  }, [catalogState]);
+
+  const mergedRealCatalog = useMemo<OpportunityCatalog | undefined>(() => {
+    if (catalogState.kind !== 'ready') return undefined;
+    const safeCustom = customOpportunities.filter((opp) => !builtInRealIds.has(opp.id));
+    if (safeCustom.length === 0) return catalogState.realCatalog;
+    return {
+      provenance: catalogState.realCatalog.provenance,
+      opportunities: [...safeCustom, ...catalogState.realCatalog.opportunities],
+    };
+  }, [catalogState, customOpportunities, builtInRealIds]);
+
+  const liveCatalog = useMemo<OpportunityCatalog>(
+    () => ({
+      provenance: {
+        kind:
+          liveRecords.length > 0 && liveRecords.every((r) => !r.synthetic)
+            ? 'verified_live'
+            : 'synthetic_demo',
+        note: t('liveHub.liveBannerNote'),
+      },
+      opportunities: liveRecords.map((r) => r.opportunity),
+    }),
+    [liveRecords, t],
+  );
+
   const activeCatalog = useMemo<OpportunityCatalog | undefined>(() => {
     if (catalogState.kind !== 'ready') return undefined;
-    return catalogSource === 'real' ? catalogState.realCatalog : catalogState.demoCatalog;
-  }, [catalogState, catalogSource]);
+    if (catalogSource === 'real') return mergedRealCatalog;
+    if (catalogSource === 'live') return liveCatalog;
+    return catalogState.demoCatalog;
+  }, [catalogState, catalogSource, mergedRealCatalog, liveCatalog]);
 
   const opportunities = useMemo<Opportunity[]>(() => {
     if (activeCatalog === undefined) return [];
@@ -268,24 +306,78 @@ export function App(): React.ReactElement {
   }, []);
 
   const realEntries = useMemo(() => {
-    if (catalogState.kind !== 'ready') return [];
-    return buildRealCheckableEntries(catalogState.realCatalog.opportunities);
-  }, [catalogState]);
+    if (mergedRealCatalog === undefined) return [];
+    return buildRealCheckableEntries(mergedRealCatalog.opportunities);
+  }, [mergedRealCatalog]);
 
   const demoEntries = useMemo(() => {
     if (catalogState.kind !== 'ready') return [];
     return buildDemoCheckableEntries(catalogState.demoCatalog.opportunities);
   }, [catalogState]);
 
+  const liveEntries = useMemo(() => liveRecords.map((r) => r.checkable), [liveRecords]);
+
   const checkableEntries = useMemo(
-    () => [...realEntries, ...demoEntries],
-    [realEntries, demoEntries],
+    () => [...realEntries, ...liveEntries, ...demoEntries],
+    [realEntries, liveEntries, demoEntries],
   );
 
-  const activeSourceEntries = useMemo(
-    () => (catalogSource === 'real' ? realEntries : demoEntries),
-    [catalogSource, realEntries, demoEntries],
-  );
+  const activeSourceEntries = useMemo(() => {
+    if (catalogSource === 'real') return realEntries;
+    if (catalogSource === 'live') return liveEntries;
+    return demoEntries;
+  }, [catalogSource, realEntries, liveEntries, demoEntries]);
+
+  const handleAddCustomOpportunity = useCallback((opp: Opportunity) => {
+    setCustomOpportunities((prev) => {
+      const next = [opp, ...prev.filter((item) => item.id !== opp.id)];
+      persistCustomOpportunities(next);
+      return next;
+    });
+    setCatalogSource('real');
+    setSelectedId(opp.id);
+  }, []);
+
+  const handleImportCustomOpportunities = useCallback((opps: readonly Opportunity[]) => {
+    setCustomOpportunities((prev) => {
+      const incomingIds = new Set(opps.map((o) => o.id));
+      const next = [...opps, ...prev.filter((item) => !incomingIds.has(item.id))];
+      persistCustomOpportunities(next);
+      return next;
+    });
+    setCatalogSource('real');
+  }, []);
+
+  const handleDeleteCustomOpportunity = useCallback((opportunityId: string) => {
+    setCustomOpportunities((prev) => {
+      const next = prev.filter((item) => item.id !== opportunityId);
+      persistCustomOpportunities(next);
+      return next;
+    });
+    setSelectedId((prev) => (prev === opportunityId ? null : prev));
+  }, []);
+
+  const handleLiveQueryResults = useCallback((results: readonly FederatedNodeQueryResult[]) => {
+    setLiveRecords((prev) => {
+      const byOrigin = new Map<string, FederatedOpportunityRecord>(
+        prev.map((rec) => [rec.nodeOrigin, rec]),
+      );
+      for (const res of results) {
+        if (res.ok) {
+          byOrigin.set(res.record.nodeOrigin, res.record);
+        } else {
+          byOrigin.delete(res.nodeOrigin);
+        }
+      }
+      return Array.from(byOrigin.values());
+    });
+  }, []);
+
+  const handleInspectLiveOpportunity = useCallback((opportunityId: string) => {
+    setCatalogSource('live');
+    setCatalogViewMode('split');
+    setSelectedId(opportunityId);
+  }, []);
 
   const selected = useMemo<Opportunity | undefined>(() => {
     if (activeCatalog === undefined || selectedId === null) return undefined;
@@ -414,8 +506,16 @@ export function App(): React.ReactElement {
                       onClick={() => handleSwitchCatalogSource('real')}
                       data-testid="catalog-source-real"
                     >
-                      {t('catalog.realPublishers')} ({catalogState.realCatalog.opportunities.length}
-                      )
+                      {t('catalog.realPublishers')} ({mergedRealCatalog?.opportunities.length ?? 0})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={catalogSource === 'live'}
+                      className={`tab-btn ${catalogSource === 'live' ? 'tab-btn--active' : ''}`}
+                      onClick={() => handleSwitchCatalogSource('live')}
+                      data-testid="catalog-source-live"
+                    >
+                      {t('liveHub.sourceLiveNodes')} ({liveRecords.length})
                     </button>
                     <button
                       type="button"
@@ -427,6 +527,17 @@ export function App(): React.ReactElement {
                       {t('catalog.syntheticDemo')} ({catalogState.demoCatalog.opportunities.length})
                     </button>
                   </div>
+                  <LiveDiscoveryHub
+                    liveRecords={liveRecords}
+                    customOpportunities={customOpportunities}
+                    reservedIds={builtInRealIds}
+                    onLiveResults={handleLiveQueryResults}
+                    onClearLive={() => setLiveRecords([])}
+                    onInspectLiveOpportunity={handleInspectLiveOpportunity}
+                    onAddCustomOpportunity={handleAddCustomOpportunity}
+                    onImportCustomOpportunities={handleImportCustomOpportunities}
+                    onDeleteCustomOpportunity={handleDeleteCustomOpportunity}
+                  />
                   <FilterBar query={query} onChange={setQuery} />
                   <CatalogViewToolbar
                     viewMode={catalogViewMode}
@@ -625,7 +736,7 @@ export function App(): React.ReactElement {
                 <div className="workspace-stack">
                   <ConformancePanel
                     opportunities={activeCatalog.opportunities}
-                    catalogKind={catalogSource}
+                    catalogKind={catalogSource === 'real' ? 'real' : 'synthetic'}
                     trackerState={trackerState}
                   />
                 </div>
