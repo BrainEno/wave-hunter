@@ -69,6 +69,11 @@ Direct HTTP/CORS checks and clean headless Chromium (`159.0.8154.58`, viewport `
   - Keep `mergeCampaignSources` and production real-catalog behavior 100% unchanged.
   - Pass `activeSourceEntries` (instead of `checkableEntries`) to `SchedulerPanel` when `catalogSource === 'synthetic'`, and optionally add an explicit opt-in `Fictional Demo Sandbox` mode to `CampaignPlannerPanel` strictly gated to `catalogSource === 'synthetic'` that renders a prominent synthetic-only banner, feeds only `demoCatalog.opportunities` (never `realCatalog`), and disables Tracker writes so synthetic fixtures can never enter real submission logs.
 
+## 4b. Visual Asset Environment Disclosure (Local Test Router vs. Public HTTPS)
+
+- All 7 screenshots in `submission/assets/screenshots/` and the `106.00s` browser video captures (`wavehunter-demo-draft-no-narration.mp4` and `wavehunter-demo-preview-synthetic-voice.mp4`) were captured against the **local multi-origin production Vite build** (`http://localhost:4173`) with local fictional publisher origins (`:4611`, `:4614`, `:4615`) and the **deterministic local test LLM router** (`http://localhost:4612/v1`).
+- In `02-agent-network-delegation.png`, the untouched upstream `nsDeploy` runtime (`public/runtime/ui.js:468`) renders `● real LLM (alibaba/qwen3.8-flash)` whenever an HTTP router returns a non-mock response echoing `llm_config.model_name`. No online cloud LLM service was contacted during capture; all inference requests went strictly to `http://localhost:4612/v1`.
+
 ## 5. Remaining Human-Only Steps Before Submission Deadline
 
 Deadline: **2027-01-11 08:00 Pacific (2027-01-12 00:00 Taiwan)**. Judging ends: **2027-01-18 17:00 Pacific (2027-01-19 09:00 Taiwan)**.
