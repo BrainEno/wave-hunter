@@ -50,7 +50,9 @@ import {
   type SharedAuthorProfileDraft,
 } from './batch/authorProfile';
 import { AgentWorkbench } from './agent/AgentWorkbench';
+import { CampaignPlannerPanel } from './components/CampaignPlannerPanel';
 import { LiveDiscoveryHub } from './components/LiveDiscoveryHub';
+import { OawNodeDeployStudio } from './components/OawNodeDeployStudio';
 import { loadCustomOpportunities, persistCustomOpportunities } from './customCatalog/storage';
 import type { FederatedNodeQueryResult, FederatedOpportunityRecord } from './federation/types';
 import { CatalogQuickTable } from './components/discovery/CatalogQuickTable';
@@ -669,6 +671,13 @@ export function App(): React.ReactElement {
 
               {activeTab === 'scheduler' && (
                 <div className="workspace-stack">
+                  <CampaignPlannerPanel
+                    opportunities={activeCatalog.opportunities}
+                    trackerState={trackerState}
+                    onTrackerStateChange={handleTrackerStateChange}
+                    defaultWordCount={checkerWordCount}
+                    asOfIso={asOfIso}
+                  />
                   <SchedulerPanel
                     entries={checkableEntries}
                     wordCount={checkerWordCount}
@@ -690,6 +699,7 @@ export function App(): React.ReactElement {
 
               {activeTab === 'nodes' && (
                 <div className="workspace-stack">
+                  <OawNodeDeployStudio opportunities={activeCatalog.opportunities} />
                   <PublisherNodePanel />
                 </div>
               )}
