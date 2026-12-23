@@ -75,6 +75,30 @@ test.describe('WaveHunter Swiss Studio Shell & Embedded Runtime Localization', (
     await expect(runtimeHost).toContainText('保存并启动');
     await expect(runtimeHost).toContainText('开发者追踪');
 
+    // Assert strict zero-overlap geometry: runtime container fully wraps .ns-app and never overlaps .agent-workbench__body
+    const boxes = await page.evaluate(() => {
+      const runtime = document.querySelector('.agent-workbench__runtime')?.getBoundingClientRect();
+      const nsApp = document
+        .querySelector('.agent-workbench__runtime .ns-app')
+        ?.getBoundingClientRect();
+      const nsMain = document
+        .querySelector('.agent-workbench__runtime .ns-main')
+        ?.getBoundingClientRect();
+      const nsChat = document
+        .querySelector('.agent-workbench__runtime .ns-chat')
+        ?.getBoundingClientRect();
+      const body = document.querySelector('.agent-workbench__body')?.getBoundingClientRect();
+      return { runtime, nsApp, nsMain, nsChat, body };
+    });
+    expect(boxes.runtime).toBeDefined();
+    expect(boxes.nsApp).toBeDefined();
+    expect(boxes.nsMain).toBeDefined();
+    expect(boxes.nsChat).toBeDefined();
+    expect(boxes.body).toBeDefined();
+    expect(boxes.nsApp!.bottom).toBeLessThanOrEqual(boxes.runtime!.bottom + 2);
+    expect(boxes.runtime!.bottom).toBeLessThanOrEqual(boxes.body!.top + 1);
+    expect(boxes.nsChat!.width).toBeGreaterThanOrEqual(boxes.nsMain!.width - 4);
+
     // Switch back to English and verify lossless restoration
     await page.getByTestId('lang-toggle-en').click();
     await expect(runtimeHost).toContainText('Agents working for you');

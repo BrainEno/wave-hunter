@@ -491,17 +491,28 @@
   border-radius: var(--radius-sm);
   background: var(--surface);
   padding: 0;
-  overflow: visible;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
 }
 
 .agent-workbench__runtime .ns-app {
   --ns-primary: var(--accent);
   --ns-bg: var(--surface);
   --ns-panel: var(--surface);
+  --ns-panelbg: var(--surface-sunken);
   --ns-surface: var(--surface-sunken);
   --ns-border: var(--border);
+  --ns-fg: var(--text);
   --ns-text: var(--text);
   --ns-muted: var(--text-secondary);
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.75fr) minmax(260px, 0.85fr) !important;
+  grid-template-rows: auto auto !important;
+  column-gap: 16px !important;
+  row-gap: 16px !important;
+  padding: 0 18px 18px !important;
   font-family: var(--font-sans) !important;
   color: var(--text) !important;
   background: var(--surface) !important;
@@ -509,14 +520,17 @@
   min-height: 0 !important;
   max-height: none !important;
   overflow: visible !important;
-  border-radius: var(--radius-sm);
+  box-sizing: border-box !important;
 }
 
 .agent-workbench__runtime .ns-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  margin: 0 -18px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px 12px !important;
   padding: 14px 18px !important;
   background: var(--surface-sunken) !important;
   border-bottom: 2px solid var(--text) !important;
@@ -540,6 +554,7 @@
 }
 
 .agent-workbench__runtime .ns-llmbadge {
+  margin-left: auto !important;
   font-family: var(--font-mono) !important;
   font-size: 0.7rem !important;
   font-weight: 600 !important;
@@ -561,6 +576,7 @@
   border-color: color-mix(in srgb, var(--warn) 35%, transparent) !important;
 }
 
+.agent-workbench__runtime .ns-llmbadge.real,
 .agent-workbench__runtime .ns-llmbadge.ok {
   background: var(--ok-soft) !important;
   color: var(--ok) !important;
@@ -579,42 +595,56 @@
   cursor: pointer;
 }
 
-.agent-workbench__runtime .ns-devtoggle:hover {
+.agent-workbench__runtime .ns-devtoggle:hover,
+.agent-workbench__runtime .ns-devtoggle.on {
   border-color: var(--text) !important;
+  background: var(--text) !important;
+  color: var(--surface) !important;
 }
 
-.agent-workbench__runtime .ns-main,
-.agent-workbench__runtime .ns-body {
-  display: grid !important;
-  grid-template-columns: minmax(0, 1.7fr) minmax(240px, 0.9fr) !important;
-  gap: 16px !important;
-  padding: 16px 18px 18px !important;
+.agent-workbench__runtime .ns-main {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
   height: auto !important;
+  min-height: 0 !important;
   max-height: none !important;
   overflow: visible !important;
-  background: var(--surface) !important;
+  padding: 0 !important;
+}
+
+.agent-workbench__runtime .ns-split {
+  display: none !important;
 }
 
 .agent-workbench__runtime .ns-chat {
   display: flex !important;
   flex-direction: column !important;
   gap: 12px !important;
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-sm) !important;
   background: var(--surface) !important;
   padding: 14px !important;
   height: auto !important;
+  min-height: 0 !important;
   max-height: none !important;
   overflow: visible !important;
 }
 
 .agent-workbench__runtime .ns-msgs {
-  max-height: 220px !important;
+  flex: 0 0 auto !important;
+  max-height: 240px !important;
   overflow-y: auto !important;
   padding: 0 2px !important;
 }
 
 .agent-workbench__runtime .ns-msg.bot {
+  max-width: 100% !important;
   background: var(--surface-sunken) !important;
   color: var(--text) !important;
   border: 1px solid var(--hairline) !important;
@@ -643,6 +673,7 @@
 }
 
 .agent-workbench__runtime .ns-settings > summary {
+  padding: 0 !important;
   font-weight: 700 !important;
   font-size: 0.84rem !important;
   color: var(--text) !important;
@@ -715,7 +746,7 @@
 
 .agent-workbench__runtime .ns-key-providers {
   display: grid !important;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)) !important;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)) !important;
   gap: 8px !important;
   margin: 8px 0 !important;
 }
@@ -749,6 +780,7 @@
   font-size: 0.75rem !important;
   color: var(--muted) !important;
   line-height: 1.45 !important;
+  margin-top: 0 !important;
 }
 
 .agent-workbench__runtime #ns-apply,
@@ -771,16 +803,22 @@
   color: #ffffff !important;
 }
 
-.agent-workbench__runtime .ns-agents {
+.agent-workbench__runtime .ns-agents,
+.agent-workbench__runtime .ns-dev {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  align-self: start !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-sm) !important;
   background: var(--surface-sunken) !important;
   padding: 14px !important;
   height: auto !important;
+  max-height: none !important;
   overflow: visible !important;
 }
 
-.agent-workbench__runtime .ns-agents h3 {
+.agent-workbench__runtime .ns-agents h3,
+.agent-workbench__runtime .ns-dev h3 {
   margin: 0 0 10px !important;
   font-family: var(--font-mono) !important;
   font-size: 0.72rem !important;
@@ -790,7 +828,8 @@
   color: var(--muted) !important;
 }
 
-:lang(zh-CN) .agent-workbench__runtime .ns-agents h3 {
+:lang(zh-CN) .agent-workbench__runtime .ns-agents h3,
+:lang(zh-CN) .agent-workbench__runtime .ns-dev h3 {
   letter-spacing: 0.02em !important;
   text-transform: none !important;
 }
@@ -808,7 +847,7 @@
   display: flex !important;
   flex-wrap: wrap !important;
   gap: 8px !important;
-  padding-top: 8px !important;
+  padding: 10px 0 0 !important;
   border-top: 1px solid var(--hairline) !important;
 }
 
@@ -816,9 +855,20 @@
   flex: 1 1 200px !important;
 }
 
-@media (max-width: 900px) {
-  .agent-workbench__runtime .ns-main,
-  .agent-workbench__runtime .ns-body {
+@media (max-width: 960px) {
+  .agent-workbench__runtime .ns-app {
     grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto !important;
+  }
+
+  .agent-workbench__runtime .ns-main {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+  }
+
+  .agent-workbench__runtime .ns-agents,
+  .agent-workbench__runtime .ns-dev {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
   }
 }
