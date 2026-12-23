@@ -13,6 +13,8 @@ import './styles/charts-showcase.css';
 import './styles/patterns.css';
 import './styles/discovery-views.css';
 import './styles/editorial-overrides.css';
+import './styles/swiss-grid.css';
+import './styles/agent-workbench.css';
 import './styles/print.css';
 
 const container = document.getElementById('root');

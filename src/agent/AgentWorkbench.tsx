@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Genre, OpportunityCatalog } from '../domain/opportunity';
 import { isIsoInstant } from '../domain/validation';
 import type { EligibilityReport } from '../eligibility/engine';
+import { useI18n } from '../i18n/I18nContext';
 import {
   SPECULATIVE_SHORT_STORY_PROFILE,
   SYNTHETIC_AUTHOR_PROFILE,
@@ -633,29 +634,57 @@ export function AgentWorkbench({
     }
   }
 
+  const { t, locale } = useI18n();
   const parsedTarget = parsePeerUrlInput(peerUrl);
   const recommended = recommendedSlotForGenre(writerProfile.genre);
+  const statusPillLabel =
+    workbench.status === 'ready'
+      ? t('agentDemo.statusReady')
+      : workbench.status === 'loading'
+        ? t('agentDemo.statusLoading')
+        : workbench.status === 'error'
+          ? t('agentDemo.statusError')
+          : t('agentDemo.statusIdle');
+  const statusMessage =
+    workbench.status === 'ready' && locale === 'zh-CN'
+      ? t('agentDemo.loadedStatus')
+      : workbench.message || t('agentDemo.loading');
 
   return (
-    <section className="agent-workbench" aria-labelledby="agent-workbench-title">
-      <h2 id="agent-workbench-title">Browser agent demo</h2>
-      <p>
-        The agent runtime is loaded from the pinned upstream bundle with WaveHunter&apos;s origin
-        trust policy, consent ledger, and cross-origin fetch guard. No manuscript upload or
-        free-form prompt is enabled here; peer requests send only the fixed test message shown in
-        the source. Publisher fixtures are fictional and must be hosted separately over HTTPS for
-        cross-origin tests.
-      </p>
-      <button
-        type="button"
-        disabled={expanded && workbench.status === 'loading'}
-        onClick={() => {
-          setExpanded((value) => !value);
-          setHostCreated(true);
-        }}
-      >
-        {expanded ? 'Close agent demo' : 'Load official nsDeploy runtime'}
-      </button>
+    <section
+      className="agent-workbench"
+      aria-labelledby="agent-workbench-title"
+      data-testid="agent-workbench"
+    >
+      <div className="agent-workbench__header">
+        <div className="agent-workbench__heading">
+          <div className="agent-workbench__title-row">
+            <span className="agent-workbench__kicker">{t('agentDemo.kicker')}</span>
+            <span
+              className={`agent-workbench__status-pill agent-workbench__status-pill--${workbench.status}`}
+            >
+              {statusPillLabel}
+            </span>
+          </div>
+          <h2 id="agent-workbench-title" className="agent-workbench__title">
+            {t('agentDemo.title')}
+          </h2>
+          <p className="agent-workbench__subtitle">{t('agentDemo.subtitle')}</p>
+        </div>
+        <div className="agent-workbench__header-actions">
+          <button
+            type="button"
+            className={`btn ${expanded ? 'btn--ghost' : 'btn--primary'} agent-workbench__toggle`}
+            disabled={expanded && workbench.status === 'loading'}
+            onClick={() => {
+              setExpanded((value) => !value);
+              setHostCreated(true);
+            }}
+          >
+            {expanded ? t('agentDemo.closeButton') : t('agentDemo.loadButton')}
+          </button>
+        </div>
+      </div>
       {hostCreated && (
         <div
           className="agent-workbench__runtime"
@@ -665,339 +694,390 @@ export function AgentWorkbench({
         />
       )}
       {expanded && (
-        <>
-          <p role="status">{workbench.message || 'Loading official runtime…'}</p>
-          {workbench.status === 'ready' && (
-            <div className="agent-workbench__controls">
-              <div className="agent-workbench__action-row">
-                <button
-                  type="button"
-                  onClick={() => void runLocal()}
-                  disabled={localRun.kind === 'running'}
-                >
-                  Run fixed local catalog request
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void runDeterministicCheck()}
-                  disabled={localRun.kind === 'running'}
-                  data-testid="run-deterministic-check"
-                >
-                  Run deterministic eligibility check
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void reviewAction()}
-                  disabled={localRun.result === undefined}
-                >
-                  Review proposed site action
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void runInternalDelegation()}
-                  disabled={internalRun.kind === 'running'}
-                  data-testid="run-internal-delegation"
-                >
-                  Run internal evidence normalization
-                </button>
-              </div>
-
-              <details className="agent-workbench__writer-workflow" data-testid="writer-workflow">
-                <summary>
-                  Writer submission workflow: short speculative-fiction story (optional structured
-                  attributes)
-                </summary>
-                <p>
-                  Configure structured story metadata (no manuscript text). WaveHunter recommends{' '}
-                  <strong>{recommended.label}</strong> (network slot <code>{recommended.slot}</code>
-                  ) and evaluates returned guidelines deterministically after your consent.
-                </p>
-                <label className="agent-workbench__checkbox">
-                  <input
-                    type="checkbox"
-                    checked={useWriterProfile}
-                    onChange={(event) => setUseWriterProfile(event.currentTarget.checked)}
-                    data-testid="use-writer-profile"
-                  />
-                  Evaluate cross-origin publisher guidelines using this story profile
-                </label>
-                <div className="agent-workbench__profile-grid">
-                  <label>
-                    Story genre
-                    <select
-                      value={writerProfile.genre}
-                      onChange={(event) => {
-                        const nextGenre = event.currentTarget.value as Genre;
-                        setWriterProfile((prev) => ({
-                          ...prev,
-                          genre: nextGenre,
-                        }));
-                      }}
-                      data-testid="writer-genre"
-                    >
-                      <option value="speculative">speculative</option>
-                      <option value="fiction">fiction</option>
-                      <option value="poetry">poetry</option>
-                    </select>
-                  </label>
-                  <label>
-                    Word count (computed locally)
-                    <input
-                      type="number"
-                      min={0}
-                      value={writerProfile.wordCount ?? 0}
-                      onChange={(event) => {
-                        const parsed = Number.parseInt(event.currentTarget.value, 10);
-                        const nextWordCount =
-                          Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
-                        setWriterProfile((prev) => ({
-                          ...prev,
-                          wordCount: nextWordCount,
-                        }));
-                      }}
-                      data-testid="writer-word-count"
-                    />
-                  </label>
-                  <label>
-                    Max submission fee (USD)
-                    <input
-                      type="number"
-                      min={0}
-                      value={writerProfile.maximumFee?.amount ?? 0}
-                      onChange={(event) => {
-                        const parsed = Number.parseFloat(event.currentTarget.value);
-                        const nextFee =
-                          Number.isFinite(parsed) && parsed >= 0
-                            ? { amount: parsed, currency: 'USD' }
-                            : null;
-                        setWriterProfile((prev) => ({
-                          ...prev,
-                          maximumFee: nextFee,
-                        }));
-                      }}
-                      data-testid="writer-max-fee"
-                    />
-                  </label>
-                  <label className="agent-workbench__checkbox">
-                    <input
-                      type="checkbox"
-                      checked={writerProfile.simultaneousSubmissionsAllowed === true}
-                      onChange={(event) => {
-                        const checked = event.currentTarget.checked;
-                        setWriterProfile((prev) => ({
-                          ...prev,
-                          simultaneousSubmissionsAllowed: checked,
-                        }));
-                      }}
-                      data-testid="writer-simultaneous"
-                    />
-                    Needs simultaneous submissions
-                  </label>
-                </div>
-              </details>
-
-              <label>
-                Fictional peer network HTTPS URL
-                <input
-                  type="url"
-                  value={peerUrl}
-                  onChange={(event) => {
-                    setPeerUrl(event.currentTarget.value);
-                    setPeerConsentShown(false);
-                  }}
-                  placeholder="https://peer.example/briarwood_speculative"
-                  autoComplete="off"
-                />
-              </label>
-              <label>
-                Evaluation timestamp (<code>asOf</code>, ISO 8601)
-                <input
-                  type="text"
-                  value={evaluationAsOf}
-                  onChange={(event) => {
-                    setEvaluationAsOf(event.currentTarget.value);
-                  }}
-                  placeholder="2026-12-20T00:00:00.000Z"
-                  autoComplete="off"
-                  data-testid="evaluation-as-of"
-                />
-              </label>
-              {peerUrl !== '' && peerUrlProblem(peerUrl) !== undefined && (
-                <p className="agent-workbench__peer-error" role="note">
-                  {peerUrlProblem(peerUrl)}
-                </p>
-              )}
-              {peerConsentShown && parsedTarget !== undefined && (
-                <div
-                  className="agent-workbench__consent"
-                  role="group"
-                  aria-label="Peer contact consent"
-                >
-                  <p>
-                    Contact <strong>{parsedTarget.origin}</strong> to run its exact{' '}
-                    <strong>{parsedTarget.networkName}</strong> agent and retrieve its public
-                    synthetic guidelines.json fixture. Only a fixed request for synthetic guidelines
-                    will be sent. No catalog search text, manuscript, excerpt, identity, or private
-                    context is sent. The runtime will ask for explicit consent before any
-                    cross-origin request.
-                  </p>
-                  <button type="button" onClick={() => void runPeer()}>
-                    Consent and run the fictional peer test
-                  </button>
-                  <button type="button" onClick={() => setPeerConsentShown(false)}>
-                    Cancel
-                  </button>
-                </div>
-              )}
-              {!peerConsentShown && (
-                <button
-                  type="button"
-                  onClick={() => void runPeer()}
-                  disabled={peerRun.kind === 'running'}
-                >
-                  Review peer destination and purpose
-                </button>
-              )}
-            </div>
-          )}
+        <div className="agent-workbench__body">
+          <p className="agent-workbench__status-bar" role="status">
+            {statusMessage}
+          </p>
           {workbench.status === 'error' && (
-            <div role="alert">
-              <p>Runtime error: {workbench.message}</p>
+            <div className="agent-workbench__error-box" role="alert">
+              <p>
+                {t('agentDemo.runtimeErrorPrefix')} {workbench.message}
+              </p>
               <button
                 type="button"
+                className="btn btn--ghost"
                 onClick={() => setWorkbench({ status: 'loading', message: '' })}
               >
-                Retry runtime load
+                {t('agentDemo.retryLoad')}
               </button>
             </div>
           )}
-          {localRun.message !== '' && (
-            <pre className="agent-workbench__result" data-testid="local-result">
-              {localRun.message}
-            </pre>
-          )}
-          {actionReceipt !== '' && (
-            <pre className="agent-workbench__result" data-testid="action-receipt">
-              {actionReceipt}
-            </pre>
-          )}
-          {internalRun.message !== '' && (
-            <pre
-              className="agent-workbench__result"
-              role={internalRun.kind === 'error' ? 'alert' : 'status'}
-              data-testid="internal-delegation-result"
-            >
-              {internalRun.message}
-            </pre>
-          )}
-          {peerRun.attested !== undefined &&
-            peerRun.normalizedEvidence !== undefined &&
-            peerRun.actionReceipt !== undefined &&
-            peerRun.evaluatedAsOf !== undefined && (
-              <PeerEligibilitySummary
-                publicationName={peerRun.publicationName ?? peerRun.attested.report.opportunityId}
-                attested={peerRun.attested}
-                normalizedEvidence={peerRun.normalizedEvidence}
-                actionReceipt={peerRun.actionReceipt}
-                evaluatedAsOf={peerRun.evaluatedAsOf}
-              />
-            )}
-          {peerRun.message !== '' && (
-            <pre
-              className="agent-workbench__result"
-              role={peerRun.kind === 'error' ? 'alert' : 'status'}
-              data-testid="peer-result"
-            >
-              {peerRun.message}
-            </pre>
-          )}
-          {pendingAsk !== null && (
-            <div
-              className="agent-workbench__consent-dialog"
-              role="dialog"
-              aria-label="Explicit peer consent"
-              data-testid="consent-dialog"
-            >
-              <h3>Allow contact with this peer?</h3>
-              <p>
-                Origin: <strong>{pendingAsk.peerOrigin}</strong>
-                <br />
-                Capability: <strong>{pendingAsk.kind ?? 'network'}</strong>
-                {pendingAsk.peerLabel !== undefined && (
-                  <>
-                    <br />
-                    Label: {pendingAsk.peerLabel}
-                  </>
-                )}
-              </p>
-              {pendingAsk.requestText !== undefined && (
-                <pre className="agent-workbench__consent-request">
-                  {pendingAsk.requestText.slice(0, 240)}
+          <div className="agent-workbench__console">
+            <div className="agent-workbench__pane agent-workbench__pane--primary">
+              {workbench.status === 'ready' && (
+                <div className="agent-workbench__controls">
+                  <div className="agent-workbench__section">
+                    <h3 className="agent-workbench__section-title">
+                      {t('agentDemo.localSectionTitle')}
+                    </h3>
+                    <div className="agent-workbench__action-row">
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => void runLocal()}
+                        disabled={localRun.kind === 'running'}
+                      >
+                        {t('agentDemo.runLocal')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => void runDeterministicCheck()}
+                        disabled={localRun.kind === 'running'}
+                        data-testid="run-deterministic-check"
+                      >
+                        {t('agentDemo.runDeterministic')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => void reviewAction()}
+                        disabled={localRun.result === undefined}
+                      >
+                        {t('agentDemo.reviewAction')}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => void runInternalDelegation()}
+                        disabled={internalRun.kind === 'running'}
+                        data-testid="run-internal-delegation"
+                      >
+                        {t('agentDemo.runInternal')}
+                      </button>
+                    </div>
+                  </div>
+
+                  <details
+                    className="agent-workbench__writer-workflow"
+                    data-testid="writer-workflow"
+                  >
+                    <summary>{t('agentDemo.workflowSummary')}</summary>
+                    <p>
+                      {t('agentDemo.workflowLead')} <strong>{recommended.label}</strong> (
+                      {t('agentDemo.workflowSlotPrefix')} <code>{recommended.slot}</code>){' '}
+                      {t('agentDemo.workflowTail')}
+                    </p>
+                    <label className="agent-workbench__checkbox">
+                      <input
+                        type="checkbox"
+                        checked={useWriterProfile}
+                        onChange={(event) => setUseWriterProfile(event.currentTarget.checked)}
+                        data-testid="use-writer-profile"
+                      />
+                      {t('agentDemo.useProfileLabel')}
+                    </label>
+                    <div className="agent-workbench__profile-grid">
+                      <label className="agent-workbench__field">
+                        <span>{t('agentDemo.genreLabel')}</span>
+                        <select
+                          value={writerProfile.genre}
+                          onChange={(event) => {
+                            const nextGenre = event.currentTarget.value as Genre;
+                            setWriterProfile((prev) => ({
+                              ...prev,
+                              genre: nextGenre,
+                            }));
+                          }}
+                          data-testid="writer-genre"
+                        >
+                          <option value="speculative">{t('agentDemo.genreSpeculative')}</option>
+                          <option value="fiction">{t('agentDemo.genreFiction')}</option>
+                          <option value="poetry">{t('agentDemo.genrePoetry')}</option>
+                        </select>
+                      </label>
+                      <label className="agent-workbench__field">
+                        <span>{t('agentDemo.wordCountLabel')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={writerProfile.wordCount ?? 0}
+                          onChange={(event) => {
+                            const parsed = Number.parseInt(event.currentTarget.value, 10);
+                            const nextWordCount =
+                              Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+                            setWriterProfile((prev) => ({
+                              ...prev,
+                              wordCount: nextWordCount,
+                            }));
+                          }}
+                          data-testid="writer-word-count"
+                        />
+                      </label>
+                      <label className="agent-workbench__field">
+                        <span>{t('agentDemo.maxFeeLabel')}</span>
+                        <input
+                          type="number"
+                          min={0}
+                          value={writerProfile.maximumFee?.amount ?? 0}
+                          onChange={(event) => {
+                            const parsed = Number.parseFloat(event.currentTarget.value);
+                            const nextFee =
+                              Number.isFinite(parsed) && parsed >= 0
+                                ? { amount: parsed, currency: 'USD' }
+                                : null;
+                            setWriterProfile((prev) => ({
+                              ...prev,
+                              maximumFee: nextFee,
+                            }));
+                          }}
+                          data-testid="writer-max-fee"
+                        />
+                      </label>
+                      <label className="agent-workbench__checkbox">
+                        <input
+                          type="checkbox"
+                          checked={writerProfile.simultaneousSubmissionsAllowed === true}
+                          onChange={(event) => {
+                            const checked = event.currentTarget.checked;
+                            setWriterProfile((prev) => ({
+                              ...prev,
+                              simultaneousSubmissionsAllowed: checked,
+                            }));
+                          }}
+                          data-testid="writer-simultaneous"
+                        />
+                        {t('agentDemo.simultaneousLabel')}
+                      </label>
+                    </div>
+                  </details>
+
+                  <div className="agent-workbench__section">
+                    <h3 className="agent-workbench__section-title">
+                      {t('agentDemo.peerSectionTitle')}
+                    </h3>
+                    <div className="agent-workbench__peer-inputs">
+                      <label className="agent-workbench__field">
+                        <span>{t('agentDemo.peerUrlLabel')}</span>
+                        <input
+                          type="url"
+                          value={peerUrl}
+                          onChange={(event) => {
+                            setPeerUrl(event.currentTarget.value);
+                            setPeerConsentShown(false);
+                          }}
+                          placeholder="https://peer.example/briarwood_speculative"
+                          autoComplete="off"
+                        />
+                      </label>
+                      <label className="agent-workbench__field">
+                        <span>
+                          {t('agentDemo.asOfLabel')} (<code>asOf</code>, {t('agentDemo.asOfHint')})
+                        </span>
+                        <input
+                          type="text"
+                          value={evaluationAsOf}
+                          onChange={(event) => {
+                            setEvaluationAsOf(event.currentTarget.value);
+                          }}
+                          placeholder="2026-12-20T00:00:00.000Z"
+                          autoComplete="off"
+                          data-testid="evaluation-as-of"
+                        />
+                      </label>
+                    </div>
+                    {peerUrl !== '' && peerUrlProblem(peerUrl) !== undefined && (
+                      <p className="agent-workbench__peer-error" role="note">
+                        {peerUrlProblem(peerUrl)}
+                      </p>
+                    )}
+                    {peerConsentShown && parsedTarget !== undefined && (
+                      <div
+                        className="agent-workbench__consent"
+                        role="group"
+                        aria-label={t('agentDemo.consentGroupLabel')}
+                      >
+                        <p>
+                          {t('agentDemo.consentLead')} <strong>{parsedTarget.origin}</strong>{' '}
+                          {t('agentDemo.consentMid')} <strong>{parsedTarget.networkName}</strong>{' '}
+                          {t('agentDemo.consentBody')}
+                        </p>
+                        <div className="agent-workbench__consent-actions">
+                          <button
+                            type="button"
+                            className="btn btn--primary"
+                            onClick={() => void runPeer()}
+                          >
+                            {t('agentDemo.consentAndRun')}
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn--ghost"
+                            onClick={() => setPeerConsentShown(false)}
+                          >
+                            {t('agentDemo.cancel')}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    {!peerConsentShown && (
+                      <div className="agent-workbench__peer-actions">
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={() => void runPeer()}
+                          disabled={peerRun.kind === 'running'}
+                        >
+                          {t('agentDemo.reviewPeer')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {localRun.message !== '' && (
+                <pre className="agent-workbench__result" data-testid="local-result">
+                  {localRun.message}
                 </pre>
               )}
-              <div className="agent-workbench__consent-actions">
-                <button
-                  type="button"
-                  data-testid="consent-allow-once"
-                  onClick={() => answerConsent('allow-once')}
-                >
-                  Allow once
-                </button>
-                <button
-                  type="button"
-                  data-testid="consent-allow-session"
-                  onClick={() => answerConsent('allow-session')}
-                >
-                  Allow for this session
-                </button>
-                <button
-                  type="button"
-                  className="agent-workbench__consent-decline"
-                  data-testid="consent-decline"
-                  onClick={() => answerConsent('decline')}
-                >
-                  Decline
-                </button>
-              </div>
-            </div>
-          )}
-          {workbench.status === 'ready' && (
-            <div className="agent-workbench__security" data-testid="peer-grants">
-              <h3>Active peer grants</h3>
-              {grants.length === 0 ? (
-                <p>No peer origins are currently authorized.</p>
-              ) : (
-                <ul>
-                  {grants.map((grant) => (
-                    <li key={grant}>{grant}</li>
-                  ))}
-                </ul>
+              {actionReceipt !== '' && (
+                <pre className="agent-workbench__result" data-testid="action-receipt">
+                  {actionReceipt}
+                </pre>
               )}
-              <button
-                type="button"
-                data-testid="revoke-grants"
-                onClick={() => {
-                  securityRef.current?.ledger.revokeAll();
-                }}
-              >
-                Revoke all peer grants
-              </button>
-              <details className="agent-workbench__audit">
-                <summary>Security audit log</summary>
-                <ol data-testid="security-audit" reversed>
-                  {audit.map((entry, index) => (
-                    <li key={`${entry.at}-${index}`}>
-                      <span className={entry.allowed ? 'audit-ok' : 'audit-blocked'}>
-                        {entry.allowed ? 'ALLOW' : 'DENY'}
-                      </span>{' '}
-                      [{entry.kind}] {entry.summary}
-                    </li>
-                  ))}
-                </ol>
-              </details>
+              {internalRun.message !== '' && (
+                <pre
+                  className="agent-workbench__result"
+                  role={internalRun.kind === 'error' ? 'alert' : 'status'}
+                  data-testid="internal-delegation-result"
+                >
+                  {internalRun.message}
+                </pre>
+              )}
+              {peerRun.attested !== undefined &&
+                peerRun.normalizedEvidence !== undefined &&
+                peerRun.actionReceipt !== undefined &&
+                peerRun.evaluatedAsOf !== undefined && (
+                  <PeerEligibilitySummary
+                    publicationName={
+                      peerRun.publicationName ?? peerRun.attested.report.opportunityId
+                    }
+                    attested={peerRun.attested}
+                    normalizedEvidence={peerRun.normalizedEvidence}
+                    actionReceipt={peerRun.actionReceipt}
+                    evaluatedAsOf={peerRun.evaluatedAsOf}
+                  />
+                )}
+              {peerRun.message !== '' && (
+                <pre
+                  className="agent-workbench__result"
+                  role={peerRun.kind === 'error' ? 'alert' : 'status'}
+                  data-testid="peer-result"
+                >
+                  {peerRun.message}
+                </pre>
+              )}
+              {pendingAsk !== null && (
+                <div
+                  className="agent-workbench__consent-dialog"
+                  role="dialog"
+                  aria-label={t('agentDemo.dialogLabel')}
+                  data-testid="consent-dialog"
+                >
+                  <h3>{t('agentDemo.dialogTitle')}</h3>
+                  <p>
+                    {t('agentDemo.dialogOrigin')} <strong>{pendingAsk.peerOrigin}</strong>
+                    <br />
+                    {t('agentDemo.dialogCapability')}{' '}
+                    <strong>{pendingAsk.kind ?? 'network'}</strong>
+                    {pendingAsk.peerLabel !== undefined && (
+                      <>
+                        <br />
+                        {t('agentDemo.dialogLabelField')} {pendingAsk.peerLabel}
+                      </>
+                    )}
+                  </p>
+                  {pendingAsk.requestText !== undefined && (
+                    <pre className="agent-workbench__consent-request">
+                      {pendingAsk.requestText.slice(0, 240)}
+                    </pre>
+                  )}
+                  <div className="agent-workbench__consent-actions">
+                    <button
+                      type="button"
+                      className="btn btn--primary"
+                      data-testid="consent-allow-once"
+                      onClick={() => answerConsent('allow-once')}
+                    >
+                      {t('agentDemo.allowOnce')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost"
+                      data-testid="consent-allow-session"
+                      onClick={() => answerConsent('allow-session')}
+                    >
+                      {t('agentDemo.allowSession')}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost agent-workbench__consent-decline"
+                      data-testid="consent-decline"
+                      onClick={() => answerConsent('decline')}
+                    >
+                      {t('agentDemo.decline')}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
-          )}
-        </>
+
+            {workbench.status === 'ready' && (
+              <aside className="agent-workbench__pane agent-workbench__pane--security">
+                <div className="agent-workbench__security" data-testid="peer-grants">
+                  <div className="agent-workbench__security-head">
+                    <h3>{t('agentDemo.grantsTitle')}</h3>
+                    <button
+                      type="button"
+                      className="btn btn--ghost agent-workbench__revoke-btn"
+                      data-testid="revoke-grants"
+                      onClick={() => {
+                        securityRef.current?.ledger.revokeAll();
+                      }}
+                    >
+                      {t('agentDemo.revokeGrants')}
+                    </button>
+                  </div>
+                  {grants.length === 0 ? (
+                    <p className="agent-workbench__muted">{t('agentDemo.grantsEmpty')}</p>
+                  ) : (
+                    <ul className="agent-workbench__grants-list">
+                      {grants.map((grant) => (
+                        <li key={grant}>
+                          <code>{grant}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <details className="agent-workbench__audit">
+                    <summary>{t('agentDemo.auditLog')}</summary>
+                    <ol data-testid="security-audit" reversed>
+                      {audit.map((entry, index) => (
+                        <li key={`${entry.at}-${index}`}>
+                          <span className={entry.allowed ? 'audit-ok' : 'audit-blocked'}>
+                            {entry.allowed ? t('agentDemo.auditAllow') : t('agentDemo.auditDeny')}
+                          </span>{' '}
+                          [{entry.kind}] {entry.summary}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                </div>
+              </aside>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );
@@ -1018,6 +1098,7 @@ function PeerEligibilitySummary({
   actionReceipt,
   evaluatedAsOf,
 }: PeerEligibilitySummaryProps): React.ReactElement {
+  const { t } = useI18n();
   const report: EligibilityReport = attested.report;
   const passCount = report.rules.filter((rule) => rule.status === 'pass').length;
   const failCount = report.rules.filter((rule) => rule.status === 'fail').length;
@@ -1026,24 +1107,35 @@ function PeerEligibilitySummary({
   return (
     <div className="agent-workbench__structured-report" data-testid="peer-structured-report">
       <h3>
-        {publicationName} — Deterministic Eligibility: <span>{report.decision}</span>
+        {publicationName} — {t('agentDemo.reportTitleSuffix')} <span>{report.decision}</span>
       </h3>
       <p>
-        Origin: <strong>{attested.provenance.peerOrigin}</strong> ·{' '}
+        {t('agentDemo.reportOrigin')} <strong>{attested.provenance.peerOrigin}</strong> ·{' '}
         <strong>{attested.evidenceTrust}</strong> (sha256{' '}
-        <code>{attested.provenance.sha256.slice(0, 12)}…</code>) · Normalized via internal{' '}
-        <code>publisher_evidence_normalizer</code> (losslessly verified)
+        <code>{attested.provenance.sha256.slice(0, 12)}…</code>) ·{' '}
+        {t('agentDemo.reportNormalizedVia')} <code>publisher_evidence_normalizer</code>{' '}
+        {t('agentDemo.reportLossless')}
       </p>
       <p data-testid="peer-evaluated-as-of">
-        Evaluated as of: <code>{evaluatedAsOf}</code>
+        {t('agentDemo.reportEvaluatedAsOf')} <code>{evaluatedAsOf}</code>
       </p>
       <p data-testid="peer-action-receipt">
-        Registered action receipt: <code>{actionReceipt.action}</code> ·{' '}
+        {t('agentDemo.reportActionReceipt')} <code>{actionReceipt.action}</code> ·{' '}
         <code>{actionReceipt.requestId}</code> · <strong>{actionReceipt.status}</strong>
       </p>
       <p>
-        Rule summary: <strong>{passCount} pass</strong> · <strong>{failCount} fail</strong> ·{' '}
-        <strong>{unknownCount} unknown</strong>
+        {t('agentDemo.reportRuleSummary')}{' '}
+        <strong>
+          {passCount} {t('agentDemo.reportPass')}
+        </strong>{' '}
+        ·{' '}
+        <strong>
+          {failCount} {t('agentDemo.reportFail')}
+        </strong>{' '}
+        ·{' '}
+        <strong>
+          {unknownCount} {t('agentDemo.reportUnknown')}
+        </strong>
       </p>
       <ul className="agent-workbench__rule-list">
         {report.rules.map((rule) => (
@@ -1052,8 +1144,9 @@ function PeerEligibilitySummary({
             {rule.explanation}
             {rule.officialSourceUrl !== null && (
               <div className="agent-workbench__rule-evidence">
-                Source: <code>{rule.officialSourceUrl}</code>
-                {rule.verificationTime !== null && ` (verified ${rule.verificationTime})`}
+                {t('agentDemo.reportSource')} <code>{rule.officialSourceUrl}</code>
+                {rule.verificationTime !== null &&
+                  ` (${t('agentDemo.reportVerified')} ${rule.verificationTime})`}
                 {rule.excerpt !== null && <> — &ldquo;{rule.excerpt}&rdquo;</>}
               </div>
             )}
@@ -1062,9 +1155,10 @@ function PeerEligibilitySummary({
       </ul>
       <div className="agent-workbench__normalized-evidence" data-testid="peer-normalized-evidence">
         <h4>
-          Validated normalized evidence ({normalizedEvidence.normalizedEvidence.length} records ·{' '}
-          {normalizedEvidence.unknownFields.length} unknown · {normalizedEvidence.conflicts.length}{' '}
-          conflicts)
+          {t('agentDemo.reportNormalizedHeading')} ({normalizedEvidence.normalizedEvidence.length}{' '}
+          {t('agentDemo.reportRecords')} · {normalizedEvidence.unknownFields.length}{' '}
+          {t('agentDemo.reportUnknown')} · {normalizedEvidence.conflicts.length}{' '}
+          {t('agentDemo.reportConflicts')})
         </h4>
         <ul className="agent-workbench__rule-list">
           {normalizedEvidence.normalizedEvidence.map((entry, index) => (
@@ -1072,7 +1166,8 @@ function PeerEligibilitySummary({
               <strong>{entry.field}</strong> = <code>{JSON.stringify(entry.value)}</code> [
               {entry.sourceType} · {entry.verificationStatus}]
               <div className="agent-workbench__rule-evidence">
-                Source: <code>{entry.sourceUrl}</code> (verified {entry.verifiedAt}) — &ldquo;
+                {t('agentDemo.reportSource')} <code>{entry.sourceUrl}</code> (
+                {t('agentDemo.reportVerified')} {entry.verifiedAt}) — &ldquo;
                 {entry.excerpt}&rdquo;
               </div>
             </li>
@@ -1080,12 +1175,13 @@ function PeerEligibilitySummary({
         </ul>
         {normalizedEvidence.unknownFields.length > 0 && (
           <p>
-            Preserved unknown fields: <code>{normalizedEvidence.unknownFields.join(', ')}</code>
+            {t('agentDemo.reportUnknownFields')}{' '}
+            <code>{normalizedEvidence.unknownFields.join(', ')}</code>
           </p>
         )}
         {normalizedEvidence.conflicts.length > 0 && (
           <div>
-            <p>Preserved conflicts:</p>
+            <p>{t('agentDemo.reportConflictsHeading')}</p>
             <ul>
               {normalizedEvidence.conflicts.map((conflict, index) => (
                 <li key={`${conflict.field}-${index}`}>
