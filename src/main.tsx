@@ -16,6 +16,7 @@ import './styles/editorial-overrides.css';
 import './styles/swiss-grid.css';
 import './styles/agent-workbench.css';
 import './styles/live-discovery.css';
+import './styles/studio-pro.css';
 import './styles/print.css';
 
 const container = document.getElementById('root');
