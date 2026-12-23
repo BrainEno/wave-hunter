@@ -50,6 +50,12 @@ import {
   type SharedAuthorProfileDraft,
 } from './batch/authorProfile';
 import { AgentWorkbench } from './agent/AgentWorkbench';
+import {
+  buildNodeStudioSourceGroups,
+  mergeCampaignCandidateSources,
+  type CrossCatalogMergeResult,
+  type NodeStudioSourceGroup,
+} from './campaign/sourceMerge';
 import { CampaignPlannerPanel } from './components/CampaignPlannerPanel';
 import { LiveDiscoveryHub } from './components/LiveDiscoveryHub';
 import { OawNodeDeployStudio } from './components/OawNodeDeployStudio';
@@ -259,6 +265,37 @@ export function App(): React.ReactElement {
     if (catalogSource === 'live') return liveCatalog;
     return catalogState.demoCatalog;
   }, [catalogState, catalogSource, mergedRealCatalog, liveCatalog]);
+
+  const campaignCandidateMerge = useMemo<CrossCatalogMergeResult>(() => {
+    if (catalogState.kind !== 'ready') {
+      return {
+        opportunities: [],
+        sourceById: new Map(),
+        counts: {
+          builtInReal: 0,
+          customReal: 0,
+          liveOawVerified: 0,
+          excludedSyntheticLive: 0,
+          skippedDuplicates: 0,
+        },
+      };
+    }
+    return mergeCampaignCandidateSources({
+      builtInReal: catalogState.realCatalog.opportunities,
+      customReal: customOpportunities,
+      liveRecords,
+    });
+  }, [catalogState, customOpportunities, liveRecords]);
+
+  const nodeStudioSourceGroups = useMemo<readonly NodeStudioSourceGroup[]>(() => {
+    if (catalogState.kind !== 'ready') return [];
+    return buildNodeStudioSourceGroups({
+      builtInReal: catalogState.realCatalog.opportunities,
+      customReal: customOpportunities,
+      liveRecords,
+      syntheticDemo: catalogState.demoCatalog.opportunities,
+    });
+  }, [catalogState, customOpportunities, liveRecords]);
 
   const opportunities = useMemo<Opportunity[]>(() => {
     if (activeCatalog === undefined) return [];
@@ -672,7 +709,7 @@ export function App(): React.ReactElement {
               {activeTab === 'scheduler' && (
                 <div className="workspace-stack">
                   <CampaignPlannerPanel
-                    opportunities={activeCatalog.opportunities}
+                    mergedCandidates={campaignCandidateMerge}
                     trackerState={trackerState}
                     onTrackerStateChange={handleTrackerStateChange}
                     defaultWordCount={checkerWordCount}
@@ -699,7 +736,7 @@ export function App(): React.ReactElement {
 
               {activeTab === 'nodes' && (
                 <div className="workspace-stack">
-                  <OawNodeDeployStudio opportunities={activeCatalog.opportunities} />
+                  <OawNodeDeployStudio sourceGroups={nodeStudioSourceGroups} />
                   <PublisherNodePanel />
                 </div>
               )}

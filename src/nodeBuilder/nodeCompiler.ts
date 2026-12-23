@@ -1,17 +1,24 @@
 /**
- * Open Agentic Web (OAW) MVP Profile 0.2 Publisher Node Deploy Compiler.
+ * Open Agentic Web (OAW) MVP Profile 0.2 Synthetic Publisher Node Preview Compiler.
  *
- * Converts ANY WaveHunter Opportunity (from the 25 real publishers, custom
- * user-added magazines, or live nodes) into a schema-validated, deploy-ready
- * static OAW Profile 0.2 Publisher Node bundle:
+ * Converts any WaveHunter Opportunity (built-in real, custom, live, or demo)
+ * into a schema-validated, read-only **synthetic interoperability preview
+ * fixture** conforming to OAW MVP Profile 0.2:
  *   - `agent-manifest.json`
  *   - `<networkName>.network.json`
- *   - `guidelines.json`
- *   - `links.json` (optional)
+ *   - `guidelines.json` (stamped `synthetic: true`, `fictional: true`, `.invalid` URL)
+ *   - `links.json` (optional; omitted from DEPLOY.md when disabled)
  *   - `_headers` (Cloudflare Pages CORS + CSP + nosniff + JSON Content-Type)
- *   - `DEPLOY.md` (bilingual EN / Simplified Chinese zero-backend deployment guide)
+ *   - `DEPLOY.md` (bilingual EN / Simplified Chinese preview deployment guide)
  *
- * Runs 100% locally in the browser with live WebCrypto SHA-256 checksums.
+ * Anti-spoofing invariant:
+ *   This compiler NEVER claims official publisher authorization. Editing the
+ *   origin URL alone does NOT create an authorized official publisher node.
+ *
+ * Fail-closed invariant:
+ *   Export serialization refuses bundles with failed validation or regeneration
+ *   checks, and unavailable WebCrypto digests are returned as `null` (never
+ *   formatted as fake `sha256:` hashes).
  */
 
 import type { Opportunity } from '../domain/opportunity';
@@ -36,6 +43,7 @@ export interface CompiledOawNodeResult {
   readonly slug: string;
   readonly networkName: string;
   readonly frontAgentName: string;
+  readonly includeLinksFile: boolean;
   readonly bundle: PublisherNodeBundle;
   readonly checks: readonly BundleCheckItem[];
   readonly allChecksPassed: boolean;
@@ -72,8 +80,9 @@ export function toNetworkName(input: string): string {
 
 /**
  * Build a schema-valid WaveHunter v1 PeerGuidelinesPayload from any Opportunity.
- * Uses RFC 2606 `.invalid` isolation domain for preview artifacts so community-
- * compiled bundles never spoof an official publisher endpoint unless self-hosted.
+ * Preserves RFC 2606 `.invalid` URL isolation plus `synthetic: true` and
+ * `fictional: true` so compiled preview artifacts never impersonate official
+ * publisher endpoints.
  */
 export function opportunityToPeerGuidelinesPayload(
   opportunity: Opportunity,
@@ -115,8 +124,8 @@ export function opportunityToPeerGuidelinesPayload(
 /** Generate strict Cloudflare Pages `_headers` ensuring OAW Profile 0.2 CORS & security. */
 export function generateCloudflareHeadersFile(): string {
   return [
-    '# Open Agentic Web (OAW) MVP Profile 0.2 — Static Publisher Node Headers',
-    '# Compatible with Cloudflare Pages & Netlify zero-backend hosting.',
+    '# Open Agentic Web (OAW) MVP Profile 0.2 — Synthetic Preview Fixture Headers',
+    '# Compatible with Cloudflare Pages & Netlify zero-backend static hosting.',
     '',
     '/*',
     '  X-Content-Type-Options: nosniff',
@@ -132,37 +141,67 @@ export function generateCloudflareHeadersFile(): string {
   ].join('\n');
 }
 
-/** Generate a concise bilingual EN / Simplified Chinese deployment guide. */
+function formatCodeFileListEn(fileNames: readonly string[]): string {
+  const wrapped = fileNames.map((name) => `\`${name}\``);
+  if (wrapped.length <= 1) return wrapped[0] ?? '';
+  if (wrapped.length === 2) return `${wrapped[0]} and ${wrapped[1]}`;
+  return `${wrapped.slice(0, -1).join(', ')}, and ${wrapped[wrapped.length - 1]}`;
+}
+
+function formatCodeFileListZh(fileNames: readonly string[]): string {
+  const wrapped = fileNames.map((name) => `\`${name}\``);
+  if (wrapped.length <= 1) return wrapped[0] ?? '';
+  return `${wrapped.slice(0, -1).join('、')} 与 ${wrapped[wrapped.length - 1]}`;
+}
+
+/**
+ * Generate a bilingual EN / Simplified Chinese preview deployment guide whose
+ * file list matches the exact generated files (omitting `links.json` when
+ * `includeLinksFile` is false) and explicitly discloses synthetic preview
+ * semantics.
+ */
 export function generateDeployGuideMarkdown(params: {
   readonly publisher: string;
   readonly slug: string;
   readonly networkName: string;
   readonly originHint: string;
+  readonly generatedFileNames: readonly string[];
 }): string {
-  const { publisher, slug, networkName, originHint } = params;
+  const { publisher, slug, networkName, originHint, generatedFileNames } = params;
+  const deployFilesEn = formatCodeFileListEn(generatedFileNames);
+  const deployFilesZh = formatCodeFileListZh(generatedFileNames);
+
   return [
-    `# ${publisher} — Open Agentic Web (OAW) Profile 0.2 Publisher Node`,
+    `# ${publisher} — OAW Profile 0.2 Synthetic Interoperability Preview Fixture`,
     '',
-    `> Compiled by WaveHunter OAW Publisher Node Studio (\`${slug}\` / \`${networkName}\`).`,
+    `> Compiled by WaveHunter OAW Synthetic Preview Studio (\`${slug}\` / \`${networkName}\`).`,
+    '> **Synthetic Preview Fixture Notice:** This bundle is intentionally stamped `synthetic: true`, `fictional: true`, and uses an RFC 2606 `.invalid` URL so it cannot impersonate an official publisher.',
+    '> **Important:** Editing the origin URL or hosting domain alone does **NOT** create an authorized official publisher node. Official publisher nodes must be authored, verified, and self-hosted by the publication on its canonical domain.',
     '',
-    '## English — 3-Step Zero-Backend Deploy (Cloudflare Pages)',
+    '## Included Files in This Bundle',
     '',
-    `1. Place \`agent-manifest.json\`, \`${networkName}.network.json\`, \`guidelines.json\`, \`links.json\`, and \`_headers\` in a static folder (e.g. \`public/\`).`,
-    `2. Deploy the folder to Cloudflare Pages (\`npx wrangler pages deploy public --project-name ${slug}\`) or any HTTPS static host.`,
-    `3. Paste your live HTTPS origin (e.g. \`${originHint}\`) into WaveHunter **Discovery → Live OAW Nodes** to verify SHA-256 provenance live.`,
+    ...generatedFileNames.map((name) => `- \`${name}\``),
     '',
-    '## 简体中文 — 三步零后端部署指南（Cloudflare Pages）',
+    '## English — 3-Step Preview Deployment (Cloudflare Pages)',
     '',
-    `1. 将 \`agent-manifest.json\`、\`${networkName}.network.json\`、\`guidelines.json\`、\`links.json\` 与 \`_headers\` 放入同一静态目录（如 \`public/\`）。`,
+    `1. Place ${deployFilesEn} in a static folder (e.g. \`public/\`).`,
+    `2. Deploy the preview fixture to Cloudflare Pages (\`npx wrangler pages deploy public --project-name ${slug}\`) or any HTTPS static host.`,
+    `3. Paste your preview HTTPS origin (e.g. \`${originHint}\`) into WaveHunter **Discovery → Live OAW Nodes** to test OAW Profile 0.2 interoperability and SHA-256 verification. WaveHunter will continue flagging this fixture as synthetic.`,
+    '',
+    '## 简体中文 — 三步合成预览节点部署指南（Cloudflare Pages）',
+    '',
+    '> **合成互操作预览说明：** 本部署包默认带有 `synthetic: true`、`fictional: true` 与 RFC 2606 `.invalid` 隔离链接，仅用于 OAW Profile 0.2 协议互操作测试，不代表任何官方刊物背书。仅修改目标 URL 或托管域名**不会**使其成为官方授权出版物节点。',
+    '',
+    `1. 将 ${deployFilesZh} 放入同一静态目录（如 \`public/\`）。`,
     `2. 执行 \`npx wrangler pages deploy public --project-name ${slug}\` 或上传至任意支持 HTTPS + CORS 的静态托管平台。`,
-    `3. 将线上 HTTPS 域名（如 \`${originHint}\`）粘贴到 WaveHunter 的 **发现机会 → 实时 OAW 节点**，即可实时验证 SHA-256 存证与资格规则。`,
+    `3. 将预览 HTTPS 域名（如 \`${originHint}\`）粘贴到 WaveHunter 的 **发现机会 → 实时 OAW 节点**，即可测试 OAW Profile 0.2 协议互操作性与 SHA-256 校验（系统将继续将其标识为合成预览节点）。`,
     '',
   ].join('\n');
 }
 
 /**
- * Deterministically compile any Opportunity into a validated, deploy-ready
- * OAW MVP Profile 0.2 static publisher node bundle.
+ * Deterministically compile any Opportunity into a validated OAW MVP Profile 0.2
+ * synthetic interoperability preview bundle.
  */
 export function compileOpportunityToOawNode(
   opportunity: Opportunity,
@@ -186,8 +225,8 @@ export function compileOpportunityToOawNode(
     networkName,
     frontAgentName,
     includeLinksFile,
-    tags: ['oaw-profile-0.2', 'literary-publisher', 'read-only'] as const,
-    policyNote: `Read-only OAW Profile 0.2 guidelines node compiled for ${opportunity.publisher}.`,
+    tags: ['oaw-profile-0.2', 'synthetic-preview-fixture', 'read-only'] as const,
+    policyNote: `Synthetic interoperability preview fixture (synthetic: true, fictional: true, .invalid URL) modeled on ${opportunity.publisher}. Read-only OAW Profile 0.2 test artifact; editing the URL alone does NOT create an authorized official publisher node.`,
   };
 
   const generated = generatePublisherNode(guidelinesPayload, config);
@@ -210,11 +249,13 @@ export function compileOpportunityToOawNode(
   const serialized = serializePublisherNode(generated.value);
 
   const headersContent = generateCloudflareHeadersFile();
+  const deployFileNames = [...Object.keys(serialized), '_headers'];
   const deployMdContent = generateDeployGuideMarkdown({
     publisher: opportunity.publisher,
     slug,
     networkName,
     originHint,
+    generatedFileNames: deployFileNames,
   });
 
   const encoder = new TextEncoder();
@@ -236,6 +277,7 @@ export function compileOpportunityToOawNode(
     slug,
     networkName,
     frontAgentName,
+    includeLinksFile,
     bundle: generated.value,
     checks,
     allChecksPassed,
@@ -243,15 +285,19 @@ export function compileOpportunityToOawNode(
   };
 }
 
-/** Compute hex SHA-256 digest for each compiled file using WebCrypto. */
+/**
+ * Compute hex SHA-256 digest for each compiled file using WebCrypto.
+ * Returns `null` for each file when `crypto.subtle` is unavailable (never
+ * fabricates a placeholder string that could be misread as a valid hash).
+ */
 export async function computeBundleChecksums(
   files: readonly CompiledDeployFile[],
-): Promise<Readonly<Record<string, string>>> {
-  const result: Record<string, string> = {};
+): Promise<Readonly<Record<string, string | null>>> {
+  const result: Record<string, string | null> = {};
   const subtle = typeof globalThis.crypto !== 'undefined' ? globalThis.crypto.subtle : undefined;
   if (subtle === undefined) {
     for (const file of files) {
-      result[file.fileName] = 'unavailable-in-non-secure-context';
+      result[file.fileName] = null;
     }
     return result;
   }
@@ -268,18 +314,30 @@ export async function computeBundleChecksums(
   return result;
 }
 
-/** Serialize the entire deployable node bundle into one portable JSON package. */
+/**
+ * Serialize the compiled preview bundle into one portable JSON package.
+ * Fail-closed: throws if any Profile 0.2 validation or regeneration check failed.
+ */
 export function serializeDeployPackageJson(
   compiled: CompiledOawNodeResult,
-  checksums: Readonly<Record<string, string>>,
+  checksums: Readonly<Record<string, string | null>>,
 ): string {
+  if (!compiled.allChecksPassed) {
+    throw new Error(
+      'Cannot export deploy bundle: one or more OAW Profile 0.2 validation checks failed.',
+    );
+  }
   return JSON.stringify(
     {
       schema: 'wavehunter-oaw-node-deploy-bundle/v1',
       protocolProfile: 'oaw-mvp-0.2',
+      fixtureKind: 'synthetic-interoperability-preview',
+      synthetic: true,
+      officialPublisherAuthorized: false,
       slug: compiled.slug,
       networkName: compiled.networkName,
       frontAgentName: compiled.frontAgentName,
+      includeLinksFile: compiled.includeLinksFile,
       allChecksPassed: compiled.allChecksPassed,
       files: compiled.files.map((file) => ({
         fileName: file.fileName,

@@ -1,14 +1,18 @@
 /**
- * OAW Publisher Node Deploy Studio.
+ * OAW Synthetic Publisher Node Preview Studio.
  *
- * Lets literary magazine editors, contributors, and hackathon judges compile
- * ANY WaveHunter Opportunity (real, custom, or live) into a deploy-ready
- * Open Agentic Web MVP Profile 0.2 static Publisher Node with live WebCrypto
+ * Compiles any WaveHunter Opportunity (built-in real, custom, live OAW, or
+ * synthetic demo) into a read-only **synthetic interoperability preview
+ * fixture** conforming to Open Agentic Web MVP Profile 0.2, with live WebCrypto
  * SHA-256 digests, Cloudflare Pages `_headers`, and bilingual DEPLOY.md.
+ *
+ * Fail-closed: copy and download actions are disabled whenever any validation
+ * or regeneration check fails, and unavailable WebCrypto digests are surfaced
+ * explicitly rather than formatted as fake `sha256:` hashes.
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import type { Opportunity } from '../domain/opportunity';
+import type { NodeStudioSourceGroup } from '../campaign/sourceMerge';
 import {
   compileOpportunityToOawNode,
   computeBundleChecksums,
@@ -19,7 +23,7 @@ import {
 import { useI18n } from '../i18n/I18nContext';
 
 interface OawNodeDeployStudioProps {
-  readonly opportunities: readonly Opportunity[];
+  readonly sourceGroups: readonly NodeStudioSourceGroup[];
 }
 
 function downloadTextFile(fileName: string, content: string, mimeType: string): void {
@@ -35,9 +39,13 @@ function downloadTextFile(fileName: string, content: string, mimeType: string): 
 }
 
 export function OawNodeDeployStudio({
-  opportunities,
+  sourceGroups,
 }: OawNodeDeployStudioProps): React.ReactElement {
   const { t } = useI18n();
+  const opportunities = useMemo(
+    () => sourceGroups.flatMap((group) => group.opportunities),
+    [sourceGroups],
+  );
   const [selectedOppId, setSelectedOppId] = useState<string>(() => opportunities[0]?.id ?? '');
   const selectedOpp = useMemo(
     () => opportunities.find((o) => o.id === selectedOppId) ?? opportunities[0],
@@ -57,7 +65,7 @@ export function OawNodeDeployStudio({
   );
   const [includeLinks, setIncludeLinks] = useState(true);
   const [activeFileName, setActiveFileName] = useState('agent-manifest.json');
-  const [checksums, setChecksums] = useState<Readonly<Record<string, string>>>({});
+  const [checksums, setChecksums] = useState<Readonly<Record<string, string | null>>>({});
   const [copiedFlag, setCopiedFlag] = useState(false);
 
   const handleSelectOpportunity = (oppId: string) => {
@@ -100,8 +108,10 @@ export function OawNodeDeployStudio({
     return compiled.files.find((f) => f.fileName === activeFileName) ?? compiled.files[0];
   }, [compiled, activeFileName]);
 
+  const canExport = compiled !== null && compiled.ok && compiled.allChecksPassed;
+
   const handleCopyActive = () => {
-    if (activeFile === undefined) return;
+    if (!canExport || activeFile === undefined) return;
     if (typeof navigator !== 'undefined' && navigator.clipboard !== undefined) {
       void navigator.clipboard.writeText(activeFile.content).then(() => {
         setCopiedFlag(true);
@@ -110,8 +120,39 @@ export function OawNodeDeployStudio({
     }
   };
 
+  const groupLabel = (groupId: NodeStudioSourceGroup['groupId']): string => {
+    switch (groupId) {
+      case 'built_in_real':
+        return t('nodeStudio.groupBuiltInReal');
+      case 'custom_real':
+        return t('nodeStudio.groupCustomReal');
+      case 'live_oaw':
+        return t('nodeStudio.groupLiveOaw');
+      case 'synthetic_demo':
+        return t('nodeStudio.groupSyntheticDemo');
+    }
+  };
+
   if (selectedOpp === undefined) {
-    return <></>;
+    return (
+      <section
+        className="panel studio-pro-panel"
+        aria-labelledby="oaw-node-studio-heading"
+        data-testid="oaw-node-deploy-studio"
+      >
+        <div className="studio-pro__header">
+          <div>
+            <span className="studio-pro__kicker">{t('nodeStudio.kicker')}</span>
+            <h2 id="oaw-node-studio-heading" className="studio-pro__title">
+              {t('nodeStudio.title')}
+            </h2>
+          </div>
+        </div>
+        <p className="studio-pro__notice" data-testid="node-studio-empty">
+          {t('nodeStudio.emptyCatalog')}
+        </p>
+      </section>
+    );
   }
 
   return (
@@ -138,7 +179,9 @@ export function OawNodeDeployStudio({
         )}
       </div>
 
-      <p className="studio-pro__notice">{t('nodeStudio.honestyNotice')}</p>
+      <p className="studio-pro__notice" data-testid="node-studio-honesty-notice">
+        {t('nodeStudio.honestyNotice')}
+      </p>
 
       <div className="studio-pro__form-grid">
         <label className="studio-pro__field studio-pro__field--full">
@@ -148,10 +191,14 @@ export function OawNodeDeployStudio({
             onChange={(e) => handleSelectOpportunity(e.currentTarget.value)}
             data-testid="node-studio-source-select"
           >
-            {opportunities.map((opp) => (
-              <option key={opp.id} value={opp.id}>
-                {opp.publisher} — {opp.title}
-              </option>
+            {sourceGroups.map((group) => (
+              <optgroup key={group.groupId} label={groupLabel(group.groupId)}>
+                {group.opportunities.map((opp) => (
+                  <option key={opp.id} value={opp.id}>
+                    {opp.publisher} — {opp.title}
+                  </option>
+                ))}
+              </optgroup>
             ))}
           </select>
         </label>
@@ -191,6 +238,7 @@ export function OawNodeDeployStudio({
             type="checkbox"
             checked={includeLinks}
             onChange={(e) => setIncludeLinks(e.currentTarget.checked)}
+            data-testid="node-studio-include-links"
           />
           <span>{t('nodeStudio.includeLinks')}</span>
         </label>
@@ -199,6 +247,12 @@ export function OawNodeDeployStudio({
       {compiled !== null && !compiled.ok && (
         <div className="studio-pro__error" role="alert" data-testid="node-studio-error">
           {compiled.errors.join(' | ')}
+        </div>
+      )}
+
+      {compiled !== null && compiled.ok && !compiled.allChecksPassed && (
+        <div className="studio-pro__error" role="alert" data-testid="node-studio-export-blocked">
+          {t('nodeStudio.exportBlockedReason')}
         </div>
       )}
 
@@ -230,9 +284,18 @@ export function OawNodeDeployStudio({
                     <li key={file.fileName} className="studio-pro__checksum-item">
                       <code>{file.fileName}</code>
                       <span className="tabular-num">{file.bytes} B</span>
-                      <code className="studio-pro__hash">
-                        {digest !== undefined ? `sha256:${digest.slice(0, 14)}` : '…'}
-                      </code>
+                      {digest === undefined ? (
+                        <code className="studio-pro__hash">…</code>
+                      ) : digest === null ? (
+                        <span
+                          className="badge badge--warn"
+                          data-testid="node-studio-hash-unavailable"
+                        >
+                          {t('nodeStudio.checksumUnavailable')}
+                        </span>
+                      ) : (
+                        <code className="studio-pro__hash">{`sha256:${digest.slice(0, 14)}`}</code>
+                      )}
                     </li>
                   );
                 })}
@@ -263,6 +326,7 @@ export function OawNodeDeployStudio({
                 <button
                   type="button"
                   className="btn btn--ghost"
+                  disabled={!canExport}
                   onClick={handleCopyActive}
                   data-testid="node-studio-copy-btn"
                 >
@@ -271,22 +335,27 @@ export function OawNodeDeployStudio({
                 <button
                   type="button"
                   className="btn btn--ghost"
-                  onClick={() =>
-                    downloadTextFile(activeFile.fileName, activeFile.content, activeFile.mimeType)
-                  }
+                  disabled={!canExport}
+                  onClick={() => {
+                    if (!canExport) return;
+                    downloadTextFile(activeFile.fileName, activeFile.content, activeFile.mimeType);
+                  }}
+                  data-testid="node-studio-download-file-btn"
                 >
                   {t('nodeStudio.downloadFile')}
                 </button>
                 <button
                   type="button"
                   className="btn btn--primary"
-                  onClick={() =>
+                  disabled={!canExport}
+                  onClick={() => {
+                    if (!canExport) return;
                     downloadTextFile(
                       `${compiled.slug}-oaw-node-bundle.json`,
                       serializeDeployPackageJson(compiled, checksums),
                       'application/json',
-                    )
-                  }
+                    );
+                  }}
                   data-testid="node-studio-export-bundle-btn"
                 >
                   {t('nodeStudio.downloadBundle')}

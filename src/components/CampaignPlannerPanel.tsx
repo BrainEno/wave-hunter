@@ -2,24 +2,28 @@
  * Multi-Wave Submission Campaign & Actionable Packet Studio.
  *
  * Mounted inside the Scheduler workspace so writers can plan a conflict-aware
- * 3-Wave submission campaign across all active magazines (built-in real,
- * custom, or live OAW nodes), generate blind-reading-safe English Submission
- * Packets, and log Wave 1 directly into their local Submission Tracker.
+ * 3-Wave submission campaign across merged real, custom, and verified
+ * non-synthetic live OAW markets, generate blind-review-aware English
+ * Submission Packets, and safely log Wave 1 as planned (unsubmitted, unpaid)
+ * entries into their local Submission Tracker.
  */
 
 import { useMemo, useState } from 'react';
-import { GENRES, type Genre, type Opportunity } from '../domain/opportunity';
+import { GENRES, type Genre } from '../domain/opportunity';
 import {
   buildSubmissionCampaign,
+  formatCampaignFeeLabel,
   type CampaignTarget,
   type CampaignWorkProfile,
 } from '../campaign/campaignPlanner';
 import { buildSubmissionPacket, type SubmissionPacket } from '../campaign/packetBuilder';
-import type { SubmissionRecord, TrackerState, TrackedWork } from '../tracker/types';
+import type { CrossCatalogMergeResult } from '../campaign/sourceMerge';
+import { buildWave1TrackerSync } from '../campaign/trackerSync';
+import type { TrackerState, WorkAiDisclosure } from '../tracker/types';
 import { useI18n } from '../i18n/I18nContext';
 
 interface CampaignPlannerPanelProps {
-  readonly opportunities: readonly Opportunity[];
+  readonly mergedCandidates: CrossCatalogMergeResult;
   readonly trackerState: TrackerState;
   readonly onTrackerStateChange: (next: TrackerState) => void;
   readonly defaultWordCount: number | null;
@@ -38,8 +42,25 @@ function downloadMarkdown(fileName: string, content: string): void {
   URL.revokeObjectURL(url);
 }
 
+function parseStrictInt(raw: string): number {
+  const trimmed = raw.trim();
+  if (trimmed === '' || !/^-?\d+$/.test(trimmed)) return Number.NaN;
+  return Number.parseInt(trimmed, 10);
+}
+
+function parseStrictDecimal(raw: string): number {
+  const trimmed = raw.trim();
+  if (trimmed === '') return Number.NaN;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function formatUsdDisplay(amount: number): string {
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+}
+
 export function CampaignPlannerPanel({
-  opportunities,
+  mergedCandidates,
   trackerState,
   onTrackerStateChange,
   defaultWordCount,
@@ -59,7 +80,7 @@ export function CampaignPlannerPanel({
   const [authorBio, setAuthorBio] = useState('');
   const [simultaneousAllowed, setSimultaneousAllowed] = useState(true);
   const [previouslyPublished, setPreviouslyPublished] = useState(false);
-  const [aiAssisted, setAiAssisted] = useState(false);
+  const [aiDisclosure, setAiDisclosure] = useState<WorkAiDisclosure>('none');
   const [showExcluded, setShowExcluded] = useState(false);
   const [activePacket, setActivePacket] = useState<{
     readonly target: CampaignTarget;
@@ -76,47 +97,54 @@ export function CampaignPlannerPanel({
       setGenre(found.genre);
       setWordCountInput(String(found.wordCount));
       setPreviouslyPublished(found.previouslyPublished);
-      setAiAssisted(found.aiDisclosure === 'assisted_drafting');
+      setAiDisclosure(found.aiDisclosure);
     }
   };
 
-  const workProfile = useMemo<CampaignWorkProfile>(() => {
-    const parsedWc = Number.parseInt(wordCountInput, 10);
-    return {
+  const workProfile = useMemo<CampaignWorkProfile>(
+    () => ({
       ...(selectedWorkId !== '' ? { workId: selectedWorkId } : {}),
       title: workTitle.trim() || 'Untitled Work',
       genre,
-      wordCount: Number.isFinite(parsedWc) && parsedWc > 0 ? parsedWc : 3500,
+      wordCount: parseStrictInt(wordCountInput),
       simultaneousAllowed,
       previouslyPublished,
-      aiAssisted,
+      aiDisclosure,
       authorName,
       authorBio,
-    };
-  }, [
-    selectedWorkId,
-    workTitle,
-    genre,
-    wordCountInput,
-    simultaneousAllowed,
-    previouslyPublished,
-    aiAssisted,
-    authorName,
-    authorBio,
-  ]);
+    }),
+    [
+      selectedWorkId,
+      workTitle,
+      genre,
+      wordCountInput,
+      simultaneousAllowed,
+      previouslyPublished,
+      aiDisclosure,
+      authorName,
+      authorBio,
+    ],
+  );
 
-  const plan = useMemo(() => {
-    const parsedBudget = Number(budgetInput);
-    const parsedMaxWave = Number.parseInt(maxWave1Input, 10);
-    return buildSubmissionCampaign({
-      work: workProfile,
-      opportunities,
+  const plan = useMemo(
+    () =>
+      buildSubmissionCampaign({
+        work: workProfile,
+        opportunities: mergedCandidates.opportunities,
+        trackerState,
+        asOfIso,
+        budgetUsd: parseStrictDecimal(budgetInput),
+        maxWave1Size: parseStrictInt(maxWave1Input),
+      }),
+    [
+      workProfile,
+      mergedCandidates.opportunities,
       trackerState,
       asOfIso,
-      budgetUsd: Number.isFinite(parsedBudget) && parsedBudget >= 0 ? parsedBudget : 0,
-      maxWave1Size: Number.isFinite(parsedMaxWave) && parsedMaxWave >= 1 ? parsedMaxWave : 4,
-    });
-  }, [workProfile, opportunities, trackerState, asOfIso, budgetInput, maxWave1Input]);
+      budgetInput,
+      maxWave1Input,
+    ],
+  );
 
   const handleOpenPacket = (target: CampaignTarget) => {
     const packet = buildSubmissionPacket(target, workProfile);
@@ -133,71 +161,26 @@ export function CampaignPlannerPanel({
     }
   };
 
+  const canLogWave1 =
+    plan.wave1.length > 0 && plan.inputErrors.length === 0 && plan.wave1Block === null;
+
   const handleLogWave1ToTracker = () => {
-    if (plan.wave1.length === 0) return;
-    const nowIso = new Date().toISOString();
-    let targetWorkId = selectedWorkId;
-    let nextWorks: readonly TrackedWork[] = trackerState.works;
-
-    if (targetWorkId === '') {
-      const existingByTitle = trackerState.works.find(
-        (w) => w.title.toLowerCase() === workProfile.title.toLowerCase(),
-      );
-      if (existingByTitle !== undefined) {
-        targetWorkId = existingByTitle.id;
-      } else {
-        targetWorkId = `work-campaign-${Date.now()}`;
-        const newWork: TrackedWork = {
-          id: targetWorkId,
-          title: workProfile.title,
-          genre: workProfile.genre,
-          wordCount: workProfile.wordCount,
-          language: 'en',
-          previouslyPublished: workProfile.previouslyPublished,
-          aiDisclosure: workProfile.aiAssisted ? 'assisted_drafting' : 'none',
-          createdAt: nowIso,
-          updatedAt: nowIso,
-        };
-        nextWorks = [newWork, ...trackerState.works];
-        setSelectedWorkId(targetWorkId);
-      }
+    if (!canLogWave1) return;
+    const syncResult = buildWave1TrackerSync({
+      plan,
+      work: workProfile,
+      trackerState,
+      nowIso: new Date().toISOString(),
+    });
+    if (selectedWorkId === '' && syncResult.targetWorkId !== '') {
+      setSelectedWorkId(syncResult.targetWorkId);
     }
-
-    const existingKeys = new Set(
-      trackerState.submissions.filter((s) => s.workId === targetWorkId).map((s) => s.opportunityId),
-    );
-
-    const newSubs: SubmissionRecord[] = [];
-    for (const target of plan.wave1) {
-      if (existingKeys.has(target.opportunity.id)) continue;
-      newSubs.push({
-        id: `sub-campaign-${target.opportunity.id}-${Date.now()}-${newSubs.length}`,
-        workId: targetWorkId,
-        opportunityId: target.opportunity.id,
-        publisherName: target.opportunity.publisher,
-        opportunityTitle: target.opportunity.title,
-        officialUrl: target.opportunity.officialSubmissionUrl,
-        status: 'planned',
-        submittedAt: nowIso.slice(0, 10),
-        ...(target.estimatedFeeUsd > 0
-          ? { feePaidAmount: target.estimatedFeeUsd, feePaidCurrency: 'USD' }
-          : {}),
-        notes: `Wave 1 Campaign (Fit ${target.score.total}/100)`,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      });
-    }
-
-    if (newSubs.length === 0) {
+    if (syncResult.addedCount === 0) {
       setLogBanner(t('campaign.alreadyLoggedNote'));
       return;
     }
-
-    onTrackerStateChange({
-      works: nextWorks,
-      submissions: [...newSubs, ...trackerState.submissions],
-    });
-    setLogBanner(`${t('campaign.loggedSuccess')} (+${newSubs.length})`);
+    onTrackerStateChange(syncResult.nextState);
+    setLogBanner(`${t('campaign.loggedSuccess')} (+${syncResult.addedCount})`);
   };
 
   const renderWaveColumn = (
@@ -225,10 +208,17 @@ export function CampaignPlannerPanel({
               <p className="campaign-card__sub">{target.opportunity.title}</p>
               <p className="campaign-card__reason">
                 {target.waveReason} ·{' '}
-                <span className="tabular-num">
-                  {target.estimatedFeeUsd === 0 ? '$0' : `$${target.estimatedFeeUsd}`}
+                <span className="tabular-num" data-testid={`campaign-fee-${target.opportunity.id}`}>
+                  {formatCampaignFeeLabel(target.feeAssessment)}
                 </span>
               </p>
+              {target.warnings.length > 0 && (
+                <ul className="campaign-card__warnings">
+                  {target.warnings.map((warning) => (
+                    <li key={warning}>{warning}</li>
+                  ))}
+                </ul>
+              )}
               <button
                 type="button"
                 className="btn btn--ghost campaign-card__btn"
@@ -261,13 +251,28 @@ export function CampaignPlannerPanel({
         <button
           type="button"
           className="btn btn--primary"
-          disabled={plan.wave1.length === 0}
+          disabled={!canLogWave1}
           onClick={handleLogWave1ToTracker}
           data-testid="campaign-log-wave1-btn"
         >
           {t('campaign.logWave1Btn')} ({plan.wave1.length})
         </button>
       </div>
+
+      <p className="studio-pro__notice" data-testid="campaign-source-summary">
+        {t('campaign.sourceSummaryLabel')}: {mergedCandidates.counts.builtInReal} real +{' '}
+        {mergedCandidates.counts.customReal} custom + {mergedCandidates.counts.liveOawVerified} live
+        OAW
+        {mergedCandidates.counts.excludedSyntheticLive > 0
+          ? ` (${mergedCandidates.counts.excludedSyntheticLive} ${t('campaign.syntheticIsolatedNote')})`
+          : ''}
+      </p>
+
+      {mergedCandidates.opportunities.length === 0 && (
+        <p className="studio-pro__error" role="status" data-testid="campaign-empty-catalog">
+          {t('campaign.emptyCatalog')}
+        </p>
+      )}
 
       {logBanner !== null && (
         <p className="studio-pro__success" role="status" data-testid="campaign-log-banner">
@@ -323,7 +328,7 @@ export function CampaignPlannerPanel({
           <span>{t('campaign.wordCountLabel')}</span>
           <input
             type="number"
-            min={50}
+            min={1}
             value={wordCountInput}
             onChange={(e) => setWordCountInput(e.currentTarget.value)}
             data-testid="campaign-wordcount-input"
@@ -335,6 +340,7 @@ export function CampaignPlannerPanel({
           <input
             type="number"
             min={0}
+            step="0.01"
             value={budgetInput}
             onChange={(e) => setBudgetInput(e.currentTarget.value)}
             data-testid="campaign-budget-input"
@@ -346,11 +352,25 @@ export function CampaignPlannerPanel({
           <input
             type="number"
             min={1}
-            max={10}
+            max={20}
             value={maxWave1Input}
             onChange={(e) => setMaxWave1Input(e.currentTarget.value)}
             data-testid="campaign-maxwave-input"
           />
+        </label>
+
+        <label className="studio-pro__field">
+          <span>{t('campaign.aiDisclosureLabel')}</span>
+          <select
+            value={aiDisclosure}
+            onChange={(e) => setAiDisclosure(e.currentTarget.value as WorkAiDisclosure)}
+            data-testid="campaign-ai-disclosure-select"
+          >
+            <option value="none">{t('campaign.aiNone')}</option>
+            <option value="editing_only">{t('campaign.aiEditingOnly')}</option>
+            <option value="assisted_drafting">{t('campaign.aiAssistedDrafting')}</option>
+            <option value="unspecified">{t('campaign.aiUnspecified')}</option>
+          </select>
         </label>
 
         <label className="studio-pro__field">
@@ -382,6 +402,7 @@ export function CampaignPlannerPanel({
             type="checkbox"
             checked={simultaneousAllowed}
             onChange={(e) => setSimultaneousAllowed(e.currentTarget.checked)}
+            data-testid="campaign-simultaneous-checkbox"
           />
           <span>{t('campaign.simultaneousAllowed')}</span>
         </label>
@@ -390,18 +411,29 @@ export function CampaignPlannerPanel({
             type="checkbox"
             checked={previouslyPublished}
             onChange={(e) => setPreviouslyPublished(e.currentTarget.checked)}
+            data-testid="campaign-reprint-checkbox"
           />
           <span>{t('campaign.previouslyPublished')}</span>
         </label>
-        <label className="studio-pro__checkbox">
-          <input
-            type="checkbox"
-            checked={aiAssisted}
-            onChange={(e) => setAiAssisted(e.currentTarget.checked)}
-          />
-          <span>{t('campaign.aiAssisted')}</span>
-        </label>
       </div>
+
+      {plan.inputErrors.length > 0 && (
+        <div className="studio-pro__error" role="alert" data-testid="campaign-input-errors">
+          <strong>{t('campaign.inputErrorHeading')}</strong>
+          <ul>
+            {plan.inputErrors.map((err) => (
+              <li key={err}>{err}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {plan.wave1Block !== null && (
+        <div className="studio-pro__error" role="alert" data-testid="campaign-wave1-block-banner">
+          <strong>{t('campaign.wave1BlockedHeading')}</strong>
+          <p>{plan.wave1Block.detail}</p>
+        </div>
+      )}
 
       <div className="campaign-stats" data-testid="campaign-stats">
         <div className="campaign-stat">
@@ -414,12 +446,18 @@ export function CampaignPlannerPanel({
         </div>
         <div className="campaign-stat">
           <span>{t('campaign.statWave1Fee')}</span>
-          <strong className="tabular-num">${plan.wave1EstimatedFeeUsd}</strong>
+          <strong className="tabular-num">{formatUsdDisplay(plan.wave1ConfirmedUsdFee)}</strong>
         </div>
         <div className="campaign-stat">
           <span>{t('campaign.statBudgetLeft')}</span>
-          <strong className="tabular-num">${plan.remainingBudgetUsd}</strong>
+          <strong className="tabular-num">{formatUsdDisplay(plan.remainingUsdBudget)}</strong>
         </div>
+        {plan.unverifiedFeeCount > 0 && (
+          <div className="campaign-stat">
+            <span>{t('campaign.statUnverifiedFees')}</span>
+            <strong className="tabular-num">{plan.unverifiedFeeCount}</strong>
+          </div>
+        )}
       </div>
 
       <div className="campaign-waves-grid">
@@ -436,7 +474,9 @@ export function CampaignPlannerPanel({
                 {t('campaign.packetHeading')} — {activePacket.target.opportunity.publisher}
               </h3>
               {activePacket.packet.blindReadingDetected && (
-                <span className="badge badge--warn">{t('campaign.blindModeActive')}</span>
+                <span className="badge badge--warn" data-testid="campaign-blind-badge">
+                  {t('campaign.blindModeActive')}
+                </span>
               )}
             </div>
             <button type="button" className="btn btn--ghost" onClick={() => setActivePacket(null)}>
