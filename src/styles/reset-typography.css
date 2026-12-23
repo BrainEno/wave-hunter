@@ -29,17 +29,35 @@ h1,
 h2,
 h3,
 .editorial-heading {
-  font-family: var(--font-serif);
+  font-family: var(--font-sans);
+  font-weight: 700;
   color: var(--text);
-  letter-spacing: -0.015em;
-  line-height: 1.24;
+  letter-spacing: -0.025em;
+  line-height: 1.22;
+}
+
+/* CJK optical calibration: slightly taller line-height and neutral tracking for Simplified Chinese */
+:lang(zh),
+:lang(zh-CN) {
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+}
+
+:lang(zh) h1,
+:lang(zh) h2,
+:lang(zh) h3,
+:lang(zh-CN) h1,
+:lang(zh-CN) h2,
+:lang(zh-CN) h3 {
+  letter-spacing: -0.01em;
+  line-height: 1.32;
 }
 
 code,
 pre,
 .tabular-num {
   font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 a {

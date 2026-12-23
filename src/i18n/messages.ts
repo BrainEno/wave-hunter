@@ -5,6 +5,7 @@
  * component enjoys full compile-time key checking and runtime parity tests.
  */
 
+import { AGENT_WORKBENCH_EN, AGENT_WORKBENCH_ZH } from './messages/agentWorkbench';
 import { CONFORMANCE_EN, CONFORMANCE_ZH } from './messages/conformance';
 import { CORE_EN, CORE_ZH } from './messages/core';
 import { DESIGN_EN, DESIGN_ZH } from './messages/design';
@@ -17,6 +18,7 @@ import type { Locale } from './types';
 export const EN_MESSAGES = {
   ...CORE_EN,
   ...WORKBENCH_EN,
+  ...AGENT_WORKBENCH_EN,
   ...TRACKER_EN,
   ...RIGHTS_EN,
   ...PREFLIGHT_EN,
@@ -29,6 +31,7 @@ export type MessageKey = keyof typeof EN_MESSAGES;
 export const ZH_CN_MESSAGES: Readonly<Record<MessageKey, string>> = {
   ...CORE_ZH,
   ...WORKBENCH_ZH,
+  ...AGENT_WORKBENCH_ZH,
   ...TRACKER_ZH,
   ...RIGHTS_ZH,
   ...PREFLIGHT_ZH,

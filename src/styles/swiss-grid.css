@@ -1,0 +1,447 @@
+/**
+ * WaveHunter — Swiss International Typographic Style Grid & Responsive System.
+ *
+ * Establishes a strict 12-column (desktop) / 8-column (tablet) / 4-column (mobile)
+ * architectural grid, hairline rules, container-query-aware OpportunityCard layout,
+ * and mobile overflow protection across 375px–1440px viewports in both EN and ZH-CN.
+ */
+
+/* --------------------------------------------------------------------------
+ * 1. Swiss Grid Tokens & Semantic Alias Harmonization
+ * -------------------------------------------------------------------------- */
+:root {
+  --grid-columns: 4;
+  --grid-gutter: 12px;
+  --grid-margin: 14px;
+  --swiss-rule: 1px solid var(--border);
+  --swiss-rule-strong: 2px solid var(--text);
+
+  /* Harmonize secondary token aliases used in discovery-views.css & subpanels */
+  --border-subtle: var(--hairline);
+  --border-default: var(--border);
+  --bg-surface: var(--surface);
+  --bg-sunken: var(--surface-sunken);
+  --ink-primary: var(--text);
+  --ink-secondary: var(--text-secondary);
+  --ink-muted: var(--muted);
+  --accent-primary: var(--accent);
+  --shadow-xs: var(--shadow);
+  --radius-md: var(--radius);
+  --motion-fast: var(--dur-fast);
+  --ease-standard: var(--ease-editorial);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --grid-columns: 8;
+    --grid-gutter: 16px;
+    --grid-margin: 24px;
+  }
+}
+
+@media (min-width: 1200px) {
+  :root {
+    --grid-columns: 12;
+    --grid-gutter: 24px;
+    --grid-margin: 32px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 2. Strict Global Horizontal Overflow Guardrails
+ * -------------------------------------------------------------------------- */
+html,
+body,
+#root,
+.app,
+.studio-shell,
+.studio-workspace,
+.studio-main {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+.studio-workspace > *,
+.studio-main > *,
+.content > *,
+.list > *,
+.detail > *,
+.panel > *,
+.subpanel > * {
+  min-width: 0;
+}
+
+/* --------------------------------------------------------------------------
+ * 3. Swiss Architectural Chrome & Masthead Calibration
+ * -------------------------------------------------------------------------- */
+.studio-masthead {
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.studio-masthead__title {
+  font-family: var(--font-sans);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.studio-masthead__subtitle {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.studio-sidebar {
+  border-right: 1px solid var(--border);
+}
+
+.panel,
+.filter-bar,
+.discovery-toolbar,
+.opp-detail,
+.detail,
+.catalog-table-view {
+  border-radius: var(--radius);
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.panel__head h2,
+.subpanel h3,
+.detail h2,
+.magazine-card__publisher {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* --------------------------------------------------------------------------
+ * 4. OpportunityCard (.card) — Mobile-First Swiss Typographic Card
+ *    Eliminates single-word title squeezing and badge overflow at 375px–420px.
+ * -------------------------------------------------------------------------- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.card {
+  container-type: inline-size;
+  container-name: opp-card;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  text-align: left;
+  padding: var(--space-card-pad);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius);
+  box-shadow: none;
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) var(--ease-editorial),
+    background-color var(--dur-fast) var(--ease-editorial);
+}
+
+.card:hover {
+  border-color: var(--border-strong);
+  border-left-color: var(--text);
+  background: var(--surface-hover);
+}
+
+.card--selected {
+  border-color: var(--accent-border);
+  border-left-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.card__head {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.card__title {
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  font-family: var(--font-sans);
+  font-size: 1.02rem;
+  font-weight: 700;
+  line-height: 1.34;
+  letter-spacing: -0.015em;
+  color: var(--text);
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 6px;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@container opp-card (min-width: 520px) {
+  .card__head {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .card__title {
+    flex: 1 1 260px;
+    width: auto;
+  }
+
+  .card__badges {
+    flex: 0 1 auto;
+    justify-content: flex-end;
+    max-width: 48%;
+  }
+}
+
+.card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 0;
+  min-width: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.card__publisher {
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.card__type {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.card__facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+  width: 100%;
+  min-width: 0;
+}
+
+.card__facts > div {
+  min-width: 0;
+}
+
+.card__facts dt {
+  margin: 0 0 2px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card__facts dd {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+@container opp-card (max-width: 310px) {
+  .card__facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * 5. Swiss Architectural Badges (Zero Overflow Guarantee)
+ * -------------------------------------------------------------------------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 2px 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  font-family: var(--font-sans);
+  font-size: 0.71rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.badge--ok {
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: color-mix(in srgb, var(--ok) 22%, transparent);
+}
+
+.badge--warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 24%, transparent);
+}
+
+.badge--danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 24%, transparent);
+}
+
+.badge--info {
+  background: var(--info-soft);
+  color: var(--info);
+  border-color: color-mix(in srgb, var(--info) 22%, transparent);
+}
+
+.badge--neutral {
+  background: var(--surface-sunken);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+
+:lang(zh-CN) .badge,
+:lang(zh-CN) .card__facts dt,
+:lang(zh-CN) .discovery-sort__label {
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+/* --------------------------------------------------------------------------
+ * 6. Responsive Content Grid, Detail Folio & Mobile Breakpoints
+ * -------------------------------------------------------------------------- */
+.content {
+  display: grid;
+  grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+  gap: var(--grid-gutter);
+  align-items: start;
+}
+
+.detail {
+  padding: var(--space-panel-pad);
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.detail__head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.detail__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.detail__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px 16px;
+}
+
+.catalog-table-view {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 960px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 767px) {
+  .studio-workspace {
+    padding: 12px var(--grid-margin) 40px;
+    gap: 14px;
+  }
+
+  .studio-masthead__inner {
+    padding: 10px var(--grid-margin);
+    gap: 10px;
+  }
+
+  .studio-masthead__controls {
+    width: 100%;
+    justify-content: flex-start;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .filter-bar {
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .filter-bar > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .discovery-toolbar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .discovery-toolbar__controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .magazine-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel,
+  .detail {
+    padding: 14px;
+  }
+
+  .card {
+    padding: 13px 14px;
+  }
+
+  .card__title {
+    font-size: 0.98rem;
+  }
+
+  .card__facts {
+    gap: 8px 10px;
+  }
+}
