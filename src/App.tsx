@@ -59,6 +59,15 @@ import {
 import { CampaignPlannerPanel } from './components/CampaignPlannerPanel';
 import { LiveDiscoveryHub } from './components/LiveDiscoveryHub';
 import { OawNodeDeployStudio } from './components/OawNodeDeployStudio';
+import { FictionalDemoSandboxBanner } from './components/FictionalDemoSandboxBanner';
+import {
+  buildDemoCampaignCandidates,
+  loadDemoTrackerState,
+  loadPersistedSandboxActive,
+  persistDemoTrackerState,
+  persistSandboxActive,
+  resetDemoTrackerState,
+} from './sandbox/demoSandbox';
 import { loadCustomOpportunities, persistCustomOpportunities } from './customCatalog/storage';
 import type { FederatedNodeQueryResult, FederatedOpportunityRecord } from './federation/types';
 import { CatalogQuickTable } from './components/discovery/CatalogQuickTable';
@@ -107,7 +116,9 @@ export function App(): React.ReactElement {
   const { locale, t, getLocalizedOpportunity } = useI18n();
   const { cycleTheme } = useTheme();
   const [catalogState, setCatalogState] = useState<CatalogState>({ kind: 'loading' });
-  const [catalogSource, setCatalogSource] = useState<CatalogSource>('real');
+  const [catalogSource, setCatalogSource] = useState<CatalogSource>(() =>
+    loadPersistedSandboxActive() ? 'synthetic' : 'real',
+  );
   const [query, setQuery] = useState<CatalogQuery>(DEFAULT_QUERY);
   const [queryError, setQueryError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -122,6 +133,9 @@ export function App(): React.ReactElement {
   );
   const [compareIds, setCompareIds] = useState<string[]>([]);
   const [trackerState, setTrackerState] = useState<TrackerState>(() => loadTrackerState());
+  const [demoTrackerState, setDemoTrackerState] = useState<TrackerState>(() =>
+    loadDemoTrackerState(),
+  );
   const [customOpportunities, setCustomOpportunities] = useState<readonly Opportunity[]>(
     () => loadCustomOpportunities().opportunities,
   );
@@ -165,6 +179,16 @@ export function App(): React.ReactElement {
   const handleTrackerStateChange = useCallback((next: TrackerState) => {
     setTrackerState(next);
     persistTrackerState(next);
+  }, []);
+
+  const handleDemoTrackerStateChange = useCallback((next: TrackerState) => {
+    setDemoTrackerState(next);
+    persistDemoTrackerState(next);
+  }, []);
+
+  const handleResetDemoSandbox = useCallback(() => {
+    const fresh = resetDemoTrackerState();
+    setDemoTrackerState(fresh);
   }, []);
 
   const sharedAuthorAttributes = useMemo(
@@ -286,6 +310,16 @@ export function App(): React.ReactElement {
       liveRecords,
     });
   }, [catalogState, customOpportunities, liveRecords]);
+
+  const demoCampaignCandidates = useMemo(() => {
+    if (catalogState.kind !== 'ready') {
+      return buildDemoCampaignCandidates({ syntheticDemo: [], realIdsToBlock: builtInRealIds });
+    }
+    return buildDemoCampaignCandidates({
+      syntheticDemo: catalogState.demoCatalog.opportunities,
+      realIdsToBlock: builtInRealIds,
+    });
+  }, [catalogState, builtInRealIds]);
 
   const nodeStudioSourceGroups = useMemo<readonly NodeStudioSourceGroup[]>(() => {
     if (catalogState.kind !== 'ready') return [];
@@ -429,6 +463,7 @@ export function App(): React.ReactElement {
 
   const handleSwitchCatalogSource = useCallback((next: CatalogSource) => {
     setCatalogSource(next);
+    persistSandboxActive(next === 'synthetic');
     setSelectedId(null);
     setCompareIds([]);
   }, []);
@@ -480,7 +515,16 @@ export function App(): React.ReactElement {
         />
       )}
       {catalogState.kind === 'ready' && catalogSource === 'synthetic' && (
-        <DemoBanner note={catalogState.demoCatalog.provenance.note} />
+        <>
+          <FictionalDemoSandboxBanner
+            activeTab={activeTab}
+            demoSubmissionCount={demoTrackerState.submissions.length}
+            onSelectTab={setActiveTab}
+            onResetDemo={handleResetDemoSandbox}
+            onExitSandbox={() => handleSwitchCatalogSource('real')}
+          />
+          <DemoBanner note={catalogState.demoCatalog.provenance.note} />
+        </>
       )}
       {catalogState.kind === 'ready' && (
         <AgentWorkbench catalog={catalogState.demoCatalog} realCatalog={catalogState.realCatalog} />
@@ -696,7 +740,7 @@ export function App(): React.ReactElement {
                     onApplyWordCount={setCheckerWordCount}
                   />
                   <EligibilityPanel
-                    entries={checkableEntries}
+                    entries={catalogSource === 'synthetic' ? demoEntries : checkableEntries}
                     selectedOpportunityId={checkerOpportunityId}
                     onSelectOpportunityId={setCheckerOpportunityId}
                     wordCount={checkerWordCount}
@@ -710,13 +754,19 @@ export function App(): React.ReactElement {
                 <div className="workspace-stack">
                   <CampaignPlannerPanel
                     mergedCandidates={campaignCandidateMerge}
-                    trackerState={trackerState}
-                    onTrackerStateChange={handleTrackerStateChange}
+                    demoCandidates={demoCampaignCandidates}
+                    isDemoSandbox={catalogSource === 'synthetic'}
+                    trackerState={catalogSource === 'synthetic' ? demoTrackerState : trackerState}
+                    onTrackerStateChange={
+                      catalogSource === 'synthetic'
+                        ? handleDemoTrackerStateChange
+                        : handleTrackerStateChange
+                    }
                     defaultWordCount={checkerWordCount}
                     asOfIso={asOfIso}
                   />
                   <SchedulerPanel
-                    entries={checkableEntries}
+                    entries={catalogSource === 'synthetic' ? demoEntries : checkableEntries}
                     wordCount={checkerWordCount}
                     asOfIso={asOfIso}
                   />
@@ -736,7 +786,13 @@ export function App(): React.ReactElement {
 
               {activeTab === 'nodes' && (
                 <div className="workspace-stack">
-                  <OawNodeDeployStudio sourceGroups={nodeStudioSourceGroups} />
+                  <OawNodeDeployStudio
+                    sourceGroups={
+                      catalogSource === 'synthetic'
+                        ? nodeStudioSourceGroups.filter((g) => g.groupId === 'synthetic_demo')
+                        : nodeStudioSourceGroups
+                    }
+                  />
                   <PublisherNodePanel />
                 </div>
               )}
@@ -754,10 +810,16 @@ export function App(): React.ReactElement {
                 <div className="workspace-stack">
                   <SubmissionTrackerPanel
                     opportunities={activeCatalog.opportunities}
-                    trackerState={trackerState}
-                    onTrackerStateChange={handleTrackerStateChange}
+                    trackerState={catalogSource === 'synthetic' ? demoTrackerState : trackerState}
+                    onTrackerStateChange={
+                      catalogSource === 'synthetic'
+                        ? handleDemoTrackerStateChange
+                        : handleTrackerStateChange
+                    }
                     defaultWordCount={checkerWordCount}
                     asOfIso={asOfIso}
+                    isDemoSandbox={catalogSource === 'synthetic'}
+                    onResetDemoSandbox={handleResetDemoSandbox}
                   />
                 </div>
               )}
@@ -772,7 +834,7 @@ export function App(): React.ReactElement {
                 <div className="workspace-stack">
                   <SubmissionPreflightPanel
                     opportunities={activeCatalog.opportunities}
-                    trackerState={trackerState}
+                    trackerState={catalogSource === 'synthetic' ? demoTrackerState : trackerState}
                     defaultWordCount={checkerWordCount}
                     asOfIso={asOfIso}
                   />

@@ -442,6 +442,11 @@ export function buildSubmissionCampaign(input: CampaignPlannerInput): Submission
       warnings.push('No verbatim guideline evidence recorded — verify rules on official page.');
     }
     const candidateSource = input.sourceById?.get(opportunity.id);
+    if (candidateSource === 'synthetic_demo') {
+      warnings.push(
+        'Fictional Demo Fixture — Schema-validated synthetic data only; NOT real-world publisher guidelines.',
+      );
+    }
     if (candidateSource === 'live_oaw_peer_attested') {
       warnings.push(
         'Peer-attested remote OAW node — NOT independently verified by WaveHunter. Manually verify publisher identity and official submission endpoint before submitting.',

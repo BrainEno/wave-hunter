@@ -18,12 +18,15 @@ import {
 } from '../campaign/campaignPlanner';
 import { buildSubmissionPacket, type SubmissionPacket } from '../campaign/packetBuilder';
 import type { CrossCatalogMergeResult } from '../campaign/sourceMerge';
+import type { DemoCampaignSourceResult } from '../sandbox/demoSandbox';
 import { buildWave1TrackerSync } from '../campaign/trackerSync';
 import type { TrackerState, WorkAiDisclosure } from '../tracker/types';
 import { useI18n } from '../i18n/I18nContext';
 
 interface CampaignPlannerPanelProps {
   readonly mergedCandidates: CrossCatalogMergeResult;
+  readonly demoCandidates?: DemoCampaignSourceResult;
+  readonly isDemoSandbox?: boolean;
   readonly trackerState: TrackerState;
   readonly onTrackerStateChange: (next: TrackerState) => void;
   readonly defaultWordCount: number | null;
@@ -61,11 +64,21 @@ function formatUsdDisplay(amount: number): string {
 
 export function CampaignPlannerPanel({
   mergedCandidates,
+  demoCandidates,
+  isDemoSandbox = false,
   trackerState,
   onTrackerStateChange,
   defaultWordCount,
   asOfIso,
 }: CampaignPlannerPanelProps): React.ReactElement {
+  const activeOpportunities =
+    isDemoSandbox && demoCandidates !== undefined
+      ? demoCandidates.opportunities
+      : mergedCandidates.opportunities;
+  const activeSourceById =
+    isDemoSandbox && demoCandidates !== undefined
+      ? demoCandidates.sourceById
+      : mergedCandidates.sourceById;
   const { t } = useI18n();
 
   const [selectedWorkId, setSelectedWorkId] = useState<string>('');
@@ -140,8 +153,8 @@ export function CampaignPlannerPanel({
     () =>
       buildSubmissionCampaign({
         work: workProfile,
-        opportunities: mergedCandidates.opportunities,
-        sourceById: mergedCandidates.sourceById,
+        opportunities: activeOpportunities,
+        sourceById: activeSourceById,
         trackerState,
         asOfIso,
         budgetUsd: parseStrictDecimal(budgetInput),
@@ -149,8 +162,8 @@ export function CampaignPlannerPanel({
       }),
     [
       workProfile,
-      mergedCandidates.opportunities,
-      mergedCandidates.sourceById,
+      activeOpportunities,
+      activeSourceById,
       trackerState,
       asOfIso,
       budgetInput,
@@ -294,22 +307,37 @@ export function CampaignPlannerPanel({
       </div>
 
       <p className="studio-pro__notice" data-testid="campaign-source-summary">
-        {t('campaign.sourceSummaryLabel')}: {mergedCandidates.counts.builtInReal}{' '}
-        {t('campaign.sourceCurated')} + {mergedCandidates.counts.customReal}{' '}
-        {t('campaign.sourceCustom')} + {mergedCandidates.counts.liveOawPeerAttested}{' '}
-        {t('campaign.sourcePeerAttested')}
-        {mergedCandidates.counts.excludedSyntheticLive > 0
-          ? ` (${mergedCandidates.counts.excludedSyntheticLive} ${t('campaign.syntheticIsolatedNote')})`
-          : ''}
+        {isDemoSandbox ? (
+          <>
+            {t('campaign.sourceSummaryLabel')}: {activeOpportunities.length}{' '}
+            {t('sandbox.fictionalFixturesLabel')} (0 real publishers)
+          </>
+        ) : (
+          <>
+            {t('campaign.sourceSummaryLabel')}: {mergedCandidates.counts.builtInReal}{' '}
+            {t('campaign.sourceCurated')} + {mergedCandidates.counts.customReal}{' '}
+            {t('campaign.sourceCustom')} + {mergedCandidates.counts.liveOawPeerAttested}{' '}
+            {t('campaign.sourcePeerAttested')}
+            {mergedCandidates.counts.excludedSyntheticLive > 0
+              ? ` (${mergedCandidates.counts.excludedSyntheticLive} ${t('campaign.syntheticIsolatedNote')})`
+              : ''}
+          </>
+        )}
       </p>
 
-      {mergedCandidates.counts.liveOawPeerAttested > 0 && (
+      {isDemoSandbox && (
+        <p className="studio-pro__notice" role="status" data-testid="campaign-demo-sandbox-notice">
+          {t('sandbox.campaignIsolationNotice')}
+        </p>
+      )}
+
+      {!isDemoSandbox && mergedCandidates.counts.liveOawPeerAttested > 0 && (
         <p className="studio-pro__error" role="status" data-testid="campaign-peer-attested-notice">
           {t('campaign.peerAttestedTrustNotice')}
         </p>
       )}
 
-      {mergedCandidates.opportunities.length === 0 && (
+      {activeOpportunities.length === 0 && (
         <p className="studio-pro__error" role="status" data-testid="campaign-empty-catalog">
           {t('campaign.emptyCatalog')}
         </p>

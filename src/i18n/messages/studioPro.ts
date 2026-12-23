@@ -44,6 +44,33 @@ export const STUDIO_PRO_EN = {
   'campaign.sourceCurated': 'curated real',
   'campaign.sourceCustom': 'user custom',
   'campaign.sourcePeerAttested': 'peer-attested remote OAW',
+  'sandbox.badge': 'FICTIONAL DEMO SANDBOX',
+  'sandbox.title': 'Isolated End-to-End Fictional Writer Journey',
+  'sandbox.promise':
+    'WaveHunter helps writers verify submission rules and plan submissions without uploading unpublished manuscripts.',
+  'sandbox.isolationNote':
+    'All publications, guidelines, campaigns, packets, and tracked works in this sandbox are 100% fictional and stored separately from your real Submission Tracker.',
+  'sandbox.loggedCountLabel': 'fictional demo submissions logged',
+  'sandbox.resetBtn': 'Reset Demo State',
+  'sandbox.fictionalFixturesLabel': 'fictional synthetic fixtures',
+  'sandbox.campaignIsolationNotice':
+    'Fictional Demo Sandbox active: Campaign Planner is isolated to schema-validated synthetic demo fixtures (0 real publishers). Planned submissions log only to the isolated Demo Tracker.',
+  'sandbox.exitBtn': 'Return to Real Catalog',
+  'sandbox.stepperAria': 'Fictional demo workflow steps',
+  'sandbox.stepDiscover': 'Discover',
+  'sandbox.stepEligibility': 'Eligibility & Word Count',
+  'sandbox.stepCompare': 'Compare',
+  'sandbox.stepCampaign': 'Campaign & Conflicts',
+  'sandbox.stepTracker': 'Demo Tracker',
+  'sandbox.campaignNotice':
+    'Fictional Demo Sandbox active: planning strictly over synthetic demo fixtures (0 real publishers). Schema-validated fixtures are NOT real-world publisher guidelines.',
+  'sandbox.sourceFictionalOnly': 'fictional demo fixtures (0 real publishers)',
+  'sandbox.logWave1Demo': 'Log Wave 1 to Isolated Demo Tracker',
+  'sandbox.sourceBadgeSynthetic': 'Fictional Demo Fixture',
+  'sandbox.demoTrackerBannerTitle': 'Isolated Fictional Demo Tracker',
+  'sandbox.demoTrackerBannerDesc':
+    'Entries here are stored strictly in the demo sandbox namespace and never enter your real Submission Tracker. Exports are stamped SYNTHETIC_DEMO_ONLY and cannot be imported as real submissions.',
+  'sandbox.demoTrackerResetBtn': 'Reset Demo Tracker',
   'campaign.peerAttestedTrustNotice':
     'Peer-attested remote OAW opportunities are NOT independently verified by WaveHunter. Manually verify publisher identity and official submission URLs before submitting.',
   'campaign.syntheticIsolatedNote': 'synthetic live fixture(s) excluded from real recommendations',
@@ -130,6 +157,32 @@ export const STUDIO_PRO_ZH: Readonly<Record<keyof typeof STUDIO_PRO_EN, string>>
   'campaign.sourceCurated': '本地精校真实刊物',
   'campaign.sourceCustom': '用户自定义刊物',
   'campaign.sourcePeerAttested': '远端对等声明 OAW 节点',
+  'sandbox.badge': '纯虚构演示沙盒',
+  'sandbox.title': '完全隔离的端到端虚构投稿演练流程',
+  'sandbox.promise': 'WaveHunter 帮助作者在不上传未发表手稿的前提下，核验投稿规则并规划投稿策略。',
+  'sandbox.isolationNote':
+    '本沙盒中的所有刊物、规则、投稿计划、材料包与追踪记录均 100% 为虚构数据，与真实投稿追踪器物理隔离。',
+  'sandbox.loggedCountLabel': '条虚构演示记录',
+  'sandbox.resetBtn': '一键重置演示状态',
+  'sandbox.fictionalFixturesLabel': '条虚构合成演示数据',
+  'sandbox.campaignIsolationNotice':
+    '虚构演示沙盒已启用：多波次投稿编排器仅使用通过 Schema 校验的虚构合成样本（0 家真实刊物），所记录的计划投稿仅写入独立演示追踪器。',
+  'sandbox.exitBtn': '返回真实目录',
+  'sandbox.stepperAria': '虚构演示工作流步骤',
+  'sandbox.stepDiscover': '发现机会',
+  'sandbox.stepEligibility': '资格与字数',
+  'sandbox.stepCompare': '横向对比',
+  'sandbox.stepCampaign': '战役与冲突',
+  'sandbox.stepTracker': '演示追踪器',
+  'sandbox.campaignNotice':
+    '纯虚构演示沙盒已启用：仅基于合成虚构夹具进行规划（0 家真实刊物）。通过 Schema 校验的夹具不代表真实世界出版方规则。',
+  'sandbox.sourceFictionalOnly': '家虚构演示夹具（0 家真实刊物）',
+  'sandbox.logWave1Demo': '将第一波写入隔离演示追踪器',
+  'sandbox.sourceBadgeSynthetic': '虚构演示夹具',
+  'sandbox.demoTrackerBannerTitle': '隔离的虚构演示追踪器',
+  'sandbox.demoTrackerBannerDesc':
+    '此处记录仅保存于演示沙盒独立命名空间，绝不写入你的真实投稿追踪器。导出文件均带 SYNTHETIC_DEMO_ONLY 标记，无法作为真实投稿导入。',
+  'sandbox.demoTrackerResetBtn': '重置演示追踪器',
   'campaign.peerAttestedTrustNotice':
     '远端对等声明（peer-attested）OAW 刊物未经 WaveHunter 独立核验。投递前请务必人工核实出版机构身份与官方投稿链接。',
   'campaign.syntheticIsolatedNote': '个合成演示实时节点已隔离，不混入真实推荐',

@@ -384,3 +384,122 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Fictional Demo Sandbox Banner & Stepper */
+.demo-sandbox-banner {
+  border: 2px solid var(--accent-primary, #1f4f46);
+  background: var(--surface-elevated, #f7f4ec);
+  border-radius: 6px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.demo-sandbox-banner__top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.demo-sandbox-banner__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.demo-sandbox-banner__pill {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: var(--accent-primary, #1f4f46);
+  color: #ffffff;
+  border-radius: 3px;
+}
+
+.demo-sandbox-banner__title {
+  font-size: 1rem;
+  color: var(--ink-primary, #1b1a17);
+}
+
+.demo-sandbox-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.demo-sandbox-banner__promise {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ink-primary, #1b1a17);
+}
+
+.demo-sandbox-banner__isolation {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--ink-secondary, #524f47);
+}
+
+.demo-sandbox-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.demo-sandbox-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--border-strong, #c5beb0);
+  background: var(--surface-card, #ffffff);
+  color: var(--ink-primary, #1b1a17);
+  border-radius: 4px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.demo-sandbox-step--active {
+  border-color: var(--accent-primary, #1f4f46);
+  background: var(--accent-primary, #1f4f46);
+  color: #ffffff;
+}
+
+.demo-sandbox-step__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(128, 128, 128, 0.18);
+}
+
+.demo-sandbox-step--active .demo-sandbox-step__num {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+.demo-tracker-banner {
+  border: 1.5px dashed var(--accent-primary, #1f4f46);
+  background: var(--surface-elevated, #f7f4ec);
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  margin-bottom: 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
