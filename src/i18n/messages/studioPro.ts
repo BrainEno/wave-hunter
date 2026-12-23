@@ -39,8 +39,13 @@ export const STUDIO_PRO_EN = {
   'campaign.kicker': 'MULTI-WAVE STRATEGY · ZERO MANUSCRIPT UPLOAD',
   'campaign.title': 'Submission Campaign & Packet Studio',
   'campaign.subtitle':
-    'Turn non-manuscript work metadata into a conflict-aware 3-Wave submission campaign across built-in real, custom, and verified non-synthetic live OAW markets, generate Submission Packets, and log Wave 1 as planned entries in Tracker.',
+    'Turn non-manuscript work metadata into a conflict-aware 3-Wave submission campaign across locally curated, user-created custom, and peer-attested remote OAW markets, generate Submission Packets, and log Wave 1 as planned entries in Tracker.',
   'campaign.sourceSummaryLabel': 'Candidate Pool',
+  'campaign.sourceCurated': 'curated real',
+  'campaign.sourceCustom': 'user custom',
+  'campaign.sourcePeerAttested': 'peer-attested remote OAW',
+  'campaign.peerAttestedTrustNotice':
+    'Peer-attested remote OAW opportunities are NOT independently verified by WaveHunter. Manually verify publisher identity and official submission URLs before submitting.',
   'campaign.syntheticIsolatedNote': 'synthetic live fixture(s) excluded from real recommendations',
   'campaign.emptyCatalog': 'No non-synthetic candidate markets are currently available.',
   'campaign.loadFromTracker': 'Auto-fill from Tracker Work',
@@ -120,8 +125,13 @@ export const STUDIO_PRO_ZH: Readonly<Record<keyof typeof STUDIO_PRO_EN, string>>
   'campaign.kicker': '多波次投稿策略 · 零稿件上传',
   'campaign.title': '多波次投稿战役与一键投稿包工作台',
   'campaign.subtitle':
-    '仅凭作品元数据即可跨内置真实刊物、自定义刊物与已验证非合成实时 OAW 节点生成冲突感知的三波次投稿方案，生成可执行投稿包，并将第一波以“计划中（未投递、未付费）”写入本地追踪器。',
+    '仅凭作品元数据即可跨本地精校目录、用户自定义刊物与远端对等声明（peer-attested）OAW 节点生成冲突感知的三波次投稿方案，生成可执行投稿包，并将第一波以“计划中（未投递、未付费）”写入本地追踪器。',
   'campaign.sourceSummaryLabel': '候选刊物来源池',
+  'campaign.sourceCurated': '本地精校真实刊物',
+  'campaign.sourceCustom': '用户自定义刊物',
+  'campaign.sourcePeerAttested': '远端对等声明 OAW 节点',
+  'campaign.peerAttestedTrustNotice':
+    '远端对等声明（peer-attested）OAW 刊物未经 WaveHunter 独立核验。投递前请务必人工核实出版机构身份与官方投稿链接。',
   'campaign.syntheticIsolatedNote': '个合成演示实时节点已隔离，不混入真实推荐',
   'campaign.emptyCatalog': '当前没有可用的非合成候选刊物。',
   'campaign.loadFromTracker': '从投稿追踪器自动填充作品',

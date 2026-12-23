@@ -274,7 +274,7 @@ export function App(): React.ReactElement {
         counts: {
           builtInReal: 0,
           customReal: 0,
-          liveOawVerified: 0,
+          liveOawPeerAttested: 0,
           excludedSyntheticLive: 0,
           skippedDuplicates: 0,
         },

@@ -62,7 +62,7 @@ test.describe('OAW Synthetic Node Preview Studio & Multi-Wave Campaign Studio', 
 
     const planner = page.getByTestId('campaign-planner-panel');
     await expect(planner).toBeVisible();
-    await expect(page.getByTestId('campaign-source-summary')).toContainText('25 real');
+    await expect(page.getByTestId('campaign-source-summary')).toContainText('25 curated real');
 
     // Verify invalid input shows explicit error banner and disables Wave 1 logging (no silent defaults)
     await page.getByTestId('campaign-wordcount-input').fill('');

@@ -155,10 +155,20 @@ export function buildSubmissionPacket(
     .replace(/^-+|-+$/g, '')
     .slice(0, 40);
 
+  const sourceLabel =
+    target.source === 'live_oaw_peer_attested'
+      ? 'Peer-attested remote OAW node (NOT independently verified by WaveHunter)'
+      : target.source === 'custom_real'
+        ? 'User-created custom publisher record'
+        : target.source === 'built_in_real'
+          ? 'Locally curated WaveHunter real publisher catalog'
+          : undefined;
+
   const markdown = [
     `# Submission Packet — ${opp.publisher} (Wave ${target.wave})`,
     '',
     `- **Opportunity**: ${opp.title}`,
+    ...(sourceLabel !== undefined ? [`- **Source Provenance**: ${sourceLabel}`] : []),
     `- **Official Submission URL**: ${opp.officialSubmissionUrl}`,
     `- **Work**: "${work.title}" (${work.genre}, ${work.wordCount.toLocaleString('en-US')} words)`,
     `- **AI Disclosure State**: \`${work.aiDisclosure}\``,
@@ -179,6 +189,11 @@ export function buildSubmissionPacket(
       : []),
     '## Pre-Flight Checklist',
     '',
+    ...(target.source === 'live_oaw_peer_attested'
+      ? [
+          `- [ ] **Peer-Attested Identity Check**: Confirm this remote OAW node is legitimately operated by ${opp.publisher} and verify the official submission URL independently before submitting.`,
+        ]
+      : []),
     `- [ ] Word count verified locally: **${work.wordCount.toLocaleString('en-US')} words**`,
     `- [ ] Submission fee: **${formatFeeChecklistLine(target)}**`,
     `- [ ] Deadline / window verified: **${formatDeadlineLine(target)}**`,

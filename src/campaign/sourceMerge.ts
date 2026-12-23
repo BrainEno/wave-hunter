@@ -1,16 +1,27 @@
 /**
  * Cross-Catalog Candidate Merging & Provenance Isolation.
  *
- * Combines built-in curated real publishers, user-created custom publishers,
- * and verified non-synthetic live OAW opportunities into a single deduplicated
- * collection without ever promoting synthetic demo/fictional records into
- * real-publisher campaign recommendations.
+ * Combines:
+ *   1. Locally curated built-in real publishers (`built_in_real`)
+ *   2. User-created custom publishers (`custom_real`)
+ *   3. Peer-attested non-synthetic remote OAW opportunities (`live_oaw_peer_attested`)
+ *
+ * Trust-boundary invariant:
+ *   Remote OAW records with `synthetic === false` are explicitly labeled
+ *   `live_oaw_peer_attested` — NEVER "independently verified" — because a remote
+ *   node's own declaration is peer-attested and does not prove official
+ *   publisher identity or authorization.
+ *
+ * Synthetic isolation invariant:
+ *   Synthetic live OAW demo nodes (`record.synthetic === true`) are strictly
+ *   isolated and counted in `excludedSyntheticLive` rather than mixed into
+ *   real-publisher campaign recommendations.
  */
 
 import type { Opportunity } from '../domain/opportunity';
 import type { FederatedOpportunityRecord } from '../federation/types';
 
-export type CampaignCandidateSource = 'built_in_real' | 'custom_real' | 'live_oaw_verified';
+export type CampaignCandidateSource = 'built_in_real' | 'custom_real' | 'live_oaw_peer_attested';
 
 export interface CrossCatalogMergeInput {
   readonly builtInReal: readonly Opportunity[];
@@ -24,21 +35,15 @@ export interface CrossCatalogMergeResult {
   readonly counts: {
     readonly builtInReal: number;
     readonly customReal: number;
-    readonly liveOawVerified: number;
+    readonly liveOawPeerAttested: number;
     readonly excludedSyntheticLive: number;
     readonly skippedDuplicates: number;
   };
 }
 
 /**
- * Merge all genuine (non-synthetic) opportunity sources for Campaign Planning:
- *   1. Built-in curated real publishers (highest ID precedence, never shadowed)
- *   2. User-created custom real publishers
- *   3. Non-synthetic live OAW publisher node opportunities (`record.synthetic === false`)
- *
- * Synthetic live OAW demo nodes (`record.synthetic === true`) are strictly
- * isolated and counted in `excludedSyntheticLive` rather than mixed into real
- * submission recommendations.
+ * Merge non-synthetic opportunity sources for Campaign Planning with strict
+ * ID precedence (`built_in_real` > `custom_real` > `live_oaw_peer_attested`).
  */
 export function mergeCampaignCandidateSources(
   input: CrossCatalogMergeInput,
@@ -49,7 +54,7 @@ export function mergeCampaignCandidateSources(
 
   let builtInRealCount = 0;
   let customRealCount = 0;
-  let liveOawVerifiedCount = 0;
+  let liveOawPeerAttestedCount = 0;
   let excludedSyntheticLive = 0;
   let skippedDuplicates = 0;
 
@@ -86,8 +91,8 @@ export function mergeCampaignCandidateSources(
     }
     seenIds.add(record.opportunity.id);
     opportunities.push(record.opportunity);
-    sourceById.set(record.opportunity.id, 'live_oaw_verified');
-    liveOawVerifiedCount += 1;
+    sourceById.set(record.opportunity.id, 'live_oaw_peer_attested');
+    liveOawPeerAttestedCount += 1;
   }
 
   return {
@@ -96,7 +101,7 @@ export function mergeCampaignCandidateSources(
     counts: {
       builtInReal: builtInRealCount,
       customReal: customRealCount,
-      liveOawVerified: liveOawVerifiedCount,
+      liveOawPeerAttested: liveOawPeerAttestedCount,
       excludedSyntheticLive,
       skippedDuplicates,
     },
@@ -109,7 +114,7 @@ export interface NodeStudioSourceGroup {
 }
 
 /**
- * Merge all available opportunities for the OAW Synthetic Fixture Studio,
+ * Merge all available opportunities for the OAW Synthetic Preview Studio,
  * deduplicated by ID while preserving explicit provenance groupings.
  */
 export function buildNodeStudioSourceGroups(input: {

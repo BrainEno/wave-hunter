@@ -87,10 +87,20 @@ export function CampaignPlannerPanel({
     readonly packet: SubmissionPacket;
   } | null>(null);
   const [logBanner, setLogBanner] = useState<string | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
   const [copiedMsg, setCopiedMsg] = useState<string | null>(null);
+
+  const validSelectedWorkId = useMemo(
+    () =>
+      selectedWorkId !== '' && trackerState.works.some((w) => w.id === selectedWorkId)
+        ? selectedWorkId
+        : '',
+    [selectedWorkId, trackerState.works],
+  );
 
   const handleSelectTrackerWork = (workId: string) => {
     setSelectedWorkId(workId);
+    setSyncError(null);
     const found = trackerState.works.find((w) => w.id === workId);
     if (found !== undefined) {
       setWorkTitle(found.title);
@@ -103,7 +113,7 @@ export function CampaignPlannerPanel({
 
   const workProfile = useMemo<CampaignWorkProfile>(
     () => ({
-      ...(selectedWorkId !== '' ? { workId: selectedWorkId } : {}),
+      ...(validSelectedWorkId !== '' ? { workId: validSelectedWorkId } : {}),
       title: workTitle.trim() || 'Untitled Work',
       genre,
       wordCount: parseStrictInt(wordCountInput),
@@ -114,7 +124,7 @@ export function CampaignPlannerPanel({
       authorBio,
     }),
     [
-      selectedWorkId,
+      validSelectedWorkId,
       workTitle,
       genre,
       wordCountInput,
@@ -131,6 +141,7 @@ export function CampaignPlannerPanel({
       buildSubmissionCampaign({
         work: workProfile,
         opportunities: mergedCandidates.opportunities,
+        sourceById: mergedCandidates.sourceById,
         trackerState,
         asOfIso,
         budgetUsd: parseStrictDecimal(budgetInput),
@@ -139,6 +150,7 @@ export function CampaignPlannerPanel({
     [
       workProfile,
       mergedCandidates.opportunities,
+      mergedCandidates.sourceById,
       trackerState,
       asOfIso,
       budgetInput,
@@ -166,13 +178,19 @@ export function CampaignPlannerPanel({
 
   const handleLogWave1ToTracker = () => {
     if (!canLogWave1) return;
+    setSyncError(null);
     const syncResult = buildWave1TrackerSync({
       plan,
       work: workProfile,
       trackerState,
       nowIso: new Date().toISOString(),
     });
-    if (selectedWorkId === '' && syncResult.targetWorkId !== '') {
+    if (!syncResult.ok) {
+      setSyncError(syncResult.error);
+      setLogBanner(null);
+      return;
+    }
+    if (validSelectedWorkId === '' && syncResult.targetWorkId !== '') {
       setSelectedWorkId(syncResult.targetWorkId);
     }
     if (syncResult.addedCount === 0) {
@@ -205,6 +223,22 @@ export function CampaignPlannerPanel({
                   {t('campaign.fitScore')} {target.score.total}
                 </span>
               </div>
+              {target.source === 'live_oaw_peer_attested' && (
+                <span
+                  className="badge badge--warn"
+                  data-testid={`campaign-source-badge-${target.opportunity.id}`}
+                >
+                  {t('campaign.sourcePeerAttested')}
+                </span>
+              )}
+              {target.source === 'custom_real' && (
+                <span
+                  className="badge badge--neutral"
+                  data-testid={`campaign-source-badge-${target.opportunity.id}`}
+                >
+                  {t('campaign.sourceCustom')}
+                </span>
+              )}
               <p className="campaign-card__sub">{target.opportunity.title}</p>
               <p className="campaign-card__reason">
                 {target.waveReason} ·{' '}
@@ -260,17 +294,30 @@ export function CampaignPlannerPanel({
       </div>
 
       <p className="studio-pro__notice" data-testid="campaign-source-summary">
-        {t('campaign.sourceSummaryLabel')}: {mergedCandidates.counts.builtInReal} real +{' '}
-        {mergedCandidates.counts.customReal} custom + {mergedCandidates.counts.liveOawVerified} live
-        OAW
+        {t('campaign.sourceSummaryLabel')}: {mergedCandidates.counts.builtInReal}{' '}
+        {t('campaign.sourceCurated')} + {mergedCandidates.counts.customReal}{' '}
+        {t('campaign.sourceCustom')} + {mergedCandidates.counts.liveOawPeerAttested}{' '}
+        {t('campaign.sourcePeerAttested')}
         {mergedCandidates.counts.excludedSyntheticLive > 0
           ? ` (${mergedCandidates.counts.excludedSyntheticLive} ${t('campaign.syntheticIsolatedNote')})`
           : ''}
       </p>
 
+      {mergedCandidates.counts.liveOawPeerAttested > 0 && (
+        <p className="studio-pro__error" role="status" data-testid="campaign-peer-attested-notice">
+          {t('campaign.peerAttestedTrustNotice')}
+        </p>
+      )}
+
       {mergedCandidates.opportunities.length === 0 && (
         <p className="studio-pro__error" role="status" data-testid="campaign-empty-catalog">
           {t('campaign.emptyCatalog')}
+        </p>
+      )}
+
+      {syncError !== null && (
+        <p className="studio-pro__error" role="alert" data-testid="campaign-sync-error">
+          {syncError}
         </p>
       )}
 
@@ -285,7 +332,7 @@ export function CampaignPlannerPanel({
           <label className="studio-pro__field studio-pro__field--full">
             <span>{t('campaign.loadFromTracker')}</span>
             <select
-              value={selectedWorkId}
+              value={validSelectedWorkId}
               onChange={(e) => handleSelectTrackerWork(e.currentTarget.value)}
               data-testid="campaign-tracker-work-select"
             >

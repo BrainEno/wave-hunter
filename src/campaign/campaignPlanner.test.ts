@@ -237,6 +237,8 @@ describe('P0.2 — SubmissionTracker Financial Data Integrity', () => {
       nowIso: '2026-12-23T12:00:00Z',
     });
 
+    expect(synced.ok).toBe(true);
+    if (!synced.ok) return;
     expect(synced.addedCount).toBe(1);
     const createdSub = synced.nextState.submissions[0];
     expect(createdSub?.status).toBe('planned');
@@ -260,8 +262,85 @@ describe('P0.2 — SubmissionTracker Financial Data Integrity', () => {
       trackerState: synced.nextState,
       nowIso: '2026-12-23T12:05:00Z',
     });
+    expect(secondSync.ok).toBe(true);
+    if (!secondSync.ok) return;
     expect(secondSync.addedCount).toBe(0);
     expect(secondSync.skippedDuplicateCount).toBe(1);
+  });
+
+  it('rejects nonexistent workId and invalid nowIso without creating orphan records or falling back to Date.now()', () => {
+    const openOpp = makeOpportunity({ id: 'opp-valid-free' });
+    const existingTracker: TrackerState = {
+      works: [
+        {
+          id: 'real-work-1',
+          title: 'Real Work',
+          genre: 'fiction',
+          wordCount: 3000,
+          language: 'en',
+          previouslyPublished: false,
+          aiDisclosure: 'none',
+          createdAt: '2026-12-01T00:00:00Z',
+          updatedAt: '2026-12-01T00:00:00Z',
+        },
+      ],
+      submissions: [],
+    };
+    const plan = buildSubmissionCampaign({
+      work: { ...SAMPLE_WORK, workId: 'real-work-1' },
+      opportunities: [openOpp],
+      trackerState: existingTracker,
+      asOfIso: '2026-12-23T00:00:00Z',
+      budgetUsd: 10,
+      maxWave1Size: 2,
+    });
+
+    // Nonexistent workId must fail closed (never create orphan SubmissionRecord)
+    const orphanAttempt = buildWave1TrackerSync({
+      plan,
+      work: { ...SAMPLE_WORK, workId: 'nonexistent-work-999' },
+      trackerState: existingTracker,
+      nowIso: '2026-12-23T12:00:00Z',
+    });
+    expect(orphanAttempt.ok).toBe(false);
+    if (!orphanAttempt.ok) {
+      expect(orphanAttempt.error).toContain('nonexistent-work-999');
+    }
+
+    // Invalid or empty nowIso must fail closed (never fall back to Date.now())
+    const badTimestamp = buildWave1TrackerSync({
+      plan,
+      work: { ...SAMPLE_WORK, workId: 'real-work-1' },
+      trackerState: existingTracker,
+      nowIso: 'not-a-real-timestamp',
+    });
+    expect(badTimestamp.ok).toBe(false);
+    if (!badTimestamp.ok) {
+      expect(badTimestamp.error).toContain('Invalid nowIso');
+    }
+
+    const emptyTimestamp = buildWave1TrackerSync({
+      plan,
+      work: { ...SAMPLE_WORK, workId: 'real-work-1' },
+      trackerState: existingTracker,
+      nowIso: '   ',
+    });
+    expect(emptyTimestamp.ok).toBe(false);
+
+    // Valid existing workId succeeds deterministically
+    const validSync = buildWave1TrackerSync({
+      plan,
+      work: { ...SAMPLE_WORK, workId: 'real-work-1' },
+      trackerState: existingTracker,
+      nowIso: '2026-12-23T12:00:00Z',
+    });
+    expect(validSync.ok).toBe(true);
+    if (validSync.ok) {
+      expect(validSync.targetWorkId).toBe('real-work-1');
+      expect(validSync.addedCount).toBe(1);
+      expect(validSync.nextState.works).toEqual(existingTracker.works);
+      expect(validSync.nextState.submissions[0]?.workId).toBe('real-work-1');
+    }
   });
 });
 
@@ -339,29 +418,140 @@ describe('P0.3 — Simultaneous-Submission Conflict Handling', () => {
     expect(plan.wave1Block?.blockingPublishers).toContain('Exclusive Review');
   });
 
-  it('holds unknown/conditional simultaneous policies out of Wave 1 with explicit warnings', () => {
-    const unknownSim = makeOpportunity({
-      id: 'opp-sim-unknown',
+  it('never dispatches unknown or conditional simultaneous policies into Wave 1 regardless of ranking order or empty Wave 1', () => {
+    // Unknown target ranked FIRST (free + exact genre + evidence -> outranks paid allowed B & C)
+    const unknownTop = makeOpportunity({
+      id: 'opp-unknown-top',
+      publisher: 'Alpha Unknown Review',
+      fee: { kind: 'known', amount: 0, currency: 'USD' },
       simultaneousSubmissions: 'unknown',
     });
-    const allowedSim = makeOpportunity({
-      id: 'opp-sim-allowed',
+    const conditionalTop = makeOpportunity({
+      id: 'opp-conditional-top',
+      publisher: 'Alpha Conditional Review',
+      fee: { kind: 'known', amount: 0, currency: 'USD' },
+      simultaneousSubmissions: 'conditional',
+    });
+    // Allowed targets with slightly lower score ($5 paid fee) so unknown/conditional rank FIRST
+    const allowedB = makeOpportunity({
+      id: 'opp-allowed-b',
+      publisher: 'Beta Allowed Review',
+      fee: { kind: 'known', amount: 5, currency: 'USD' },
       simultaneousSubmissions: 'allowed',
     });
+    const allowedC = makeOpportunity({
+      id: 'opp-allowed-c',
+      publisher: 'Gamma Allowed Review',
+      fee: { kind: 'known', amount: 5, currency: 'USD' },
+      simultaneousSubmissions: 'allowed',
+    });
+    // Unknown/conditional targets ranked LAST (different genre + paid fee -> lowest score)
+    const unknownLast = makeOpportunity({
+      id: 'opp-unknown-last',
+      publisher: 'Zeta Unknown Review',
+      genres: ['poetry'],
+      fee: { kind: 'known', amount: 10, currency: 'USD' },
+      simultaneousSubmissions: 'unknown',
+    });
+    const conditionalLast = makeOpportunity({
+      id: 'opp-conditional-last',
+      publisher: 'Zeta Conditional Review',
+      genres: ['poetry'],
+      fee: { kind: 'known', amount: 10, currency: 'USD' },
+      simultaneousSubmissions: 'conditional',
+    });
 
-    const plan = buildSubmissionCampaign({
+    // 1. Unknown ranked first alongside multiple allowed targets (no active Tracker subs)
+    const planUnknownFirst = buildSubmissionCampaign({
       work: SAMPLE_WORK,
-      opportunities: [unknownSim, allowedSim],
+      opportunities: [unknownTop, allowedB, allowedC],
       trackerState: { works: [], submissions: [] },
       asOfIso: '2026-12-23T00:00:00Z',
       budgetUsd: 20,
       maxWave1Size: 5,
     });
+    expect(planUnknownFirst.wave1.map((t) => t.opportunity.id)).toEqual([
+      'opp-allowed-b',
+      'opp-allowed-c',
+    ]);
+    const heldUnknownFirst = planUnknownFirst.wave2.find(
+      (t) => t.opportunity.id === 'opp-unknown-top',
+    );
+    expect(heldUnknownFirst?.waveReason).toContain('simultaneous-submission policy is unknown');
 
-    expect(plan.wave1.map((t) => t.opportunity.id)).toEqual(['opp-sim-allowed']);
-    const held = [...plan.wave2, ...plan.wave3].find((t) => t.opportunity.id === 'opp-sim-unknown');
-    expect(held).toBeDefined();
-    expect(held?.warnings.some((w) => w.toLowerCase().includes('simultaneous'))).toBe(true);
+    // 2. Conditional ranked first alongside multiple allowed targets
+    const planConditionalFirst = buildSubmissionCampaign({
+      work: SAMPLE_WORK,
+      opportunities: [conditionalTop, allowedB, allowedC],
+      trackerState: { works: [], submissions: [] },
+      asOfIso: '2026-12-23T00:00:00Z',
+      budgetUsd: 20,
+      maxWave1Size: 5,
+    });
+    expect(planConditionalFirst.wave1.map((t) => t.opportunity.id)).toEqual([
+      'opp-allowed-b',
+      'opp-allowed-c',
+    ]);
+    const heldCondFirst = planConditionalFirst.wave2.find(
+      (t) => t.opportunity.id === 'opp-conditional-top',
+    );
+    expect(heldCondFirst?.waveReason).toContain('simultaneous-submission policy is conditional');
+
+    // 3. Unknown & conditional ranked last alongside multiple allowed targets
+    const planMixed = buildSubmissionCampaign({
+      work: SAMPLE_WORK,
+      opportunities: [allowedB, allowedC, unknownLast, conditionalLast],
+      trackerState: { works: [], submissions: [] },
+      asOfIso: '2026-12-23T00:00:00Z',
+      budgetUsd: 50,
+      maxWave1Size: 5,
+    });
+    expect(planMixed.wave1.map((t) => t.opportunity.id)).toEqual([
+      'opp-allowed-b',
+      'opp-allowed-c',
+    ]);
+    expect(planMixed.wave2.map((t) => t.opportunity.id).sort()).toEqual([
+      'opp-conditional-last',
+      'opp-unknown-last',
+    ]);
+
+    // 4. No active submissions and empty Wave 1 with ONLY unknown/conditional candidates -> Wave 1 stays empty
+    const planOnlyUnverified = buildSubmissionCampaign({
+      work: SAMPLE_WORK,
+      opportunities: [unknownTop, conditionalTop],
+      trackerState: { works: [], submissions: [] },
+      asOfIso: '2026-12-23T00:00:00Z',
+      budgetUsd: 20,
+      maxWave1Size: 3,
+    });
+    expect(planOnlyUnverified.wave1).toEqual([]);
+    expect(planOnlyUnverified.wave2.length).toBe(2);
+
+    // 5. Existing active Tracker submission combined with unknown policy -> unknown still held out of Wave 1
+    const planWithActiveSub = buildSubmissionCampaign({
+      work: SAMPLE_WORK,
+      opportunities: [unknownTop, allowedB],
+      trackerState: {
+        works: [],
+        submissions: [
+          {
+            id: 'sub-existing-allowed',
+            workId: 'work-salt-clock',
+            opportunityId: 'other-allowed-journal',
+            publisherName: 'Other Allowed',
+            opportunityTitle: 'Call',
+            status: 'submitted',
+            createdAt: '2026-12-10T00:00:00Z',
+            updatedAt: '2026-12-10T00:00:00Z',
+          },
+        ],
+      },
+      asOfIso: '2026-12-23T00:00:00Z',
+      budgetUsd: 20,
+      maxWave1Size: 3,
+    });
+    expect(planWithActiveSub.wave1.map((t) => t.opportunity.id)).toEqual(['opp-allowed-b']);
+    expect(planWithActiveSub.wave2.map((t) => t.opportunity.id)).toEqual(['opp-unknown-top']);
   });
 });
 
@@ -411,13 +601,37 @@ describe('P1.1 — Cross-Catalog Source Merging & Synthetic Isolation', () => {
 
     expect(merged.opportunities.map((o) => o.id)).toEqual(['real-1', 'custom-1', 'live-real-1']);
     expect(merged.opportunities[0]?.publisher).toBe('Built-In Real');
+    expect(merged.sourceById.get('real-1')).toBe('built_in_real');
+    expect(merged.sourceById.get('custom-1')).toBe('custom_real');
+    expect(merged.sourceById.get('live-real-1')).toBe('live_oaw_peer_attested');
     expect(merged.counts).toEqual({
       builtInReal: 1,
       customReal: 1,
-      liveOawVerified: 1,
+      liveOawPeerAttested: 1,
       excludedSyntheticLive: 1,
       skippedDuplicates: 1,
     });
+
+    // Peer-attested remote OAW targets must carry explicit manual identity/endpoint warnings
+    const peerPlan = buildSubmissionCampaign({
+      work: SAMPLE_WORK,
+      opportunities: merged.opportunities,
+      sourceById: merged.sourceById,
+      trackerState: { works: [], submissions: [] },
+      asOfIso: '2026-12-23T00:00:00Z',
+      budgetUsd: 10,
+      maxWave1Size: 5,
+    });
+    const peerTarget = peerPlan.wave1.find((t) => t.opportunity.id === 'live-real-1');
+    expect(peerTarget?.source).toBe('live_oaw_peer_attested');
+    expect(
+      peerTarget?.warnings.some((w) => w.includes('NOT independently verified by WaveHunter')),
+    ).toBe(true);
+    if (peerTarget !== undefined) {
+      const peerPacket = buildSubmissionPacket(peerTarget, SAMPLE_WORK);
+      expect(peerPacket.markdown).toContain('Peer-attested remote OAW node');
+      expect(peerPacket.markdown).toContain('Peer-Attested Identity Check');
+    }
 
     const groups = buildNodeStudioSourceGroups({
       builtInReal: [builtIn],

@@ -20,6 +20,7 @@ import {
   type TrackerState,
   type WorkAiDisclosure,
 } from '../tracker/types';
+import type { CampaignCandidateSource } from './sourceMerge';
 
 export interface CampaignWorkProfile {
   readonly workId?: string;
@@ -36,6 +37,7 @@ export interface CampaignWorkProfile {
 export interface CampaignPlannerInput {
   readonly work: CampaignWorkProfile;
   readonly opportunities: readonly Opportunity[];
+  readonly sourceById?: ReadonlyMap<string, CampaignCandidateSource>;
   readonly trackerState: TrackerState;
   readonly asOfIso: string;
   readonly budgetUsd: number;
@@ -65,6 +67,7 @@ export interface FitScoreBreakdown {
 
 export interface CampaignTarget {
   readonly opportunity: Opportunity;
+  readonly source?: CampaignCandidateSource;
   readonly wave: 1 | 2 | 3;
   readonly feeAssessment: CampaignFeeAssessment;
   readonly score: FitScoreBreakdown;
@@ -314,6 +317,7 @@ export function buildSubmissionCampaign(input: CampaignPlannerInput): Submission
   const excluded: ExcludedOpportunity[] = [];
   const eligible: Array<{
     readonly opportunity: Opportunity;
+    readonly source?: CampaignCandidateSource;
     readonly feeAssessment: CampaignFeeAssessment;
     readonly score: FitScoreBreakdown;
     readonly requiresExclusiveHandling: boolean;
@@ -437,9 +441,16 @@ export function buildSubmissionCampaign(input: CampaignPlannerInput): Submission
     if (opportunity.evidence.length === 0) {
       warnings.push('No verbatim guideline evidence recorded — verify rules on official page.');
     }
+    const candidateSource = input.sourceById?.get(opportunity.id);
+    if (candidateSource === 'live_oaw_peer_attested') {
+      warnings.push(
+        'Peer-attested remote OAW node — NOT independently verified by WaveHunter. Manually verify publisher identity and official submission endpoint before submitting.',
+      );
+    }
 
     eligible.push({
       opportunity,
+      ...(candidateSource !== undefined ? { source: candidateSource } : {}),
       feeAssessment,
       score,
       requiresExclusiveHandling,
@@ -493,19 +504,54 @@ export function buildSubmissionCampaign(input: CampaignPlannerInput): Submission
 
     const fitsUsdBudget = usdFee !== null && spentUsd + usdFee <= budgetUsd + 1e-9;
 
-    const hasUnverifiedSimultaneousConflict =
-      (candidate.opportunity.simultaneousSubmissions === 'unknown' ||
-        candidate.opportunity.simultaneousSubmissions === 'conditional') &&
-      (activeSubsForWork.length > 0 || wave1.length > 0);
+    // Unknown or conditional simultaneous-submission policies must NEVER enter
+    // immediate Wave 1 dispatch regardless of candidate ranking or whether
+    // Wave 1 is currently empty.
+    const simPolicy = candidate.opportunity.simultaneousSubmissions;
+    const hasUnverifiedSimultaneousPolicy = simPolicy === 'unknown' || simPolicy === 'conditional';
+    const wave1HasUnverifiedSimultaneous = wave1.some(
+      (existing) =>
+        existing.opportunity.simultaneousSubmissions === 'unknown' ||
+        existing.opportunity.simultaneousSubmissions === 'conditional',
+    );
 
     const canJoinWave1 =
       wave1Block === null &&
       wave1.length < maxWave1Size &&
       fitsUsdBudget &&
       !hasUnverifiedFee &&
-      !hasUnverifiedSimultaneousConflict &&
+      !hasUnverifiedSimultaneousPolicy &&
+      !wave1HasUnverifiedSimultaneous &&
       !wave1HasExclusive &&
       (!candidate.requiresExclusiveHandling || wave1.length === 0);
+
+    const buildHoldReason = (fallback: string): string => {
+      if (wave1Block !== null) {
+        return 'Held from Wave 1 due to active Tracker exclusivity constraint';
+      }
+      if (candidate.feeAssessment.kind === 'unknown') {
+        return 'Held from Wave 1 — unknown fee requires manual verification';
+      }
+      if (candidate.feeAssessment.kind === 'paid_non_usd') {
+        return `Held from Wave 1 — non-USD fee (${candidate.feeAssessment.amount} ${candidate.feeAssessment.currency}) cannot be verified against USD budget`;
+      }
+      if (simPolicy === 'unknown') {
+        return 'Held from Wave 1 — simultaneous-submission policy is unknown and requires manual verification';
+      }
+      if (simPolicy === 'conditional') {
+        return 'Held from Wave 1 — simultaneous-submission policy is conditional and requires manual review';
+      }
+      if (!fitsUsdBudget) {
+        return 'Held from Wave 1 (exceeds Wave 1 USD budget)';
+      }
+      if (candidate.requiresExclusiveHandling) {
+        return 'Held from Wave 1 (requires exclusive submission window)';
+      }
+      if (wave1HasExclusive) {
+        return 'Held from Wave 1 (Wave 1 is occupied by an exclusive primary target)';
+      }
+      return fallback;
+    };
 
     if (canJoinWave1 && usdFee !== null) {
       spentUsd += usdFee;
@@ -514,6 +560,7 @@ export function buildSubmissionCampaign(input: CampaignPlannerInput): Submission
       }
       wave1.push({
         opportunity: candidate.opportunity,
+        ...(candidate.source !== undefined ? { source: candidate.source } : {}),
         wave: 1,
         feeAssessment: candidate.feeAssessment,
         score: candidate.score,
@@ -524,41 +571,26 @@ export function buildSubmissionCampaign(input: CampaignPlannerInput): Submission
           : 'Confirmed within USD budget & simultaneous policy',
       });
     } else if (wave2.length < maxWave1Size) {
-      let reason = 'Queued for Wave 2 replacement on first Wave 1 decision';
-      if (wave1Block !== null) {
-        reason = 'Held from Wave 1 due to active Tracker exclusivity constraint';
-      } else if (candidate.feeAssessment.kind === 'unknown') {
-        reason = 'Held from Wave 1 — unknown fee requires manual verification';
-      } else if (candidate.feeAssessment.kind === 'paid_non_usd') {
-        reason = `Held from Wave 1 — non-USD fee (${candidate.feeAssessment.amount} ${candidate.feeAssessment.currency}) cannot be verified against USD budget`;
-      } else if (!fitsUsdBudget) {
-        reason = 'Queued for Wave 2 (exceeds Wave 1 USD budget)';
-      } else if (hasUnverifiedSimultaneousConflict) {
-        reason = 'Held from Wave 1 — verify simultaneous-submission policy before co-submitting';
-      } else if (candidate.requiresExclusiveHandling) {
-        reason = 'Queued for Wave 2 (requires exclusive submission window)';
-      }
       wave2.push({
         opportunity: candidate.opportunity,
+        ...(candidate.source !== undefined ? { source: candidate.source } : {}),
         wave: 2,
         feeAssessment: candidate.feeAssessment,
         score: candidate.score,
         requiresExclusiveHandling: candidate.requiresExclusiveHandling,
         warnings: candidate.warnings,
-        waveReason: reason,
+        waveReason: buildHoldReason('Queued for Wave 2 replacement on first Wave 1 decision'),
       });
     } else {
       wave3.push({
         opportunity: candidate.opportunity,
+        ...(candidate.source !== undefined ? { source: candidate.source } : {}),
         wave: 3,
         feeAssessment: candidate.feeAssessment,
         score: candidate.score,
         requiresExclusiveHandling: candidate.requiresExclusiveHandling,
         warnings: candidate.warnings,
-        waveReason:
-          wave1Block !== null
-            ? 'Reserve queue (held until active Tracker exclusivity clears)'
-            : 'Reserve queue for subsequent cycle',
+        waveReason: buildHoldReason('Reserve queue for subsequent cycle'),
       });
     }
   }
