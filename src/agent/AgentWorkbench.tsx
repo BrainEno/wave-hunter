@@ -3,6 +3,7 @@ import type { Genre, OpportunityCatalog } from '../domain/opportunity';
 import { isIsoInstant } from '../domain/validation';
 import type { EligibilityReport } from '../eligibility/engine';
 import { useI18n } from '../i18n/I18nContext';
+import { attachNsDeployLocalizer } from './nsDeployLocalizer';
 import {
   SPECULATIVE_SHORT_STORY_PROFILE,
   SYNTHETIC_AUTHOR_PROFILE,
@@ -190,6 +191,7 @@ export function AgentWorkbench({
   realCatalog,
   initialAsOf,
 }: AgentWorkbenchProps): React.ReactElement {
+  const { locale: activeLocale } = useI18n();
   const hostRef = useRef<HTMLDivElement>(null);
   const securityRef = useRef<HardenedRuntime | null>(null);
   const coreStoreRef = useRef<MutableCoreActionStore | null>(null);
@@ -239,6 +241,11 @@ export function AgentWorkbench({
     });
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!expanded || hostRef.current === null) return;
+    return attachNsDeployLocalizer(hostRef.current, activeLocale);
+  }, [expanded, workbench.status, activeLocale]);
 
   useEffect(() => {
     return () => {

@@ -482,3 +482,393 @@
     justify-content: center;
   }
 }
+
+/* ── Swiss International Style Overrides for Embedded nsDeploy Runtime ────── */
+/* Overrides upstream BASE_CSS cleanly without modifying public/runtime/.      */
+.agent-workbench__runtime {
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  padding: 0;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+
+.agent-workbench__runtime .ns-app {
+  --ns-primary: var(--accent);
+  --ns-bg: var(--surface);
+  --ns-panel: var(--surface);
+  --ns-panelbg: var(--surface-sunken);
+  --ns-surface: var(--surface-sunken);
+  --ns-border: var(--border);
+  --ns-fg: var(--text);
+  --ns-text: var(--text);
+  --ns-muted: var(--text-secondary);
+  display: grid !important;
+  grid-template-columns: minmax(0, 1.75fr) minmax(260px, 0.85fr) !important;
+  grid-template-rows: auto auto !important;
+  column-gap: 16px !important;
+  row-gap: 16px !important;
+  padding: 0 18px 18px !important;
+  font-family: var(--font-sans) !important;
+  color: var(--text) !important;
+  background: var(--surface) !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+
+.agent-workbench__runtime .ns-header {
+  grid-column: 1 / -1 !important;
+  grid-row: 1 !important;
+  margin: 0 -18px !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 10px 12px !important;
+  padding: 14px 18px !important;
+  background: var(--surface-sunken) !important;
+  border-bottom: 2px solid var(--text) !important;
+  border-top: none !important;
+}
+
+.agent-workbench__runtime .ns-title {
+  font-family: var(--font-sans) !important;
+  font-size: 0.98rem !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.015em;
+  color: var(--text) !important;
+}
+
+.agent-workbench__runtime .ns-breadcrumb {
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  color: var(--muted) !important;
+  background: transparent !important;
+  border: none !important;
+}
+
+.agent-workbench__runtime .ns-llmbadge {
+  margin-left: auto !important;
+  font-family: var(--font-mono) !important;
+  font-size: 0.7rem !important;
+  font-weight: 600 !important;
+  padding: 3px 9px !important;
+  border-radius: var(--radius-xs) !important;
+  border: 1px solid var(--border) !important;
+}
+
+.agent-workbench__runtime .ns-llmbadge.error {
+  background: var(--danger-soft) !important;
+  color: var(--danger) !important;
+  border-color: color-mix(in srgb, var(--danger) 35%, transparent) !important;
+}
+
+.agent-workbench__runtime .ns-llmbadge.pending,
+.agent-workbench__runtime .ns-llmbadge.mock {
+  background: var(--warn-soft) !important;
+  color: var(--warn) !important;
+  border-color: color-mix(in srgb, var(--warn) 35%, transparent) !important;
+}
+
+.agent-workbench__runtime .ns-llmbadge.real,
+.agent-workbench__runtime .ns-llmbadge.ok {
+  background: var(--ok-soft) !important;
+  color: var(--ok) !important;
+  border-color: color-mix(in srgb, var(--ok) 35%, transparent) !important;
+}
+
+.agent-workbench__runtime .ns-devtoggle {
+  font-family: var(--font-sans) !important;
+  font-size: 0.76rem !important;
+  font-weight: 600 !important;
+  padding: 5px 10px !important;
+  border-radius: var(--radius-xs) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--border) !important;
+  cursor: pointer;
+}
+
+.agent-workbench__runtime .ns-devtoggle:hover,
+.agent-workbench__runtime .ns-devtoggle.on {
+  border-color: var(--text) !important;
+  background: var(--text) !important;
+  color: var(--surface) !important;
+}
+
+.agent-workbench__runtime .ns-main {
+  grid-column: 1 !important;
+  grid-row: 2 !important;
+  display: block !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding: 0 !important;
+}
+
+.agent-workbench__runtime .ns-split {
+  display: none !important;
+}
+
+.agent-workbench__runtime .ns-chat {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  width: 100% !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--surface) !important;
+  padding: 14px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.agent-workbench__runtime .ns-msgs {
+  flex: 0 0 auto !important;
+  max-height: 240px !important;
+  overflow-y: auto !important;
+  padding: 0 2px !important;
+}
+
+.agent-workbench__runtime .ns-msg.bot {
+  max-width: 100% !important;
+  background: var(--surface-sunken) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--hairline) !important;
+  border-radius: var(--radius-xs) !important;
+  font-size: 0.84rem !important;
+  line-height: 1.55 !important;
+  padding: 10px 12px !important;
+}
+
+.agent-workbench__runtime .ns-actions-summary,
+.agent-workbench__runtime details.ns-actions {
+  border: 1px solid var(--hairline) !important;
+  border-radius: var(--radius-xs) !important;
+  background: var(--surface-sunken) !important;
+  padding: 8px 12px !important;
+  font-size: 0.8rem !important;
+  color: var(--text-secondary) !important;
+}
+
+.agent-workbench__runtime .ns-settings {
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-xs) !important;
+  background: var(--surface-sunken) !important;
+  padding: 12px 14px !important;
+  overflow: visible !important;
+}
+
+.agent-workbench__runtime .ns-settings > summary {
+  padding: 0 !important;
+  font-weight: 700 !important;
+  font-size: 0.84rem !important;
+  color: var(--text) !important;
+  cursor: pointer;
+}
+
+.agent-workbench__runtime .ns-settings-body {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 12px !important;
+  margin-top: 12px !important;
+  padding: 0 !important;
+  overflow: visible !important;
+}
+
+.agent-workbench__runtime .ns-settings-body label {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: var(--text-secondary) !important;
+}
+
+.agent-workbench__runtime .ns-settings-body input,
+.agent-workbench__runtime .ns-settings-body select,
+.agent-workbench__runtime .ns-input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 8px 10px !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-xs) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.84rem !important;
+}
+
+.agent-workbench__runtime .ns-key-help {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-left: 3px solid var(--accent) !important;
+  border-radius: var(--radius-xs) !important;
+  padding: 12px 14px !important;
+  color: var(--text) !important;
+  font-size: 0.82rem !important;
+  line-height: 1.55 !important;
+}
+
+.agent-workbench__runtime .ns-key-help strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.84rem !important;
+  color: var(--text) !important;
+}
+
+.agent-workbench__runtime .ns-key-help p {
+  margin: 0 0 8px !important;
+  color: var(--text-secondary) !important;
+}
+
+.agent-workbench__runtime .ns-key-help > a {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--accent) !important;
+  font-weight: 600 !important;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.agent-workbench__runtime .ns-key-providers {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)) !important;
+  gap: 8px !important;
+  margin: 8px 0 !important;
+}
+
+.agent-workbench__runtime .ns-key-providers a {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+  padding: 8px 10px !important;
+  background: var(--surface-sunken) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-xs) !important;
+  color: var(--text) !important;
+  font-weight: 600 !important;
+  font-size: 0.8rem !important;
+  text-decoration: none !important;
+  transition: border-color 120ms ease;
+}
+
+.agent-workbench__runtime .ns-key-providers a:hover {
+  border-color: var(--accent) !important;
+}
+
+.agent-workbench__runtime .ns-key-providers a small {
+  color: var(--muted) !important;
+  font-weight: 400 !important;
+  font-size: 0.72rem !important;
+}
+
+.agent-workbench__runtime .ns-hint {
+  font-size: 0.75rem !important;
+  color: var(--muted) !important;
+  line-height: 1.45 !important;
+  margin-top: 0 !important;
+}
+
+.agent-workbench__runtime #ns-apply,
+.agent-workbench__runtime .ns-send {
+  background: var(--text) !important;
+  color: var(--surface) !important;
+  border: 1px solid var(--text) !important;
+  border-radius: var(--radius-xs) !important;
+  padding: 8px 14px !important;
+  font-family: var(--font-sans) !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
+.agent-workbench__runtime #ns-apply:hover,
+.agent-workbench__runtime .ns-send:hover {
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
+  color: #ffffff !important;
+}
+
+.agent-workbench__runtime .ns-agents,
+.agent-workbench__runtime .ns-dev {
+  grid-column: 2 !important;
+  grid-row: 2 !important;
+  align-self: start !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-sm) !important;
+  background: var(--surface-sunken) !important;
+  padding: 14px !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+.agent-workbench__runtime .ns-agents h3,
+.agent-workbench__runtime .ns-dev h3 {
+  margin: 0 0 10px !important;
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+  color: var(--muted) !important;
+}
+
+:lang(zh-CN) .agent-workbench__runtime .ns-agents h3,
+:lang(zh-CN) .agent-workbench__runtime .ns-dev h3 {
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+}
+
+.agent-workbench__runtime #ns-anodes > div,
+.agent-workbench__runtime .ns-anode {
+  background: var(--surface) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius-xs) !important;
+  padding: 10px 12px !important;
+  color: var(--text) !important;
+}
+
+.agent-workbench__runtime .ns-inputbar {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
+  padding: 10px 0 0 !important;
+  border-top: 1px solid var(--hairline) !important;
+}
+
+.agent-workbench__runtime .ns-inputbar .ns-input {
+  flex: 1 1 200px !important;
+}
+
+@media (max-width: 960px) {
+  .agent-workbench__runtime .ns-app {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto auto auto !important;
+  }
+
+  .agent-workbench__runtime .ns-main {
+    grid-column: 1 !important;
+    grid-row: 2 !important;
+  }
+
+  .agent-workbench__runtime .ns-agents,
+  .agent-workbench__runtime .ns-dev {
+    grid-column: 1 !important;
+    grid-row: 3 !important;
+  }
+}

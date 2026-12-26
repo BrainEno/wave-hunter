@@ -81,15 +81,12 @@ import {
 } from './components/discovery/catalogViewLogic';
 import { MagazineGridView } from './components/discovery/MagazineGridView';
 import { CommandPalette } from './components/shell/CommandPalette';
-import { DesignSystemShowcaseDrawer } from './components/shell/DesignSystemShowcaseDrawer';
 import type { WorkspaceTab } from './components/shell/navigationConfig';
 import { PrintMonographHeader } from './design-system/patterns/PrintMonographHeader';
-import { ShortcutsModal } from './components/shell/ShortcutsModal';
 import { StudioFooter } from './components/shell/StudioFooter';
 import { StudioMasthead } from './components/shell/StudioMasthead';
 import { StudioOverviewStrip } from './components/shell/StudioOverviewStrip';
 import { WorkspaceSidebarNav } from './components/shell/WorkspaceSidebarNav';
-import { useTheme } from './design-system/theme/ThemeContext';
 
 type CatalogState =
   | { readonly kind: 'loading' }
@@ -114,7 +111,6 @@ function queryToSearchParams(query: CatalogQuery): URLSearchParams {
 
 export function App(): React.ReactElement {
   const { locale, t, getLocalizedOpportunity } = useI18n();
-  const { cycleTheme } = useTheme();
   const [catalogState, setCatalogState] = useState<CatalogState>({ kind: 'loading' });
   const [catalogSource, setCatalogSource] = useState<CatalogSource>(() =>
     loadPersistedSandboxActive() ? 'synthetic' : 'real',
@@ -141,8 +137,6 @@ export function App(): React.ReactElement {
   );
   const [liveRecords, setLiveRecords] = useState<readonly FederatedOpportunityRecord[]>([]);
   const [commandOpen, setCommandOpen] = useState(false);
-  const [designDrawerOpen, setDesignDrawerOpen] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [catalogViewMode, setCatalogViewMode] = useState<CatalogViewMode>('split');
   const [quickFilters, setQuickFilters] = useState<readonly CatalogQuickFilterId[]>([]);
   const [sortMode, setSortMode] = useState<CatalogSortMode>('default');
@@ -153,28 +147,11 @@ export function App(): React.ReactElement {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandOpen((prev) => !prev);
-        return;
-      }
-      if (event.altKey && event.key.toLowerCase() === 't') {
-        event.preventDefault();
-        cycleTheme();
-        return;
-      }
-      const target = event.target as HTMLElement | null;
-      const isEditable =
-        target !== null &&
-        (target.tagName === 'INPUT' ||
-          target.tagName === 'TEXTAREA' ||
-          target.tagName === 'SELECT' ||
-          target.isContentEditable);
-      if (!isEditable && event.key === '?') {
-        event.preventDefault();
-        setShortcutsOpen((prev) => !prev);
       }
     };
     window.addEventListener('keydown', onGlobalKeyDown);
     return () => window.removeEventListener('keydown', onGlobalKeyDown);
-  }, [cycleTheme]);
+  }, []);
 
   const handleTrackerStateChange = useCallback((next: TrackerState) => {
     setTrackerState(next);
@@ -502,11 +479,7 @@ export function App(): React.ReactElement {
 
   return (
     <div className="app">
-      <StudioMasthead
-        onOpenCommandPalette={() => setCommandOpen(true)}
-        onOpenDesignSystem={() => setDesignDrawerOpen(true)}
-        onOpenShortcuts={() => setShortcutsOpen(true)}
-      />
+      <StudioMasthead onOpenCommandPalette={() => setCommandOpen(true)} />
 
       {catalogState.kind === 'ready' && catalogSource === 'real' && (
         <RealCatalogBanner
@@ -855,10 +828,7 @@ export function App(): React.ReactElement {
         </main>
       )}
 
-      <StudioFooter
-        onOpenCommandPalette={() => setCommandOpen(true)}
-        onOpenDesignSystem={() => setDesignDrawerOpen(true)}
-      />
+      <StudioFooter onOpenCommandPalette={() => setCommandOpen(true)} />
 
       <CommandPalette
         open={commandOpen}
@@ -867,13 +837,6 @@ export function App(): React.ReactElement {
         onSelectPublisher={handleJumpToPublisher}
         opportunities={activeCatalog?.opportunities ?? []}
       />
-
-      <DesignSystemShowcaseDrawer
-        open={designDrawerOpen}
-        onClose={() => setDesignDrawerOpen(false)}
-      />
-
-      <ShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </div>
   );
 }

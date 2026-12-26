@@ -1,8 +1,9 @@
 /**
- * Bespoke WaveHunter Editorial Crest ("Atelier Press" Wave + Fountain Nib Seal)
- * and ornamental literary dividers.
+ * WaveHunter Swiss International Typographic Brand Mark.
  *
- * 100% inline SVG — zero external assets, zero CSP overhead.
+ * Architectural square emblem combining three precision geometric wave crests
+ * with a Swiss Signal Red (#E6392E) crest beacon — 100% inline SVG, zero
+ * external network assets, theme-aware across Swiss Light and Swiss Dark.
  */
 
 export interface BrandMarkProps {
@@ -10,10 +11,6 @@ export interface BrandMarkProps {
   readonly className?: string;
 }
 
-/**
- * WaveHunter monogram: an archival vermilion-bordered seal enclosing a crisp
- * ocean wave cresting into a fountain-pen nib.
- */
 export function BrandMark({ size = 40, className }: BrandMarkProps): React.ReactElement {
   return (
     <svg
@@ -25,56 +22,37 @@ export function BrandMark({ size = 40, className }: BrandMarkProps): React.React
       className={className ? `brand-mark ${className}` : 'brand-mark'}
       aria-hidden="true"
     >
-      <rect
-        x="2"
-        y="2"
-        width="40"
-        height="40"
-        rx="10"
-        fill="var(--accent)"
-        fillOpacity="0.1"
-        stroke="var(--accent)"
-        strokeWidth="1.5"
-      />
-      <rect
-        x="5.5"
-        y="5.5"
-        width="33"
-        height="33"
-        rx="7"
-        stroke="var(--brass)"
-        strokeOpacity="0.45"
-        strokeWidth="1"
-        strokeDasharray="2 2"
-      />
-      {/* Fountain nib silhouette */}
+      <rect width="44" height="44" rx="9" fill="var(--text)" />
+      {/* Primary geometric wave crest */}
       <path
-        d="M22 9L28.5 21.5L22 25.5L15.5 21.5L22 9Z"
-        stroke="var(--accent)"
-        strokeWidth="1.7"
-        strokeLinejoin="round"
-        fill="var(--surface)"
+        d="M8 31.5C12.2 26.2 16.8 26.2 21 31.5C25.2 36.8 29.8 36.8 36 28.5"
+        stroke="var(--surface)"
+        strokeWidth="3.2"
+        strokeLinecap="square"
       />
-      <path d="M22 9V18.5" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" />
-      <circle cx="22" cy="19.5" r="1.4" fill="var(--accent)" />
-      {/* Cresting literary wave */}
+      {/* Secondary rhythmic wave arc */}
       <path
-        d="M9.5 30.5C12.2 27.6 15.2 27.6 17.8 30.2C20.4 32.8 23.6 32.8 26.2 30.2C28.8 27.6 31.8 27.6 34.5 30.5"
-        stroke="var(--text)"
-        strokeWidth="1.7"
-        strokeLinecap="round"
+        d="M8 23.2C12.2 17.9 16.8 17.9 21 23.2C25.2 28.5 29.8 28.5 36 20.2"
+        stroke="var(--surface)"
+        strokeWidth="3.2"
+        strokeLinecap="square"
+        strokeOpacity="0.72"
       />
+      {/* Upper horizon swell */}
       <path
-        d="M12.5 34.5C15.5 32.6 18.5 32.6 22 34.5C25.5 36.4 28.5 36.4 31.5 34.5"
-        stroke="var(--brass)"
-        strokeWidth="1.4"
-        strokeLinecap="round"
+        d="M8 14.9C11.8 10.2 15.8 10.2 19.6 14.9"
+        stroke="var(--surface)"
+        strokeWidth="2.8"
+        strokeLinecap="square"
+        strokeOpacity="0.38"
       />
+      {/* Swiss signal beacon — hunting the crest */}
+      <circle cx="32.5" cy="11.5" r="4.2" fill="var(--accent)" />
     </svg>
   );
 }
 
-/** Ornamental letterpress hairline rule with centered fleuron diamond. */
+/** Clean Swiss hairline rule with optional uppercase label. */
 export function EditorialRule({ label }: { readonly label?: string }): React.ReactElement {
   return (
     <div className="editorial-rule" role="separator" aria-hidden={label === undefined}>
@@ -83,15 +61,14 @@ export function EditorialRule({ label }: { readonly label?: string }): React.Rea
         <span className="editorial-rule__label">{label}</span>
       ) : (
         <svg
-          width="14"
-          height="14"
-          viewBox="0 0 14 14"
+          width="10"
+          height="10"
+          viewBox="0 0 10 10"
           fill="none"
           className="editorial-rule__fleuron"
           aria-hidden="true"
         >
-          <path d="M7 1L13 7L7 13L1 7L7 1Z" stroke="var(--brass)" strokeWidth="1.2" />
-          <circle cx="7" cy="7" r="1.5" fill="var(--accent)" />
+          <rect x="2" y="2" width="6" height="6" fill="var(--accent)" />
         </svg>
       )}
       <span className="editorial-rule__line" />
@@ -99,21 +76,26 @@ export function EditorialRule({ label }: { readonly label?: string }): React.Rea
   );
 }
 
-/** Small archival colophon emblem for footers and export headers. */
+/** Compact geometric colophon mark for footers and print headers. */
 export function FolioColophon(): React.ReactElement {
   return (
     <svg
-      width="20"
-      height="20"
+      width="18"
+      height="18"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
       className="folio-colophon"
     >
-      <circle cx="12" cy="12" r="9.5" stroke="var(--brass)" strokeWidth="1.3" />
-      <path d="M12 5.5L15.5 12L12 18.5L8.5 12L12 5.5Z" stroke="var(--accent)" strokeWidth="1.3" />
-      <circle cx="12" cy="12" r="1.4" fill="var(--accent)" />
+      <rect width="24" height="24" rx="5" fill="var(--text)" />
+      <path
+        d="M4.5 16.5C7 13.5 9.5 13.5 12 16.5C14.5 19.5 17 19.5 19.5 15"
+        stroke="var(--surface)"
+        strokeWidth="2.2"
+        strokeLinecap="square"
+      />
+      <circle cx="17.5" cy="7" r="2.6" fill="var(--accent)" />
     </svg>
   );
 }

@@ -40,20 +40,14 @@ function renderWithProviders(element: React.ReactElement): string {
 
 describe('Atelier Press Studio Shell Components', () => {
   it('renders StudioMasthead with BrandMark, theme controls, command trigger, and locale toggle', () => {
-    const html = renderWithProviders(
-      <StudioMasthead
-        onOpenCommandPalette={() => {}}
-        onOpenDesignSystem={() => {}}
-        onOpenShortcuts={() => {}}
-      />,
-    );
+    const html = renderWithProviders(<StudioMasthead onOpenCommandPalette={() => {}} />);
     expect(html).toContain('WaveHunter');
     expect(html).toContain('studio-masthead');
     expect(html).toContain('command-palette-trigger');
-    expect(html).toContain('design-system-trigger');
+    expect(html).not.toContain('design-system-trigger');
     expect(html).toContain('theme-toggle-paper');
     expect(html).toContain('theme-toggle-ink');
-    expect(html).toContain('theme-toggle-sepia');
+    expect(html).not.toContain('theme-toggle-sepia');
   });
 
   it('renders WorkspaceSidebarNav preserving all 12 legacy tab testids across 4 editorial domains', () => {
@@ -91,7 +85,7 @@ describe('Atelier Press Studio Shell Components', () => {
     );
     expect(html).toContain('studio-overview-strip');
     expect(html).toContain('overview-strip-toggle');
-    expect(html).toContain('overview-atlas-toggle');
+    expect(html).not.toContain('overview-atlas-toggle');
     expect(html).toContain('<svg');
   });
 
@@ -119,9 +113,7 @@ describe('Atelier Press Studio Shell Components', () => {
     const shortcutsHtml = renderWithProviders(<ShortcutsModal open={true} onClose={() => {}} />);
     expect(shortcutsHtml).toContain('shortcuts-modal');
 
-    const footerHtml = renderWithProviders(
-      <StudioFooter onOpenCommandPalette={() => {}} onOpenDesignSystem={() => {}} />,
-    );
+    const footerHtml = renderWithProviders(<StudioFooter onOpenCommandPalette={() => {}} />);
     expect(footerHtml).toContain('studio-footer');
 
     const printHtml = renderToStaticMarkup(
